@@ -13,8 +13,18 @@ export function compose(original: string, questions: Question[], answers: Record
   for (const question of questions) {
     const answer = (answers[question.id] ?? "").trim();
     if (answer === "") continue;
-    added.push(question.sentence.replace("{answer}", answer).trim());
+    added.push(fillSentence(question.sentence, answer));
   }
 
   return [base, ...added].filter((part) => part !== "").join(cjk ? "" : " ");
+}
+
+// If the template already punctuates right after {answer}, drop the answer's own trailing punctuation
+// ("数据库是 {answer}。" + "MySQL 8。" → "数据库是 MySQL 8。", not "。。").
+const PUNCT = /[。！？.!?…，,；;：:、]+$/u;
+function fillSentence(sentence: string, answer: string): string {
+  const at = sentence.indexOf("{answer}");
+  const after = sentence.slice(at + "{answer}".length);
+  const value = /^[。！？.!?…，,；;：:、]/u.test(after) ? answer.replace(PUNCT, "") : answer;
+  return sentence.replace("{answer}", () => value).trim();
 }

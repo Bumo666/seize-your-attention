@@ -86,6 +86,48 @@ equals the rewriter model the runner still runs but warns loudly in the header a
 - **Holdout runs** are for the final report only; tuning on them leaks the test set.
 - The bootstrap CI is conditional on the observed sample; it does not cover for a biased judge or a bad prompt set.
 
+## v3 — elicit (hidden context)
+
+Decided 2026-12-08 (`docs/design-elicit.md`): instead of rewriting, elicit asks for the facts only the person knows.
+The v3 eval tests whether that helps against hidden information. It is a separate runner, `scripts/eval-elicit.ts`;
+the v2 runner above is unchanged.
+
+`eval/hidden.jsonl` gives each real prompt 3–5 **hidden facts** the person knows but did not write, with a `key`
+list of the indices that change what a good answer looks like.
+
+| Variant | Final prompt |
+|---|---|
+| **A** | the original prompt. |
+| **B** | `elicit()` with the selected cards → simulated person answers → `compose()`. |
+| **C** | `elicit()` with **no cards** (empty card list) → answers → `compose()`. |
+| **D** | `elicit()` with a **seeded random** card sample of the same size as B's candidates (seed = prompt id). |
+| **O** | oracle upper bound: the original plus every hidden fact, one sentence each. |
+
+- **Simulated person** (worker model, temperature 0) sees the original, the hidden facts and one question; it answers
+  only from the hidden facts (an option or a short free answer) and returns `{"answer", "fact"}` — `fact` is the
+  0-based index it used, or null when the facts do not cover the question. `compose()` turns the answers into the
+  final prompt.
+- **Worker** answers A, B, C, D and O (`maxTokens = 3000`, empty reply retried once without `reasoningEffort`).
+  Identical final prompts share one worker answer and are auto-tied, as in v2.
+- **Judges**: judge 1 is the worker model (**self-grading**, and the summary says so); judge 2 is `SYA_JUDGE_*` when
+  `SYA_JUDGE_MODEL` is set, otherwise it falls back to judge 1. Both see the original request, the hidden facts ("the
+  person's real situation") and two anonymous answers in both orders, and compare B vs A, B vs C, D vs B (unless
+  `--no-ablation`) and O vs A.
+
+Metrics in `eval/runs/<date>-<label>/summary.md`:
+
+- Per judge: W/T/L, ties-as-half win rate and paired bootstrap 95 % CI for each comparison, the same on
+  **non-identical** pairs only, and **judge agreement** (share of prompts where both judges give the same outcome).
+- **Gap closed**: per judge, `(winrate(B vs A) − 0.5) / (winrate(O vs A) − 0.5)`, using the non-identical win rates;
+  reported as n/a when the denominator is ≤ 0.05 (O did not beat A, so there is nothing to close).
+- Questions per prompt for B, C and D (mean and 0/1/2/3 distribution), **answerable rate** (answered / asked) and
+  **key-fact hit rate** (questions that retrieved a `key` fact / all key facts).
+- Trivial prompts: how many of the 10 got zero questions (they must get none).
+- Latency (median/p90) of elicit B and card usage (questions with a non-null card id, top cards).
+
+`tests/eval-elicit.test.ts` unit-tests only the pure logic (oracle composition, answer parsing, question/answerable
+and key-fact metrics, gap-closed maths, two-judge agreement) and needs no network.
+
 ## Rules
 
 - Any change to `src/core/systemPrompt.ts` or to the cards needs a before/after eval run recorded in `eval/RESULTS.md`.

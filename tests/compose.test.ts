@@ -60,3 +60,14 @@ describe("compose", () => {
     expect(compose("", questions, { q1: "MySQL" })).toBe("数据库是 MySQL。");
   });
 });
+
+describe("compose punctuation", () => {
+  it("does not double the full stop when the answer already ends with one", () => {
+    const q = [{ id: "q1", card_id: null, question: "数据库？", options: [], sentence: "数据库是 {answer}。" }];
+    expect(compose("写个 SQL", q, { q1: "MySQL 8。" })).toBe("写个 SQL。数据库是 MySQL 8。");
+    const en = [{ id: "q1", card_id: null, question: "DB?", options: [], sentence: "The database is {answer}." }];
+    expect(compose("write sql", en, { q1: "Postgres." })).toBe("write sql. The database is Postgres.");
+    const mid = [{ id: "q1", card_id: null, question: "x", options: [], sentence: "{answer} 是数据库" }];
+    expect(compose("写个 SQL", mid, { q1: "MySQL。" })).toBe("写个 SQL。MySQL。 是数据库");
+  });
+});

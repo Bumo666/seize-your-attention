@@ -65,3 +65,62 @@ in `results.jsonl` instead of aborting the run. An empty worker reply is retried
 - The runner needs network access to the configured endpoints; the unit tests do not (`tests/eval.test.ts`
   only exercises the pure logic in `scripts/eval-lib.ts`).
 - Run `tools/qtests.cmd` for typecheck and unit tests.
+
+## Elicit eval (v3)
+
+`scripts/eval-elicit.ts` measures **elicit mode** (`docs/design-elicit.md`, "Eval v3") against hidden context. It is
+separate from the v2 rewriter runner above; both share `scripts/eval-lib.ts` (cache, bootstrap CI, Wilson, pair
+parsing, seeded sampling).
+
+Each non-trivial prompt meets three to five **hidden facts** the person knows but did not write
+([`hidden.jsonl`](./hidden.jsonl): `{"id", "hidden": [...], "key": [indices that change a good answer]}`). Five
+variants are built:
+
+- **A** — the original prompt.
+- **B** — `elicit()` with the selected cards → simulated person answers → `compose()`.
+- **C** — `elicit()` with **no cards** (`selectOverride: () => []`) → answers → `compose()`.
+- **D** — `elicit()` with a **seeded random** card sample of the same size as B's candidates (seed = prompt id).
+- **O** — oracle upper bound: the original plus every hidden fact, one sentence each.
+
+For each question, a **simulated person** (worker model, temperature 0) sees the original, the hidden facts, the
+question and its options, and returns `{"answer": string | null, "fact": number | null}`: an option or a short free
+answer taken only from the hidden facts, or null when they do not cover it. `fact` is the 0-based hidden-fact index
+used. The final prompt is `compose(original, questions, answers)`.
+
+A **worker** answers A, B, C, D and O (`maxTokens = 3000`, empty reply retried once without `reasoningEffort`).
+Identical final prompts (after trimming) share one worker answer and are auto-tied, as in v2.
+
+**Judges** compare B vs A, B vs C, D vs B (unless `--no-ablation`) and O vs A in both orders, seeing the original
+request, the hidden facts ("the person's real situation") and the two anonymous answers. Judge 1 is the worker model
+(self-grading; the summary says so); judge 2 is `SYA_JUDGE_*` when `SYA_JUDGE_MODEL` is set, otherwise it falls back
+to judge 1.
+
+```bash
+export SYA_BASE_URL=... SYA_API_KEY=... SYA_MODEL=...                  # elicitor
+export SYA_WORKER_MODEL=...                                           # optional, worker/person/judge 1
+export SYA_JUDGE_BASE_URL=... SYA_JUDGE_API_KEY=... SYA_JUDGE_MODEL=... # optional, judge 2
+
+node scripts/eval-elicit.ts --label elicit-dev --set dev
+node scripts/eval-elicit.ts --help
+```
+
+| Option | Meaning |
+|---|---|
+| `--label <name>` | Required. Results go to `eval/runs/<YYYY-MM-DD>-<name>/`. |
+| `--set dev\|holdout\|all` | Which split set to run (default `dev`); `holdout` prints a reminder. |
+| `--no-ablation` | Skip variant D (saves cost). |
+| `--concurrency <n>` | Prompts in parallel (default 4). |
+| `--ids a,b,c` | Only these prompt ids. |
+| `--resume <run dir>` | Continue a run, skipping prompts already in `results.jsonl`. |
+| `-h`, `--help` | Print usage. |
+
+`summary.md` reports models, judges, set and reasoning effort; limitations (judge 1 self-grading); per judge the
+W/T/L, ties-as-half win rate and paired bootstrap 95% CI for each comparison, the same rows on non-identical pairs,
+**judge agreement** (share of prompts where both judges agree) and **gap closed**
+`(winrate(B vs A) − 0.5) / (winrate(O vs A) − 0.5)` (skipped when the denominator ≤ 0.05); questions per prompt
+(mean and 0/1/2/3 distribution), **answerable rate** and **key-fact hit rate** for B, C and D; trivial prompts with
+zero questions; elicit-B latency (median/p90); and card usage (questions with a non-null card id, top cards).
+
+`tests/eval-elicit.test.ts` covers only the pure logic (oracle composition, answer parsing, question/answerable and
+key-fact metrics, gap-closed maths, two-judge agreement); it needs no network.
+
