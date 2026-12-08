@@ -1,0 +1,157 @@
+// End-to-end test: loads the built extension into Playwright's Chromium, points it at a fake
+// OpenAI-compatible server on localhost, and checks rewrite → accept → undo on a <textarea> and a
+// contenteditable box. No real model, no API key.
+// Run: npm run build:ext && node tests/e2e/extension.e2e.mjs [screenshot dir]
+import { chromium } from "playwright";
+import http from "node:http";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+
+const root = path.resolve(import.meta.dirname, "../..");
+const shotDir = process.argv[2] ?? fs.mkdtempSync(path.join(os.tmpdir(), "sya-e2e-shots-"));
+fs.mkdirSync(shotDir, { recursive: true });
+
+// ---- fake model server + test page ----
+let modelCalls = 0;
+const PAGE = `<!doctype html><meta charset="utf-8"><title>SYA test</title>
+<body style="font-family:sans-serif;padding:40px;max-width:720px">
+<p>textarea</p><textarea id="ta" rows="4" style="width:100%"></textarea>
+<p style="margin-top:200px">contenteditable</p>
+<div id="ce" contenteditable="true" style="border:1px solid #999;min-height:60px;padding:8px"></div>
+</body>`;
+const server = http.createServer((req, res) => {
+  if (req.method === "POST" && req.url?.endsWith("/chat/completions")) {
+    let body = "";
+    req.on("data", (c) => (body += c));
+    req.on("end", () => {
+      modelCalls++;
+      const user = JSON.parse(body).messages[1].content;
+      const original = user.split("<<<\n")[1].split("\n>>>")[0];
+      const cardId = /- id: (\S+)/.exec(user)[1];
+      const reply = {
+        unchanged: false,
+        rewritten: `${original}。完成前给出可复现的验证步骤。`,
+        additions: [{ card_id: cardId, text: "完成前给出可复现的验证步骤。" }],
+      };
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify(reply) } }] }));
+    });
+    return;
+  }
+  res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+  res.end(PAGE);
+});
+await new Promise((r) => server.listen(0, "127.0.0.1", r));
+const port = server.address().port;
+const base = `http://localhost:${port}`;
+
+// ---- test copy of the extension with localhost host permission pre-granted ----
+const extDir = fs.mkdtempSync(path.join(os.tmpdir(), "sya-ext-"));
+fs.cpSync(path.join(root, "extension/dist"), extDir, { recursive: true });
+const manifest = JSON.parse(fs.readFileSync(path.join(extDir, "manifest.json"), "utf8"));
+manifest.host_permissions = ["http://localhost/*"];
+fs.writeFileSync(path.join(extDir, "manifest.json"), JSON.stringify(manifest, null, 2));
+
+const profile = fs.mkdtempSync(path.join(os.tmpdir(), "sya-profile-"));
+const context = await chromium.launchPersistentContext(profile, {
+  channel: "chromium",
+  headless: true,
+  viewport: { width: 900, height: 700 },
+  args: [`--disable-extensions-except=${extDir}`, `--load-extension=${extDir}`],
+});
+
+const results = [];
+const check = (name, ok, detail = "") => {
+  results.push({ name, ok });
+  console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? "  — " + detail : ""}`);
+};
+
+try {
+  const sw = context.serviceWorkers()[0] ?? (await context.waitForEvent("serviceworker"));
+  const setSettings = (apiKey) =>
+    sw.evaluate(
+      ([b, k]) =>
+        chrome.storage.local.set({ "sya.settings": { baseUrl: b, apiKey: k, model: "fake", maxCards: 3 } }),
+      [`${base}/v1`, apiKey],
+    );
+  await setSettings("test-key");
+
+  const page = await context.newPage();
+  await page.goto(base);
+  await page.bringToFront();
+  const panelText = () =>
+    page.evaluate(() => document.getElementById("seize-your-attention-root")?.shadowRoot?.textContent ?? "");
+  const trigger = () => sw.evaluate(() => globalThis.__syaRunRewrite());
+  const waitPanel = (needle) =>
+    page.waitForFunction(
+      (n) => (document.getElementById("seize-your-attention-root")?.shadowRoot?.textContent ?? "").includes(n),
+      needle,
+      { timeout: 10000 },
+    );
+
+  // 1. textarea: rewrite → Enter accepts → Ctrl+Z restores
+  const rough = "帮我重构这个 C++ 项目";
+  await page.click("#ta");
+  await page.keyboard.insertText(rough);
+  await trigger();
+  await waitPanel("可复现的验证步骤");
+  await page.screenshot({ path: path.join(shotDir, "1-panel-textarea.png") });
+  check("panel shows rewrite + reason", (await panelText()).includes("可复现"));
+  check("textarea untouched before accepting", (await page.inputValue("#ta")) === rough);
+  await page.keyboard.press("Enter");
+  await page.waitForTimeout(300);
+  const accepted = await page.inputValue("#ta");
+  check("Enter replaces textarea text", accepted.startsWith(rough + "。完成前"), JSON.stringify(accepted));
+  await page.screenshot({ path: path.join(shotDir, "2-accepted-textarea.png") });
+  await page.keyboard.press("Control+z");
+  await page.waitForTimeout(300);
+  check("Ctrl+Z restores original", (await page.inputValue("#ta")) === rough, await page.inputValue("#ta"));
+
+  // 2. Esc leaves text alone
+  await page.click("#ta");
+  await trigger();
+  await waitPanel("可复现的验证步骤");
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(300);
+  check("Esc keeps original", (await page.inputValue("#ta")) === rough);
+
+  // 3. contenteditable
+  await page.click("#ce");
+  await page.keyboard.insertText("帮我写个python脚本 把文件夹里的图片都压缩一下");
+  await trigger();
+  await waitPanel("可复现的验证步骤");
+  await page.keyboard.press("Enter");
+  await page.waitForTimeout(300);
+  const ce = await page.textContent("#ce");
+  check("Enter replaces contenteditable text", ce.includes("完成前给出可复现"), JSON.stringify(ce));
+  await page.screenshot({ path: path.join(shotDir, "3-accepted-contenteditable.png") });
+
+  // 4. trivial input: no model call
+  const before = modelCalls;
+  await page.fill("#ta", "你好呀在吗");
+  await page.click("#ta");
+  await trigger();
+  await page.waitForTimeout(800);
+  await page.screenshot({ path: path.join(shotDir, "4-trivial.png") });
+  check("trivial input makes no model call", modelCalls === before, `calls ${modelCalls - before}`);
+  check("trivial input text unchanged", (await page.inputValue("#ta")) === "你好呀在吗");
+  await page.keyboard.press("Escape");
+
+  // 5. missing key → readable error
+  await setSettings("");
+  await page.fill("#ta", rough);
+  await page.click("#ta");
+  await trigger();
+  await page.waitForTimeout(800);
+  await page.screenshot({ path: path.join(shotDir, "5-no-key.png") });
+  check("missing key shows settings hint", /API key|Settings|设置/i.test(await panelText()), await panelText());
+} catch (error) {
+  check("no unexpected error", false, String(error));
+} finally {
+  await context.close();
+  server.close();
+}
+
+console.log(`\n${results.filter((r) => r.ok).length}/${results.length} passed. Screenshots: ${shotDir}`);
+process.exit(results.every((r) => r.ok) ? 0 : 1);

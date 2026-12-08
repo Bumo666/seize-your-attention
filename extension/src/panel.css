@@ -1,0 +1,244 @@
+/* In-page panel styles. Injected into a Shadow DOM, so only :host and our own classes
+   matter. Class names stay semantic for a later visual-polish pass. */
+
+:host {
+  all: initial;
+  --sya-bg: #1d1e23;
+  --sya-bg-soft: #26272e;
+  --sya-text: #f2f2f4;
+  --sya-muted: #a3a6b3;
+  --sya-line: #3a3c46;
+  --sya-accent: #8aa4ff;
+  --sya-accent-bg: #3450c9;
+  --sya-error: #ff8f85;
+  --sya-shadow: 0 10px 34px rgba(0, 0, 0, 0.38);
+  color-scheme: dark;
+}
+
+@media (prefers-color-scheme: light) {
+  :host {
+    --sya-bg: #ffffff;
+    --sya-bg-soft: #f4f5f8;
+    --sya-text: #17181c;
+    --sya-muted: #5d606c;
+    --sya-line: #e0e1e7;
+    --sya-accent: #3156d3;
+    --sya-accent-bg: #3156d3;
+    --sya-error: #b42318;
+    --sya-shadow: 0 10px 30px rgba(20, 25, 40, 0.16);
+    color-scheme: light;
+  }
+}
+
+.sya-panel {
+  position: fixed;
+  z-index: 2147483647;
+  box-sizing: border-box;
+  max-height: 60vh;
+  overflow: auto;
+  padding: 12px 14px;
+  border: 1px solid var(--sya-line);
+  border-radius: 12px;
+  background: var(--sya-bg);
+  color: var(--sya-text);
+  box-shadow: var(--sya-shadow);
+  font: 13px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, "PingFang SC",
+    "Microsoft YaHei", sans-serif;
+  text-align: left;
+  letter-spacing: normal;
+}
+
+.sya-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.sya-brand {
+  color: var(--sya-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.sya-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--sya-text);
+  font-size: 13px;
+}
+
+.sya-status--loading {
+  color: var(--sya-muted);
+}
+
+.sya-dots {
+  display: inline-block;
+  letter-spacing: 0.12em;
+  animation: sya-pulse 1.1s ease-in-out infinite;
+}
+
+@keyframes sya-pulse {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.sya-rewritten {
+  margin: 2px 0 10px;
+  padding: 9px 11px;
+  border-radius: 9px;
+  background: var(--sya-bg-soft);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+
+.sya-section-title {
+  margin: 10px 0 6px;
+  color: var(--sya-muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.sya-additions {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sya-addition {
+  padding: 7px 0;
+  border-top: 1px solid var(--sya-line);
+}
+
+.sya-addition:first-child {
+  border-top: none;
+}
+
+.sya-addition-text {
+  margin-bottom: 3px;
+  overflow-wrap: anywhere;
+}
+
+.sya-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  color: var(--sya-muted);
+  font-size: 11.5px;
+}
+
+.sya-card-title {
+  font-weight: 600;
+}
+
+.sya-source {
+  color: var(--sya-accent);
+  text-decoration: none;
+}
+
+.sya-source:hover {
+  text-decoration: underline;
+}
+
+.sya-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 11px;
+  padding-top: 9px;
+  border-top: 1px solid var(--sya-line);
+}
+
+.sya-actions {
+  display: flex;
+  gap: 7px;
+}
+
+.sya-btn {
+  padding: 5px 11px;
+  border: 1px solid var(--sya-line);
+  border-radius: 7px;
+  background: transparent;
+  color: var(--sya-text);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.sya-btn:hover {
+  background: var(--sya-bg-soft);
+}
+
+.sya-btn-primary {
+  border-color: var(--sya-accent-bg);
+  background: var(--sya-accent-bg);
+  color: #ffffff;
+}
+
+.sya-btn-primary:hover {
+  filter: brightness(1.1);
+  background: var(--sya-accent-bg);
+}
+
+.sya-hint {
+  color: var(--sya-muted);
+  font-size: 11px;
+}
+
+.sya-error {
+  margin: 2px 0 4px;
+  color: var(--sya-error);
+  overflow-wrap: anywhere;
+}
+
+.sya-toast {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 2147483647;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 13px;
+  border: 1px solid var(--sya-line);
+  border-radius: 10px;
+  background: var(--sya-bg);
+  color: var(--sya-text);
+  box-shadow: var(--sya-shadow);
+  font: 12.5px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+.sya-toast-text {
+  white-space: nowrap;
+}
+
+.sya-toast-undo {
+  padding: 3px 9px;
+  border: 1px solid var(--sya-line);
+  border-radius: 6px;
+  background: var(--sya-bg-soft);
+  color: var(--sya-accent);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.sya-toast-undo:hover {
+  border-color: var(--sya-accent);
+}

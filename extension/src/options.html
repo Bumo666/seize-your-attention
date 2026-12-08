@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Seize Your Attention — Settings</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #f6f6f7;
+        --card: #ffffff;
+        --text: #17181c;
+        --muted: #5c5f6b;
+        --line: #dcdde3;
+        --accent: #3156d3;
+        --error: #b42318;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #17181c;
+          --card: #202127;
+          --text: #f3f3f5;
+          --muted: #9a9daa;
+          --line: #343641;
+          --accent: #7f9bff;
+          --error: #ff8a80;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        padding: 40px 20px;
+        background: var(--bg);
+        color: var(--text);
+        font: 14px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      }
+      main {
+        max-width: 520px;
+        margin: 0 auto;
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 26px 28px 22px;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
+      }
+      h1 {
+        margin: 0 0 4px;
+        font-size: 19px;
+      }
+      .lead {
+        margin: 0 0 20px;
+        color: var(--muted);
+      }
+      label {
+        display: block;
+        margin-bottom: 14px;
+        font-weight: 600;
+      }
+      input,
+      select {
+        display: block;
+        width: 100%;
+        margin-top: 5px;
+        padding: 8px 10px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--bg);
+        color: var(--text);
+        font: inherit;
+      }
+      input:focus,
+      select:focus {
+        outline: 2px solid var(--accent);
+        outline-offset: 1px;
+      }
+      .actions {
+        display: flex;
+        gap: 10px;
+        margin-top: 6px;
+      }
+      button {
+        padding: 8px 16px;
+        border-radius: 8px;
+        border: 1px solid var(--line);
+        background: transparent;
+        color: var(--text);
+        font: inherit;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      button.primary {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: #fff;
+      }
+      button.primary:hover {
+        filter: brightness(1.08);
+      }
+      .status {
+        min-height: 1.5em;
+        margin: 14px 0 0;
+        color: var(--muted);
+      }
+      .status--error {
+        color: var(--error);
+      }
+      .footnote {
+        margin: 22px 0 0;
+        padding-top: 14px;
+        border-top: 1px solid var(--line);
+        color: var(--muted);
+        font-size: 12.5px;
+      }
+      code {
+        font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Seize Your Attention</h1>
+      <p class="lead">
+        Bring your own API key. It is saved with <code>chrome.storage.local</code> only — never synced,
+        never sent anywhere except your model endpoint.
+      </p>
+
+      <form id="form" autocomplete="off">
+        <label>
+          Base URL
+          <input id="baseUrl" type="url" placeholder="https://api.deepseek.com/v1" required />
+        </label>
+        <label>
+          API key
+          <input id="apiKey" type="password" placeholder="sk-…" />
+        </label>
+        <label>
+          Model
+          <input id="model" type="text" placeholder="deepseek-chat" required />
+        </label>
+        <label>
+          Max cards
+          <select id="maxCards"></select>
+        </label>
+        <div class="actions">
+          <button class="primary" type="submit">Save</button>
+          <button id="test" type="button">Test connection</button>
+        </div>
+        <p id="status" class="status" role="status"></p>
+      </form>
+
+      <p class="footnote">
+        Hotkey: <code>Alt+Shift+S</code> — change it at <code>chrome://extensions/shortcuts</code> (Edge:
+        <code>edge://extensions/shortcuts</code>).
+      </p>
+    </main>
+    <script src="options.js"></script>
+  </body>
+</html>
