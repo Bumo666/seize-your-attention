@@ -1,10 +1,15 @@
 // Settings live in chrome.storage.local (never sync) so the API key stays on this computer.
 
+export type ReasoningEffort = "auto" | "low" | "medium" | "high";
+
+export const REASONING_EFFORTS: readonly ReasoningEffort[] = ["auto", "low", "medium", "high"];
+
 export interface Settings {
   baseUrl: string;
   apiKey: string;
   model: string;
   maxCards: number;
+  reasoningEffort: ReasoningEffort;
 }
 
 export const SETTINGS_STORAGE_KEY = "sya.settings";
@@ -16,6 +21,7 @@ export const DEFAULT_SETTINGS: Settings = {
   apiKey: "",
   model: "gpt-4o-mini",
   maxCards: 3,
+  reasoningEffort: "low",
 };
 
 export function sanitizeSettings(raw: unknown): Settings {
@@ -36,7 +42,12 @@ export function sanitizeSettings(raw: unknown): Settings {
     ? Math.min(MAX_MAX_CARDS, Math.max(MIN_MAX_CARDS, Math.round(maxRaw)))
     : DEFAULT_SETTINGS.maxCards;
 
-  return { baseUrl, apiKey, model, maxCards };
+  const effort = data.reasoningEffort;
+  const reasoningEffort = REASONING_EFFORTS.includes(effort as ReasoningEffort)
+    ? (effort as ReasoningEffort)
+    : DEFAULT_SETTINGS.reasoningEffort;
+
+  return { baseUrl, apiKey, model, maxCards, reasoningEffort };
 }
 
 export async function loadSettings(): Promise<Settings> {
@@ -60,4 +71,13 @@ export function originPatternFor(baseUrl: string): string | null {
   if (url.protocol === "https:") return `${url.origin}/*`;
   if (url.protocol === "http:" && url.hostname === "localhost") return `${url.origin}/*`;
   return null;
+}
+
+// The panel tells the person which host their prompt text goes to, so it needs the host alone.
+export function hostFromBaseUrl(baseUrl: string): string {
+  try {
+    return new URL(baseUrl).host;
+  } catch {
+    return "";
+  }
 }

@@ -19,6 +19,8 @@ const PAGE = `<!doctype html><meta charset="utf-8"><title>SYA test</title>
 <p>textarea</p><textarea id="ta" rows="4" style="width:100%"></textarea>
 <p style="margin-top:200px">contenteditable</p>
 <div id="ce" contenteditable="true" style="border:1px solid #999;min-height:60px;padding:8px"></div>
+<p style="margin-top:24px">guarded</p><textarea id="guarded" rows="2" style="width:100%"></textarea>
+<textarea id="bottom" style="position:fixed;left:20px;bottom:20px;width:420px;height:56px"></textarea>
 </body>`;
 const server = http.createServer((req, res) => {
   if (req.method === "POST" && req.url?.endsWith("/chat/completions")) {
@@ -138,14 +140,153 @@ try {
   check("trivial input text unchanged", (await page.inputValue("#ta")) === "你好呀在吗");
   await page.keyboard.press("Escape");
 
-  // 5. missing key → readable error
+  // 5. the panel says where the text goes
+  await page.fill("#ta", rough);
+  await page.click("#ta");
+  await trigger();
+  await waitPanel("可复现的验证步骤");
+  const privacy = await panelText();
+  check("panel names the API host", /Sent only to localhost:\d+/.test(privacy), privacy.slice(-120));
+  await page.screenshot({ path: path.join(shotDir, "5-privacy-line.png") });
+
+  // 6. typing after the trigger must never be overwritten
+  await page.keyboard.insertText(" 再补一句");
+  const typed = await page.inputValue("#ta");
+  await page.keyboard.press("Enter");
+  await page.waitForTimeout(300);
+  check("typing after the trigger blocks the write-back", (await page.inputValue("#ta")) === typed, await page.inputValue("#ta"));
+  const fallback = await panelText();
+  check("Enter offers the copy fallback", /copy the rewrite instead/i.test(fallback), fallback.slice(0, 160));
+  await page.screenshot({ path: path.join(shotDir, "6-draft-changed.png") });
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(200);
+
+  // 7. input method composing: Enter belongs to the IME
+  await page.fill("#ta", rough);
+  await page.click("#ta");
+  await trigger();
+  await waitPanel("可复现的验证步骤");
+  await page.evaluate(() =>
+    document.getElementById("ta").dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true, data: "ni" })),
+  );
+  await page.keyboard.press("Enter");
+  await page.waitForTimeout(300);
+  check("Enter during a composition does not accept", (await page.inputValue("#ta")) === rough, JSON.stringify(await page.inputValue("#ta")));
+  await page.screenshot({ path: path.join(shotDir, "7-composing.png") });
+  await page.evaluate(() =>
+    document.getElementById("ta").dispatchEvent(new CompositionEvent("compositionend", { bubbles: true, data: "你" })),
+  );
+  await page.keyboard.press("Enter");
+  await page.waitForTimeout(300);
+  check("Enter accepts once the composition ended", (await page.inputValue("#ta")).startsWith(rough + "。完成前"), await page.inputValue("#ta"));
+  await page.keyboard.press("Control+z");
+  await page.waitForTimeout(300);
+
+  // 8. placement: a chat box at the bottom of the screen gets the panel above it
+  await page.click("#bottom");
+  await page.keyboard.insertText(rough);
+  await trigger();
+  await waitPanel("可复现的验证步骤");
+  const geometry = await page.evaluate(() => {
+    const panel = document
+      .getElementById("seize-your-attention-root")
+      .shadowRoot.querySelector(".sya-panel");
+    const box = document.getElementById("bottom").getBoundingClientRect();
+    const rect = panel.getBoundingClientRect();
+    return {
+      panelTop: Math.round(rect.top),
+      panelBottom: Math.round(rect.bottom),
+      panelWidth: Math.round(rect.width),
+      boxTop: Math.round(box.top),
+      placement: panel.dataset.placement,
+    };
+  });
+  check("panel sits above a box at the bottom of the screen", geometry.panelBottom <= geometry.boxTop, JSON.stringify(geometry));
+  check("panel stays within 520px", geometry.panelWidth <= 520, String(geometry.panelWidth));
+  await page.screenshot({ path: path.join(shotDir, "8-panel-above-bottom-box.png") });
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(200);
+
+  // 9. dark theme
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.click("#bottom");
+  await trigger();
+  await waitPanel("可复现的验证步骤");
+  await page.screenshot({ path: path.join(shotDir, "9-panel-dark.png") });
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(200);
+
+  // 10. an English prompt gets English wording
+  await page.fill("#ta", "please refactor this C++ project and keep the tests green");
+  await page.click("#ta");
+  await trigger();
+  await waitPanel("可复现的验证步骤");
+  const english = await panelText();
+  check("English prompt gets English hints", /Enter \/ Tab to accept/.test(english), english.slice(0, 200));
+  await page.screenshot({ path: path.join(shotDir, "10-english-prompt.png") });
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(200);
+
+  // 11. a site that refuses the edit is reported, not papered over
+  await page.fill("#guarded", rough);
+  await page.evaluate((text) => {
+    // Stands in for a controlled editor that throws our write away.
+    document.getElementById("guarded").addEventListener("input", (event) => {
+      event.target.value = text;
+    });
+  }, rough);
+  await page.click("#guarded");
+  await trigger();
+  await waitPanel("可复现的验证步骤");
+  await page.keyboard.press("Enter");
+  await page.waitForTimeout(300);
+  const blocked = await panelText();
+  check("a blocked edit falls back to copying", /This site blocked the edit/.test(blocked), blocked.slice(0, 160));
+  check("the box keeps the person's text", (await page.inputValue("#guarded")) === rough, await page.inputValue("#guarded"));
+  await page.screenshot({ path: path.join(shotDir, "11-blocked-edit.png") });
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(200);
+
+  // 12. undo stands down once the person has typed again
+  await page.fill("#ta", rough);
+  await page.click("#ta");
+  await trigger();
+  await waitPanel("可复现的验证步骤");
+  await page.keyboard.press("Enter");
+  await page.waitForTimeout(300);
+  await page.keyboard.insertText(" 再改一句");
+  const edited = await page.inputValue("#ta");
+  await page.keyboard.press("Control+z");
+  await page.waitForTimeout(300);
+  check("Ctrl+Z does not restore the original after the person typed", (await page.inputValue("#ta")) !== rough, await page.inputValue("#ta"));
+  check("Ctrl+Z says why nothing was restored", /not restored|没有恢复/i.test(await panelText()), (await panelText()).slice(-120));
+  await page.screenshot({ path: path.join(shotDir, "12-undo-stood-down.png") });
+
+  // 13. missing key → readable error
   await setSettings("");
   await page.fill("#ta", rough);
   await page.click("#ta");
   await trigger();
   await page.waitForTimeout(800);
-  await page.screenshot({ path: path.join(shotDir, "5-no-key.png") });
+  await page.screenshot({ path: path.join(shotDir, "13-no-key.png") });
   check("missing key shows settings hint", /API key|Settings|设置/i.test(await panelText()), await panelText());
+
+  // 14. options page
+  const extensionId = new URL(sw.url()).host;
+  const options = await context.newPage();
+  await options.goto(`chrome-extension://${extensionId}/options.html`);
+  await options.waitForSelector("#reasoningEffort");
+  check(
+    "options page has reasoning effort and a clear button",
+    (await options.locator("#reasoningEffort option").count()) === 4 &&
+      (await options.locator("#clear").count()) === 1,
+  );
+  check("reasoning effort defaults to low", (await options.inputValue("#reasoningEffort")) === "low");
+  await options.screenshot({ path: path.join(shotDir, "14-options-light.png") });
+  await options.emulateMedia({ colorScheme: "dark" });
+  await options.screenshot({ path: path.join(shotDir, "15-options-dark.png") });
+  await options.close();
 } catch (error) {
   check("no unexpected error", false, String(error));
 } finally {

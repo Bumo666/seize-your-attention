@@ -89,6 +89,7 @@ async function runRewrite(): Promise<void> {
     apiKey: settings.apiKey,
     model: settings.model,
     timeoutMs: 45000,
+    ...(settings.reasoningEffort === "auto" ? {} : { reasoningEffort: settings.reasoningEffort }),
   };
 
   try {

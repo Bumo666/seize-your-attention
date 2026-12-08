@@ -2,15 +2,31 @@
 // so site CSS cannot break it, and only touches the box when the person accepts.
 
 import { findEditableRoot, readEditableText, replaceEditableText } from "./editable.ts";
-import type { EditableCandidate } from "./editable.ts";
 import { errorPanelModel, loadingPanelModel } from "./panelModel.ts";
 import type { PanelModel } from "./panelModel.ts";
+import { additionTag, detectLang, labelsFor, privacyLine } from "./panelText.ts";
+import type { Lang, Labels } from "./panelText.ts";
+import { PANEL_MARGIN, panelWidthFor, placePanel } from "./placement.ts";
+import {
+  compositionEnded,
+  compositionStarted,
+  hasDraftChanged,
+  holdsExactly,
+  holdsRewrite,
+  isAcceptKey,
+  isImeKey,
+} from "./safety.ts";
+import type { CompositionState } from "./safety.ts";
+import { hostFromBaseUrl, loadSettings } from "./settings.ts";
 
 const LOADED_FLAG = "__seizeYourAttentionLoaded";
 const HOST_ID = "seize-your-attention-root";
 const UNDO_WINDOW_MS = 10000;
 const UNCHANGED_VISIBLE_MS = 2000;
 const TOAST_VISIBLE_MS = 3000;
+
+/** Why the panel is offering the rewrite for copying instead of writing it back. */
+type FallbackReason = "draft-changed" | "blocked" | "gone";
 
 interface Ui {
   host: HTMLElement;
@@ -23,16 +39,31 @@ interface PendingRead {
   requestId: string;
   target: HTMLElement;
   text: string;
+  lang: Lang;
+}
+
+interface UndoState {
+  target: HTMLElement;
+  original: string;
+  rewritten: string;
+  expiresAt: number;
+  timer: number;
+  lang: Lang;
 }
 
 let ui: Ui | null = null;
 let lastEditable: HTMLElement | null = null;
 let pending: PendingRead | null = null;
 let currentModel: PanelModel | null = null;
+let fallbackReason: FallbackReason | null = null;
+let composition: CompositionState = compositionEnded();
+let lang: Lang = "en";
 let closeTimer: number | null = null;
 let reposition: (() => void) | null = null;
-let undo: { target: HTMLElement; original: string; expiresAt: number; timer: number } | null = null;
+let undo: UndoState | null = null;
 let toastTimer: number | null = null;
+let apiHost = "";
+let privacyEl: HTMLElement | null = null;
 
 const loadWindow = window as Window & { [LOADED_FLAG]?: boolean };
 if (loadWindow[LOADED_FLAG] !== true) {
@@ -43,12 +74,25 @@ if (loadWindow[LOADED_FLAG] !== true) {
 function start(): void {
   document.addEventListener("focusin", onFocusIn, true);
   document.addEventListener("keydown", onKeyDown, true);
+  // Document-level so a site that swaps the editor element out cannot leave us deaf to a
+  // composition; the box we would write to is always somewhere below this listener.
+  document.addEventListener("compositionstart", onCompositionStart, true);
+  document.addEventListener("compositionend", onCompositionEnd, true);
   chrome.runtime.onMessage.addListener(onMessage);
+  refreshApiHost();
 }
 
 function onFocusIn(event: FocusEvent): void {
   const root = findEditableRoot(event.target as Element | null) as HTMLElement | null;
   if (root !== null) lastEditable = root;
+}
+
+function onCompositionStart(): void {
+  composition = compositionStarted();
+}
+
+function onCompositionEnd(): void {
+  composition = compositionEnded();
 }
 
 function onMessage(
@@ -96,6 +140,9 @@ function handleRead(requestId: string): { ok: boolean; text?: string } {
   const fallback = lastEditable !== null && lastEditable.isConnected ? lastEditable : null;
   const target = activeRoot ?? fallback;
 
+  composition = compositionEnded();
+  refreshApiHost();
+
   if (target === null) {
     pending = null;
     showPanel(null, errorPanelModel("Click into a text box first, then press the shortcut again."));
@@ -104,7 +151,8 @@ function handleRead(requestId: string): { ok: boolean; text?: string } {
 
   lastEditable = target;
   const text = readEditableText(target);
-  pending = { requestId, target, text };
+  pending = { requestId, target, text, lang: detectLang(text) };
+  lang = pending.lang;
 
   if (text.trim() === "") {
     showPanel(target, errorPanelModel("The box is empty — type your rough prompt first."));
@@ -129,15 +177,16 @@ function handleShow(requestId: string, model: PanelModel): void {
   showPanel(target, model);
 }
 
-function showPanel(target: HTMLElement | null, model: PanelModel): void {
+function showPanel(target: HTMLElement | null, model: PanelModel, reason: FallbackReason | null = null): void {
   const root = ensureUi();
   cancelCloseTimer();
   currentModel = model;
-  render(root, model);
+  fallbackReason = reason;
+  render(root, model, reason);
   root.panel.hidden = false;
   trackPosition(target);
 
-  if (model.status === "unchanged") {
+  if (model.status === "unchanged" && reason === null) {
     closeTimer = window.setTimeout(() => closePanel(), UNCHANGED_VISIBLE_MS);
   }
 }
@@ -146,6 +195,7 @@ function closePanel(): void {
   cancelCloseTimer();
   stopPositionTracking();
   currentModel = null;
+  fallbackReason = null;
   pending = null;
   if (ui !== null) {
     ui.panel.hidden = true;
@@ -162,23 +212,37 @@ function cancelCloseTimer(): void {
 
 function acceptRewrite(): void {
   const target = pending?.target ?? null;
-  const original = pending?.text ?? "";
+  const draft = pending?.text ?? "";
   const model = currentModel;
   if (target === null || model === null || model.status !== "ready") return;
+
   if (!target.isConnected) {
-    closePanel();
+    showPanel(null, model, "gone");
     return;
   }
-  if (!replaceEditableText(target, model.rewritten)) return;
+
+  if (hasDraftChanged(draft, readEditableText(target))) {
+    showPanel(target, model, "draft-changed");
+    return;
+  }
+
+  const written =
+    replaceEditableText(target, model.rewritten) &&
+    holdsRewrite(readEditableText(target), model.rewritten);
+  if (!written) {
+    showPanel(target, model, "blocked");
+    return;
+  }
+
   closePanel();
-  startUndo(target, original);
+  startUndo(target, draft, model.rewritten);
 }
 
-function startUndo(target: HTMLElement, original: string): void {
+function startUndo(target: HTMLElement, original: string, rewritten: string): void {
   clearUndo();
   const timer = window.setTimeout(() => clearUndo(), UNDO_WINDOW_MS);
-  undo = { target, original, expiresAt: Date.now() + UNDO_WINDOW_MS, timer };
-  showToast("Prompt replaced.", true);
+  undo = { target, original, rewritten, expiresAt: Date.now() + UNDO_WINDOW_MS, timer, lang };
+  showToast(labelsFor(lang).replaced, true);
 }
 
 function clearUndo(): void {
@@ -192,28 +256,46 @@ function clearUndo(): void {
 function performUndo(): void {
   const active = undo;
   if (active === null) return;
-  if (Date.now() > active.expiresAt) {
+  const labels = labelsFor(active.lang);
+
+  if (Date.now() > active.expiresAt || !active.target.isConnected) {
     clearUndo();
     return;
   }
-  if (active.target.isConnected) replaceEditableText(active.target, active.original);
+
+  if (!holdsExactly(readEditableText(active.target), active.rewritten)) {
+    clearUndo();
+    showToast(labels.keptEdits, false);
+    return;
+  }
+
+  replaceEditableText(active.target, active.original);
   clearUndo();
-  showToast("Original prompt restored.", false);
+  showToast(labels.restored, false);
 }
 
-function onKeyDown(event: KeyboardEvent): void {
-  if (
-    undo !== null &&
+function isUndoKey(event: KeyboardEvent): boolean {
+  return (
     (event.ctrlKey || event.metaKey) &&
     !event.altKey &&
     !event.shiftKey &&
-    event.key.toLowerCase() === "z" &&
-    Date.now() <= undo.expiresAt &&
-    isInsideUndoTarget(event)
-  ) {
-    event.preventDefault();
-    event.stopPropagation();
-    performUndo();
+    event.key.toLowerCase() === "z"
+  );
+}
+
+function onKeyDown(event: KeyboardEvent): void {
+  if (undo !== null && isUndoKey(event) && Date.now() <= undo.expiresAt && isInsideUndoTarget(event)) {
+    const active = undo;
+    // Only take over Ctrl+Z while the box still holds our rewrite; otherwise the person has
+    // typed since, and their own undo history is what they meant.
+    if (active.target.isConnected && holdsExactly(readEditableText(active.target), active.rewritten)) {
+      event.preventDefault();
+      event.stopPropagation();
+      performUndo();
+    } else {
+      clearUndo();
+      showToast(labelsFor(active.lang).keptEdits, false);
+    }
     return;
   }
 
@@ -226,13 +308,21 @@ function onKeyDown(event: KeyboardEvent): void {
     return;
   }
 
-  const acceptKey =
-    (event.key === "Enter" || event.key === "Tab") &&
-    !event.shiftKey &&
-    !event.altKey &&
-    !event.ctrlKey &&
-    !event.metaKey;
-  if (!acceptKey) return;
+  if (!isAcceptKey(event)) return;
+
+  // While an input method is composing, Enter and Tab are how the person picks a candidate.
+  // Never accept, and never let the key through as a send action on the site either.
+  if (isImeKey(event, composition)) {
+    event.preventDefault();
+    event.stopPropagation();
+    return;
+  }
+
+  if (fallbackReason !== null) {
+    event.preventDefault();
+    event.stopPropagation();
+    return;
+  }
 
   if (currentModel.status === "ready") {
     event.preventDefault();
@@ -313,29 +403,45 @@ function stopPositionTracking(): void {
 
 function positionPanel(target: HTMLElement | null): void {
   if (ui === null || ui.panel.hidden) return;
-  const margin = 10;
-  const width = Math.min(440, Math.max(280, window.innerWidth - margin * 2));
+  const width = panelWidthFor(window.innerWidth);
   ui.panel.style.width = `${width}px`;
 
   const height = ui.panel.offsetHeight;
   if (target === null || !target.isConnected) {
-    ui.panel.style.left = `${Math.max(margin, (window.innerWidth - width) / 2)}px`;
-    ui.panel.style.top = `${Math.max(margin, (window.innerHeight - height) / 3)}px`;
+    ui.panel.style.left = `${Math.max(PANEL_MARGIN, (window.innerWidth - width) / 2)}px`;
+    ui.panel.style.top = `${Math.max(PANEL_MARGIN, (window.innerHeight - height) / 3)}px`;
+    ui.panel.dataset.placement = "center";
     return;
   }
 
   const rect = target.getBoundingClientRect();
-  const left = Math.min(Math.max(margin, rect.left), Math.max(margin, window.innerWidth - width - margin));
-  let top = rect.top - height - margin;
-  if (top < margin) {
-    top = Math.min(rect.bottom + margin, Math.max(margin, window.innerHeight - height - margin));
-  }
-  ui.panel.style.left = `${left}px`;
-  ui.panel.style.top = `${top}px`;
+  const placement = placePanel({
+    target: { top: rect.top, bottom: rect.bottom, left: rect.left },
+    panelWidth: width,
+    panelHeight: height,
+    viewportWidth: window.innerWidth,
+    viewportHeight: window.innerHeight,
+  });
+  ui.panel.style.left = `${placement.left}px`;
+  ui.panel.style.top = `${placement.top}px`;
+  ui.panel.dataset.placement = placement.above ? "above" : "below";
 }
 
-function render(root: Ui, model: PanelModel): void {
+function refreshApiHost(): void {
+  void loadSettings()
+    .then((settings) => {
+      const host = hostFromBaseUrl(settings.baseUrl);
+      if (host === apiHost) return;
+      apiHost = host;
+      if (privacyEl !== null && privacyEl.isConnected) privacyEl.textContent = privacyLine(apiHost);
+    })
+    .catch(() => undefined);
+}
+
+function render(root: Ui, model: PanelModel, reason: FallbackReason | null): void {
   clear(root.panel);
+  privacyEl = null;
+  const labels = labelsFor(lang);
   root.panel.className = `sya-panel sya-panel--${model.status}`;
 
   const header = document.createElement("div");
@@ -353,10 +459,10 @@ function render(root: Ui, model: PanelModel): void {
     dots.className = "sya-dots";
     dots.textContent = "···";
     const label = document.createElement("span");
-    label.textContent = model.message;
+    label.textContent = labels.rewriting;
     status.append(dots, label);
     root.panel.appendChild(status);
-    root.panel.appendChild(footer([dismissButton()], "Esc to dismiss"));
+    root.panel.appendChild(footer([dismissButton(labels)], labels.dismissHint));
     return;
   }
 
@@ -369,23 +475,25 @@ function render(root: Ui, model: PanelModel): void {
     const buttons: HTMLElement[] = [];
     if (model.showSettingsLink) {
       buttons.push(
-        button("Open settings", "sya-btn sya-btn-primary", () => {
+        button(labels.openSettings, "sya-btn sya-btn-primary", () => {
           void chrome.runtime.sendMessage({ type: "sya:open-options" }).catch(() => undefined);
         }),
       );
     }
-    buttons.push(dismissButton());
-    root.panel.appendChild(footer(buttons, "Esc to dismiss"));
+    buttons.push(dismissButton(labels));
+    root.panel.appendChild(footer(buttons, labels.dismissHint));
     return;
   }
 
   if (model.status === "unchanged") {
     const status = document.createElement("div");
     status.className = "sya-status";
-    status.textContent = model.message;
+    status.textContent = labels.unchanged;
     root.panel.appendChild(status);
     return;
   }
+
+  if (reason !== null) root.panel.appendChild(notice(reason, labels));
 
   const rewritten = document.createElement("div");
   rewritten.className = "sya-rewritten";
@@ -395,7 +503,7 @@ function render(root: Ui, model: PanelModel): void {
   if (model.additions.length > 0) {
     const sectionTitle = document.createElement("div");
     sectionTitle.className = "sya-section-title";
-    sectionTitle.textContent = "What was added and why";
+    sectionTitle.textContent = labels.additionsTitle;
     root.panel.appendChild(sectionTitle);
 
     const list = document.createElement("ul");
@@ -404,19 +512,15 @@ function render(root: Ui, model: PanelModel): void {
       const item = document.createElement("li");
       item.className = "sya-addition";
 
+      const tag = document.createElement("span");
+      tag.className = "sya-tag";
+      tag.textContent = additionTag(addition, lang);
+      item.appendChild(tag);
+
       const text = document.createElement("div");
       text.className = "sya-addition-text";
       text.textContent = addition.text;
       item.appendChild(text);
-
-      const meta = document.createElement("div");
-      meta.className = "sya-card-meta";
-
-      const cardLabel = document.createElement("span");
-      cardLabel.className = "sya-card-title";
-      cardLabel.textContent =
-        addition.titleZh !== "" ? `${addition.titleZh} · ${addition.title}` : addition.title;
-      meta.appendChild(cardLabel);
 
       if (isHttpUrl(addition.sourceUrl)) {
         const link = document.createElement("a");
@@ -425,34 +529,81 @@ function render(root: Ui, model: PanelModel): void {
         link.target = "_blank";
         link.rel = "noreferrer noopener";
         link.textContent = addition.sourceName !== "" ? addition.sourceName : "source";
-        meta.appendChild(link);
+        item.appendChild(link);
       }
 
-      item.appendChild(meta);
       list.appendChild(item);
     }
     root.panel.appendChild(list);
   }
 
-  const accept = button("Accept", "sya-btn sya-btn-primary", acceptRewrite);
-  root.panel.appendChild(footer([accept, dismissButton()], "Enter / Tab to accept · Esc to dismiss"));
+  if (reason === null) {
+    const accept = button(labels.accept, "sya-btn sya-btn-primary", acceptRewrite);
+    root.panel.appendChild(footer([accept, dismissButton(labels)], labels.acceptHint));
+    return;
+  }
+
+  const copy = button(labels.copy, "sya-btn sya-btn-primary", () => {
+    void copyRewrite(model.rewritten, copy);
+  });
+  root.panel.appendChild(footer([copy, dismissButton(labels)], labels.copyHint));
+}
+
+function notice(reason: FallbackReason, labels: Labels): HTMLElement {
+  const container = document.createElement("div");
+  container.className = "sya-notice";
+
+  const line = document.createElement("p");
+  line.className = "sya-notice-line";
+  line.textContent =
+    reason === "draft-changed"
+      ? labels.draftChanged
+      : reason === "blocked"
+        ? labels.blocked
+        : labels.boxGone;
+  container.appendChild(line);
+
+  const noteText =
+    reason === "draft-changed"
+      ? labels.draftChangedNote
+      : reason === "blocked"
+        ? labels.blockedNote
+        : labels.boxGoneNote;
+  if (noteText !== "") {
+    const note = document.createElement("p");
+    note.className = "sya-notice-note";
+    note.textContent = noteText;
+    container.appendChild(note);
+  }
+  return container;
 }
 
 function footer(buttons: HTMLElement[], hint: string): HTMLElement {
   const container = document.createElement("div");
   container.className = "sya-footer";
 
+  const row = document.createElement("div");
+  row.className = "sya-footer-row";
+
   const actions = document.createElement("div");
   actions.className = "sya-actions";
   for (const action of buttons) actions.appendChild(action);
-  container.appendChild(actions);
+  row.appendChild(actions);
 
   if (hint !== "") {
     const hintEl = document.createElement("div");
     hintEl.className = "sya-hint";
     hintEl.textContent = hint;
-    container.appendChild(hintEl);
+    row.appendChild(hintEl);
   }
+  container.appendChild(row);
+
+  const privacy = document.createElement("div");
+  privacy.className = "sya-privacy";
+  privacy.textContent = privacyLine(apiHost);
+  privacyEl = privacy;
+  container.appendChild(privacy);
+
   return container;
 }
 
@@ -468,8 +619,51 @@ function button(label: string, className: string, onClick: () => void): HTMLButt
   return element;
 }
 
-function dismissButton(): HTMLButtonElement {
-  return button("Dismiss", "sya-btn", closePanel);
+function dismissButton(labels: Labels): HTMLButtonElement {
+  return button(labels.dismiss, "sya-btn", closePanel);
+}
+
+async function copyRewrite(text: string, buttonEl: HTMLButtonElement): Promise<void> {
+  const labels = labelsFor(lang);
+  const copied = await copyText(text);
+  buttonEl.textContent = copied ? labels.copied : labels.copyFailed;
+  if (copied) buttonEl.disabled = true;
+}
+
+async function copyText(text: string): Promise<boolean> {
+  try {
+    if (typeof navigator.clipboard?.writeText === "function") {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {
+    // Fall through to the selection-based copy below.
+  }
+  return copyViaSelection(text);
+}
+
+// The temporary field lives in our own shadow root so it never becomes the "last editable"
+// the next shortcut press reads, and focus goes straight back where it was.
+function copyViaSelection(text: string): boolean {
+  const root = ensureUi();
+  const previous = deepActiveElement() as HTMLElement | null;
+
+  const field = document.createElement("textarea");
+  field.value = text;
+  field.setAttribute("readonly", "true");
+  field.style.position = "fixed";
+  field.style.top = "0";
+  field.style.left = "0";
+  field.style.opacity = "0";
+  field.style.pointerEvents = "none";
+  root.shadow.appendChild(field);
+  field.focus();
+  field.select();
+
+  const copied = document.execCommand("copy");
+  field.remove();
+  previous?.focus?.();
+  return copied;
 }
 
 function showToast(message: string, offerUndo: boolean): void {
@@ -482,7 +676,7 @@ function showToast(message: string, offerUndo: boolean): void {
   root.toast.appendChild(text);
 
   if (offerUndo) {
-    root.toast.appendChild(button("Undo", "sya-toast-undo", performUndo));
+    root.toast.appendChild(button(labelsFor(lang).undo, "sya-toast-undo", performUndo));
   }
 
   root.toast.hidden = false;

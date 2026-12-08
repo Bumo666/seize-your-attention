@@ -1,0 +1,105 @@
+// Every word the panel shows, in the language of the prompt being rewritten. Pure, so the
+// wording can be unit-tested without a DOM.
+
+export type Lang = "zh" | "en";
+
+export interface Labels {
+  rewriting: string;
+  unchanged: string;
+  additionsTitle: string;
+  accept: string;
+  dismiss: string;
+  copy: string;
+  copied: string;
+  copyFailed: string;
+  openSettings: string;
+  acceptHint: string;
+  dismissHint: string;
+  copyHint: string;
+  draftChanged: string;
+  draftChangedNote: string;
+  blocked: string;
+  blockedNote: string;
+  boxGone: string;
+  boxGoneNote: string;
+  undo: string;
+  replaced: string;
+  restored: string;
+  keptEdits: string;
+}
+
+const CJK = /[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]/;
+
+export function detectLang(text: string): Lang {
+  return CJK.test(text) ? "zh" : "en";
+}
+
+const EN: Labels = {
+  rewriting: "Rewriting…",
+  unchanged: "Already clear — nothing to add",
+  additionsTitle: "What was added and why",
+  accept: "Accept",
+  dismiss: "Dismiss",
+  copy: "Copy rewrite",
+  copied: "Copied",
+  copyFailed: "Copy failed — select the text above",
+  openSettings: "Open settings",
+  acceptHint: "Enter / Tab to accept · Esc to dismiss",
+  dismissHint: "Esc to dismiss",
+  copyHint: "Esc to dismiss",
+  draftChanged: "Your draft changed — copy the rewrite instead",
+  draftChangedNote: "",
+  blocked: "This site blocked the edit",
+  blockedNote: "",
+  boxGone: "The text box is gone — copy the rewrite instead",
+  boxGoneNote: "",
+  undo: "Undo",
+  replaced: "Prompt replaced.",
+  restored: "Original prompt restored.",
+  keptEdits: "You edited after accepting, so the original was not restored.",
+};
+
+// The two safety lines keep their English wording and add a Chinese line underneath.
+const ZH: Labels = {
+  rewriting: "正在改写…",
+  unchanged: "已经够清楚了，没有要补的",
+  additionsTitle: "补充了什么，为什么",
+  accept: "采用",
+  dismiss: "关闭",
+  copy: "复制改写结果",
+  copied: "已复制",
+  copyFailed: "复制失败，请手动选中上面的文字",
+  openSettings: "打开设置",
+  acceptHint: "回车 / Tab 采用 · Esc 关闭",
+  dismissHint: "Esc 关闭",
+  copyHint: "Esc 关闭",
+  draftChanged: "Your draft changed — copy the rewrite instead",
+  draftChangedNote: "你在改写期间又动了草稿，所以没有写回，请复制改写结果。",
+  blocked: "This site blocked the edit",
+  blockedNote: "这个网站挡住了写入，请复制改写结果。",
+  boxGone: "The text box is gone — copy the rewrite instead",
+  boxGoneNote: "输入框已经不在页面上了，请复制改写结果。",
+  undo: "撤销",
+  replaced: "已替换为改写结果。",
+  restored: "已恢复原提示词。",
+  keptEdits: "你在采用后又改过了，所以没有恢复原提示词。",
+};
+
+export function labelsFor(lang: Lang): Labels {
+  return lang === "zh" ? ZH : EN;
+}
+
+export interface TagSource {
+  title: string;
+  titleZh: string;
+}
+
+/** Chinese prompts get the card's Chinese title; English prompts get the English one. */
+export function additionTag(addition: TagSource, lang: Lang): string {
+  if (lang !== "zh") return addition.title;
+  return addition.titleZh !== "" ? addition.titleZh : addition.title;
+}
+
+export function privacyLine(host: string): string {
+  return host === "" ? "" : `Sent only to ${host}`;
+}

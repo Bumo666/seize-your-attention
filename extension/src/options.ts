@@ -3,12 +3,17 @@ import { friendlyError } from "./panelModel.ts";
 import {
   MAX_MAX_CARDS,
   MIN_MAX_CARDS,
+  SETTINGS_STORAGE_KEY,
   loadSettings,
   originPatternFor,
   sanitizeSettings,
   saveSettings,
 } from "./settings.ts";
 import type { Settings } from "./settings.ts";
+
+const CLEAR_CONFIRM_WINDOW_MS = 4000;
+const CLEAR_LABEL = "Clear key & settings";
+const CLEAR_ARMED_LABEL = "Click again to erase the key and settings";
 
 function byId(id: string): HTMLElement {
   const element = document.getElementById(id);
@@ -22,9 +27,15 @@ function textInput(id: string): HTMLInputElement {
   return element;
 }
 
-function maxCardsSelect(): HTMLSelectElement {
-  const element = byId("maxCards");
-  if (!(element instanceof HTMLSelectElement)) throw new Error("#maxCards is not a select");
+function select(id: string): HTMLSelectElement {
+  const element = byId(id);
+  if (!(element instanceof HTMLSelectElement)) throw new Error(`#${id} is not a select`);
+  return element;
+}
+
+function button(id: string): HTMLButtonElement {
+  const element = byId(id);
+  if (!(element instanceof HTMLButtonElement)) throw new Error(`#${id} is not a button`);
   return element;
 }
 
@@ -39,7 +50,8 @@ function readForm(): Settings {
     baseUrl: textInput("baseUrl").value,
     apiKey: textInput("apiKey").value,
     model: textInput("model").value,
-    maxCards: Number(maxCardsSelect().value),
+    maxCards: Number(select("maxCards").value),
+    reasoningEffort: select("reasoningEffort").value,
   });
 }
 
@@ -100,20 +112,49 @@ async function testConnection(): Promise<void> {
   }
 }
 
+let clearArmedUntil = 0;
+
+function disarmClear(): void {
+  clearArmedUntil = 0;
+  button("clear").textContent = CLEAR_LABEL;
+}
+
+async function clearEverything(): Promise<void> {
+  await chrome.storage.local.remove(SETTINGS_STORAGE_KEY);
+  await populate();
+  setStatus("API key and settings cleared from this computer.", false);
+}
+
+function onClearClick(): void {
+  const now = Date.now();
+  if (now > clearArmedUntil) {
+    clearArmedUntil = now + CLEAR_CONFIRM_WINDOW_MS;
+    button("clear").textContent = CLEAR_ARMED_LABEL;
+    setStatus("This erases the saved API key and every setting on this computer.", false);
+    return;
+  }
+  disarmClear();
+  void clearEverything();
+}
+
 async function populate(): Promise<void> {
-  const select = maxCardsSelect();
-  for (let value = MIN_MAX_CARDS; value <= MAX_MAX_CARDS; value += 1) {
-    const option = document.createElement("option");
-    option.value = String(value);
-    option.textContent = String(value);
-    select.appendChild(option);
+  const maxCards = select("maxCards");
+  if (maxCards.options.length === 0) {
+    for (let value = MIN_MAX_CARDS; value <= MAX_MAX_CARDS; value += 1) {
+      const option = document.createElement("option");
+      option.value = String(value);
+      option.textContent = String(value);
+      maxCards.appendChild(option);
+    }
   }
 
   const settings = await loadSettings();
   textInput("baseUrl").value = settings.baseUrl;
   textInput("apiKey").value = settings.apiKey;
   textInput("model").value = settings.model;
-  select.value = String(settings.maxCards);
+  maxCards.value = String(settings.maxCards);
+  select("reasoningEffort").value = settings.reasoningEffort;
+  disarmClear();
 }
 
 const form = byId("form");
@@ -122,9 +163,10 @@ form.addEventListener("submit", (event) => {
   void save(event);
 });
 
-const testButton = byId("test");
-testButton.addEventListener("click", () => {
+button("test").addEventListener("click", () => {
   void testConnection();
 });
+
+button("clear").addEventListener("click", onClearClick);
 
 void populate();

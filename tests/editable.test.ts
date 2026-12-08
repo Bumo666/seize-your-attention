@@ -7,6 +7,27 @@ import {
   friendlyError,
   loadingPanelModel,
 } from "../extension/src/panelModel.ts";
+import {
+  additionTag,
+  detectLang,
+  labelsFor,
+  privacyLine,
+} from "../extension/src/panelText.ts";
+import {
+  PANEL_MAX_WIDTH,
+  panelWidthFor,
+  placePanel,
+} from "../extension/src/placement.ts";
+import {
+  compositionEnded,
+  compositionStarted,
+  hasDraftChanged,
+  holdsExactly,
+  holdsRewrite,
+  isAcceptKey,
+  isImeKey,
+} from "../extension/src/safety.ts";
+import type { KeyEventLike } from "../extension/src/safety.ts";
 import type { RewriteResult } from "../src/core/rewrite.ts";
 import type { Card, TaskType } from "../src/core/types.ts";
 
@@ -226,5 +247,140 @@ describe("loadingPanelModel", () => {
     expect(model.status).toBe("loading");
     expect(model.message).toBe(LOADING_MESSAGE);
     expect(model.additions).toEqual([]);
+  });
+});
+
+function keyEvent(extra: Partial<KeyEventLike> = {}): KeyEventLike {
+  return {
+    key: "Enter",
+    shiftKey: false,
+    altKey: false,
+    ctrlKey: false,
+    metaKey: false,
+    ...extra,
+  };
+}
+
+describe("composition state", () => {
+  it("blocks Enter and Tab from the moment a composition starts", () => {
+    const composing = compositionStarted();
+    expect(isImeKey(keyEvent(), composing)).toBe(true);
+    expect(isImeKey(keyEvent({ key: "Tab" }), composing)).toBe(true);
+  });
+
+  it("lets Enter through again once the composition ended", () => {
+    expect(isImeKey(keyEvent(), compositionEnded())).toBe(false);
+  });
+
+  it("trusts the event when a composition start was never seen", () => {
+    expect(isImeKey(keyEvent({ isComposing: true }), compositionEnded())).toBe(true);
+    expect(isImeKey(keyEvent({ keyCode: 229 }), compositionEnded())).toBe(true);
+  });
+
+  it("still treats a plain Enter as the accept key", () => {
+    expect(isAcceptKey(keyEvent())).toBe(true);
+    expect(isAcceptKey(keyEvent({ key: "Tab" }))).toBe(true);
+    expect(isAcceptKey(keyEvent({ shiftKey: true }))).toBe(false);
+    expect(isAcceptKey(keyEvent({ ctrlKey: true }))).toBe(false);
+    expect(isAcceptKey(keyEvent({ key: "a" }))).toBe(false);
+  });
+});
+
+describe("draft checks", () => {
+  it("notices any change to the draft read at trigger time", () => {
+    expect(hasDraftChanged("帮我写个爬虫", "帮我写个爬虫")).toBe(false);
+    expect(hasDraftChanged("帮我写个爬虫", "帮我写个爬虫 ")).toBe(true);
+    expect(hasDraftChanged("帮我写个爬虫", "帮我写个爬虫。")).toBe(true);
+  });
+
+  it("confirms the rewrite landed in the box", () => {
+    expect(holdsRewrite("帮我写个爬虫。完成前跑一个小样例。", "完成前跑一个小样例。")).toBe(true);
+    expect(holdsRewrite("帮我写个爬虫", "完成前跑一个小样例。")).toBe(false);
+    expect(holdsRewrite("帮我写个爬虫", "")).toBe(false);
+  });
+
+  it("ignores the whitespace editors add on their own", () => {
+    expect(holdsRewrite("帮我写个爬虫。\n  完成前跑一个小样例。", "完成前跑一个小样例。")).toBe(true);
+    expect(holdsExactly("帮我写个爬虫。\n", "帮我写个爬虫。")).toBe(true);
+    expect(holdsExactly("帮我写个爬虫。再改一句", "帮我写个爬虫。")).toBe(false);
+  });
+});
+
+describe("panel placement", () => {
+  const box = { top: 600, bottom: 660, left: 40 };
+
+  it("puts the panel above the box when there is room", () => {
+    const placement = placePanel({
+      target: box,
+      panelWidth: 420,
+      panelHeight: 220,
+      viewportWidth: 900,
+      viewportHeight: 700,
+    });
+    expect(placement.above).toBe(true);
+    expect(placement.top).toBe(600 - 220 - 10);
+    expect(placement.left).toBe(40);
+  });
+
+  it("falls back to below when the box sits at the top of the screen", () => {
+    const placement = placePanel({
+      target: { top: 20, bottom: 80, left: 40 },
+      panelWidth: 420,
+      panelHeight: 220,
+      viewportWidth: 900,
+      viewportHeight: 700,
+    });
+    expect(placement.above).toBe(false);
+    expect(placement.top).toBe(80 + 10);
+  });
+
+  it("keeps the panel on screen when the box hugs the right edge", () => {
+    const placement = placePanel({
+      target: { top: 600, bottom: 660, left: 820 },
+      panelWidth: 420,
+      panelHeight: 220,
+      viewportWidth: 900,
+      viewportHeight: 700,
+    });
+    expect(placement.left).toBe(900 - 420 - 10);
+  });
+
+  it("stays inside the viewport when neither side fits", () => {
+    const placement = placePanel({
+      target: { top: 300, bottom: 380, left: 40 },
+      panelWidth: 420,
+      panelHeight: 600,
+      viewportWidth: 900,
+      viewportHeight: 700,
+    });
+    expect(placement.top).toBeGreaterThanOrEqual(10);
+    expect(placement.top + 600).toBeLessThanOrEqual(700);
+  });
+
+  it("caps the panel width and shrinks it on narrow screens", () => {
+    expect(panelWidthFor(1440)).toBe(PANEL_MAX_WIDTH);
+    expect(panelWidthFor(900)).toBe(PANEL_MAX_WIDTH);
+    expect(panelWidthFor(320)).toBe(300);
+  });
+});
+
+describe("panel wording", () => {
+  it("follows the language of the prompt", () => {
+    expect(detectLang("帮我写个爬虫")).toBe("zh");
+    expect(detectLang("write me a crawler")).toBe("en");
+    expect(labelsFor("zh").acceptHint).toMatch(/回车/);
+    expect(labelsFor("en").acceptHint).toMatch(/Enter/);
+  });
+
+  it("tags an addition with the Chinese title only for Chinese prompts", () => {
+    const addition = { title: "Ask for an outside check", titleZh: "要求外部验收方式" };
+    expect(additionTag(addition, "zh")).toBe("要求外部验收方式");
+    expect(additionTag(addition, "en")).toBe("Ask for an outside check");
+    expect(additionTag({ title: "unknown.card", titleZh: "" }, "zh")).toBe("unknown.card");
+  });
+
+  it("names the host the prompt is sent to", () => {
+    expect(privacyLine("api.openai.com")).toBe("Sent only to api.openai.com");
+    expect(privacyLine("")).toBe("");
   });
 });
