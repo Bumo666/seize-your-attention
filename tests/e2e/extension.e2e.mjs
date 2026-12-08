@@ -14,6 +14,8 @@ fs.mkdirSync(shotDir, { recursive: true });
 
 // ---- fake model server + test page ----
 let modelCalls = 0;
+// null = the default two questions; [] = "already clear"; set per test.
+let elicitQuestions = null;
 const PAGE = `<!doctype html><meta charset="utf-8"><title>SYA test</title>
 <body style="font-family:sans-serif;padding:40px;max-width:720px">
 <p>textarea</p><textarea id="ta" rows="4" style="width:100%"></textarea>
@@ -28,14 +30,35 @@ const server = http.createServer((req, res) => {
     req.on("data", (c) => (body += c));
     req.on("end", () => {
       modelCalls++;
-      const user = JSON.parse(body).messages[1].content;
+      const { messages } = JSON.parse(body);
+      const system = messages[0].content;
+      const user = messages[1].content;
       const original = user.split("<<<\n")[1].split("\n>>>")[0];
-      const cardId = /- id: (\S+)/.exec(user)[1];
-      const reply = {
-        unchanged: false,
-        rewritten: `${original}。完成前给出可复现的验证步骤。`,
-        additions: [{ card_id: cardId, text: "完成前给出可复现的验证步骤。" }],
-      };
+      const cardId = /- id: (\S+)/.exec(user)?.[1] ?? null;
+
+      // Ask mode: the elicit prompt. Everything else is the classic rewrite prompt.
+      const reply = system.includes("You help a person finish a request")
+        ? {
+            questions: elicitQuestions ?? [
+              {
+                card_id: cardId,
+                question: "用什么数据库？",
+                options: ["MySQL", "PostgreSQL"],
+                sentence: "数据库是 {answer}。",
+              },
+              {
+                card_id: null,
+                question: "数据量多大？",
+                options: ["几万行", "几百万行"],
+                sentence: "数据量是 {answer}。",
+              },
+            ],
+          }
+        : {
+            unchanged: false,
+            rewritten: `${original}。完成前给出可复现的验证步骤。`,
+            additions: [{ card_id: cardId, text: "完成前给出可复现的验证步骤。" }],
+          };
       res.writeHead(200, { "Content-Type": "application/json" });
       res.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify(reply) } }] }));
     });
@@ -71,11 +94,13 @@ const check = (name, ok, detail = "") => {
 
 try {
   const sw = context.serviceWorkers()[0] ?? (await context.waitForEvent("serviceworker"));
-  const setSettings = (apiKey) =>
+  const setSettings = (apiKey, mode = "rewrite") =>
     sw.evaluate(
-      ([b, k]) =>
-        chrome.storage.local.set({ "sya.settings": { baseUrl: b, apiKey: k, model: "fake", maxCards: 3 } }),
-      [`${base}/v1`, apiKey],
+      ([b, k, m]) =>
+        chrome.storage.local.set({
+          "sya.settings": { baseUrl: b, apiKey: k, model: "fake", maxCards: 3, mode: m },
+        }),
+      [`${base}/v1`, apiKey, mode],
     );
   await setSettings("test-key");
 
@@ -262,9 +287,153 @@ try {
   check("Ctrl+Z does not restore the original after the person typed", (await page.inputValue("#ta")) !== rough, await page.inputValue("#ta"));
   check("Ctrl+Z says why nothing was restored", /not restored|没有恢复/i.test(await panelText()), (await panelText()).slice(-120));
   await page.screenshot({ path: path.join(shotDir, "12-undo-stood-down.png") });
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(200);
+
+  // ---- ask (elicit) mode ----
+  await setSettings("test-key", "ask");
+
+  // A. two questions with chips, the original text and the reason each was asked
+  await page.fill("#ta", rough);
+  await page.click("#ta");
+  await trigger();
+  await waitPanel("用什么数据库？");
+  const askPanel = await panelText();
+  check("question panel shows both questions", /用什么数据库？/.test(askPanel) && /数据量多大？/.test(askPanel), askPanel.slice(0, 200));
+  check("question panel shows the chips", (await page.locator(".sya-chip").count()) === 4, String(await page.locator(".sya-chip").count()));
+  check("question panel shows the original text", askPanel.includes(rough));
+  check(
+    "question panel says which card asked, and common sense",
+    (await page.locator(".sya-why .sya-source").count()) === 1 && /常识/.test(askPanel),
+  );
+  check("question panel keeps the privacy line", /只发送到 localhost:\d+/.test(askPanel), askPanel.slice(-120));
+  check("the box is untouched while answering", (await page.inputValue("#ta")) === rough);
+  await page.screenshot({ path: path.join(shotDir, "16-questions-light.png") });
+
+  // keyboard: digits pick and unpick an option of the focused question
+  await page.keyboard.press("1");
+  let askPreview = await page.locator(".sya-preview").textContent();
+  check("pressing 1 picks the first option", askPreview.includes("数据库是 MySQL。"), askPreview);
+  await page.keyboard.press("1");
+  askPreview = await page.locator(".sya-preview").textContent();
+  check("pressing 1 again unselects it", !askPreview.includes("数据库是"), askPreview);
+
+  // Tab stays inside the panel, and a plain Enter in a text field never inserts
+  for (let i = 0; i < 8; i += 1) await page.keyboard.press("Tab");
+  check(
+    "Tab stays inside the panel",
+    await page.evaluate(() => document.activeElement?.id === "seize-your-attention-root"),
+  );
+  await page.locator("input.sya-input").first().click();
+  await page.keyboard.press("Enter");
+  await page.waitForTimeout(200);
+  check("a plain Enter in a text field does not insert", (await page.inputValue("#ta")) === rough);
+
+  // B. click a chip + type in the other question → the preview follows
+  await page.locator(".sya-chip", { hasText: "MySQL" }).click();
+  await page.locator("input.sya-input").nth(1).fill("十万行");
+  askPreview = await page.locator(".sya-preview").textContent();
+  check(
+    "the preview follows the answers",
+    askPreview.startsWith(rough) && askPreview.includes("数据库是 MySQL。") && askPreview.includes("数据量是 十万行。"),
+    askPreview,
+  );
+  await page.screenshot({ path: path.join(shotDir, "17-questions-answered.png") });
+
+  // C. Ctrl+Enter inserts the original plus both sentences
+  await page.keyboard.press("Control+Enter");
+  await page.waitForTimeout(300);
+  const inserted = await page.inputValue("#ta");
+  check(
+    "Ctrl+Enter inserts the original plus both sentences",
+    inserted.startsWith(rough) && inserted.includes("数据库是 MySQL。") && inserted.includes("数据量是 十万行。"),
+    inserted,
+  );
+  await page.screenshot({ path: path.join(shotDir, "18-inserted.png") });
+  await page.keyboard.press("Control+z");
+  await page.waitForTimeout(300);
+  check("Ctrl+Z restores the original after an insert", (await page.inputValue("#ta")) === rough, await page.inputValue("#ta"));
+
+  // D. clear = nothing missing → the short note, no change, then it closes itself
+  elicitQuestions = [];
+  await page.fill("#ta", rough);
+  await page.click("#ta");
+  await trigger();
+  await waitPanel("已经很清楚了，不需要补充");
+  check("clear shows the already-clear note", /已经很清楚了，不需要补充/.test(await panelText()));
+  check("clear leaves the box untouched", (await page.inputValue("#ta")) === rough);
+  await page.screenshot({ path: path.join(shotDir, "19-already-clear.png") });
+  await page.waitForTimeout(2600);
+  check(
+    "the already-clear note closes itself",
+    await page.evaluate(
+      () => document.getElementById("seize-your-attention-root").shadowRoot.querySelector(".sya-panel").hidden,
+    ),
+  );
+  elicitQuestions = null;
+
+  // F. safety, ask mode: a changed draft, an input method, a site that refuses the edit
+  await page.fill("#ta", rough);
+  await page.click("#ta");
+  await trigger();
+  await waitPanel("用什么数据库？");
+  await page.click("#ta");
+  await page.keyboard.insertText(" 再补一句");
+  const askTyped = await page.inputValue("#ta");
+  await page.keyboard.press("Control+Enter");
+  await page.waitForTimeout(300);
+  check("typing after the trigger blocks the insert", (await page.inputValue("#ta")) === askTyped, await page.inputValue("#ta"));
+  const askFallback = await panelText();
+  check("the panel offers the copy fallback", /草稿已更改，请复制补充后的提示词/.test(askFallback), askFallback.slice(0, 160));
+  await page.screenshot({ path: path.join(shotDir, "20-ask-draft-changed.png") });
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(200);
+
+  await page.fill("#ta", rough);
+  await page.click("#ta");
+  await trigger();
+  await waitPanel("用什么数据库？");
+  await page.evaluate(() =>
+    document.getElementById("ta").dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true, data: "ni" })),
+  );
+  await page.keyboard.press("Control+Enter");
+  await page.waitForTimeout(300);
+  check("Ctrl+Enter during a composition does not insert", (await page.inputValue("#ta")) === rough, await page.inputValue("#ta"));
+  await page.evaluate(() =>
+    document.getElementById("ta").dispatchEvent(new CompositionEvent("compositionend", { bubbles: true, data: "你" })),
+  );
+  await page.keyboard.press("Control+Enter");
+  await page.waitForTimeout(300);
+  check("Ctrl+Enter inserts once the composition ended", (await page.inputValue("#ta")).startsWith(rough + "。"), await page.inputValue("#ta"));
+  await page.keyboard.press("Control+z");
+  await page.waitForTimeout(300);
+
+  await page.fill("#guarded", rough);
+  await page.click("#guarded");
+  await trigger();
+  await waitPanel("用什么数据库？");
+  await page.keyboard.press("Control+Enter");
+  await page.waitForTimeout(300);
+  const askBlocked = await panelText();
+  check("a blocked edit falls back to copying", /这个网站挡住了写入，请复制补充后的提示词/.test(askBlocked), askBlocked.slice(0, 160));
+  check("the guarded box keeps the person's text", (await page.inputValue("#guarded")) === rough, await page.inputValue("#guarded"));
+  await page.screenshot({ path: path.join(shotDir, "21-ask-blocked.png") });
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(200);
+
+  // the question panel in dark
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.fill("#ta", rough);
+  await page.click("#ta");
+  await trigger();
+  await waitPanel("用什么数据库？");
+  await page.screenshot({ path: path.join(shotDir, "22-questions-dark.png") });
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(200);
 
   // 13. missing key → readable error
-  await setSettings("");
+  await setSettings("", "ask");
   await page.fill("#ta", rough);
   await page.click("#ta");
   await trigger();
@@ -283,6 +452,10 @@ try {
       (await options.locator("#clear").count()) === 1,
   );
   check("reasoning effort defaults to low", (await options.inputValue("#reasoningEffort")) === "low");
+  check(
+    "options page has the ask / rewrite mode",
+    (await options.locator("#mode option").count()) === 2 && (await options.inputValue("#mode")) === "ask",
+  );
   await options.screenshot({ path: path.join(shotDir, "14-options-light.png") });
   await options.emulateMedia({ colorScheme: "dark" });
   await options.screenshot({ path: path.join(shotDir, "15-options-dark.png") });

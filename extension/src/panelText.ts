@@ -41,6 +41,18 @@ export interface Labels {
   noUsableApiKey: string;
   unreadableReply: string;
   networkFailed: string;
+  asking: string;
+  alreadyClear: string;
+  previewTitle: string;
+  orType: string;
+  commonSense: string;
+  insert: string;
+  insertHint: string;
+  askCopy: string;
+  askReplaced: string;
+  askDraftChanged: string;
+  askBlocked: string;
+  askBoxGone: string;
 }
 
 const CJK = /[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]/;
@@ -87,6 +99,18 @@ const EN: Labels = {
   noUsableApiKey: "No usable API key. Add one in Settings.",
   unreadableReply: "The model's reply could not be read. Try again or switch models in Settings.",
   networkFailed: "Could not reach the model endpoint. Check the Base URL and your network.",
+  asking: "Asking…",
+  alreadyClear: "Already clear — nothing to add",
+  previewTitle: "What will be sent",
+  orType: "or type…",
+  commonSense: "common sense",
+  insert: "Insert",
+  insertHint: "Ctrl+Enter to insert · Tab to move · Esc to dismiss",
+  askCopy: "Copy composed prompt",
+  askReplaced: "Prompt completed.",
+  askDraftChanged: "Your draft changed — copy the composed prompt instead",
+  askBlocked: "This site blocked the edit — copy the composed prompt instead",
+  askBoxGone: "The text box is gone — copy the composed prompt instead",
 };
 
 const ZH: Labels = {
@@ -127,6 +151,18 @@ const ZH: Labels = {
   noUsableApiKey: "还没有可用的接口密钥，请到设置里填写。",
   unreadableReply: "无法读取模型的回复，请重试或到设置里更换模型。",
   networkFailed: "无法连接模型接口，请检查接口地址和网络。",
+  asking: "正在提问…",
+  alreadyClear: "已经很清楚了，不需要补充",
+  previewTitle: "最终发送的内容",
+  orType: "或者自己写…",
+  commonSense: "常识",
+  insert: "插入",
+  insertHint: "Ctrl+回车 插入 · Tab 切换 · Esc 关闭",
+  askCopy: "复制补充后的提示词",
+  askReplaced: "已补全提示词。",
+  askDraftChanged: "草稿已更改，请复制补充后的提示词",
+  askBlocked: "这个网站挡住了写入，请复制补充后的提示词",
+  askBoxGone: "输入框已经不在页面上了，请复制补充后的提示词",
 };
 
 export function labelsFor(lang: Lang): Labels {

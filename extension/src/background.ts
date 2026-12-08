@@ -3,14 +3,20 @@
 // permissions, not the page's), and sends the result back for display.
 
 import { rewrite } from "../../src/core/rewrite.ts";
+import { elicit } from "../../src/core/elicit.ts";
 import type { ChatConfig } from "../../src/core/llm.ts";
 import type { Card } from "../../src/core/types.ts";
+import { buildElicitModel } from "./elicitPanel.ts";
+import type { ElicitPanelModel } from "./elicitPanel.ts";
 import { buildPanelModel, errorPanelModel } from "./panelModel.ts";
 import type { PanelModel } from "./panelModel.ts";
 import { loadSettings } from "./settings.ts";
 
 const COMMAND_NAME = "rewrite-prompt";
 const BLOCKED_URL = /^(chrome|edge|about|devtools|chrome-extension|moz-extension|view-source):/i;
+const MAX_QUESTIONS = 3;
+
+type ShowModel = PanelModel | ElicitPanelModel;
 
 interface ReadResponse {
   ok: boolean;
@@ -49,7 +55,7 @@ async function readFromTab(tabId: number, requestId: string): Promise<ReadRespon
   }
 }
 
-async function showInTab(tabId: number, requestId: string, model: PanelModel): Promise<void> {
+async function showInTab(tabId: number, requestId: string, model: ShowModel): Promise<void> {
   try {
     await chrome.tabs.sendMessage(tabId, { type: "sya:show", requestId, model });
   } catch {
@@ -93,8 +99,13 @@ async function runRewrite(): Promise<void> {
   };
 
   try {
-    const result = await rewrite(response.text, cards, config, { maxCards: settings.maxCards });
-    await showInTab(tab.id, requestId, buildPanelModel(result, cards));
+    if (settings.mode === "rewrite") {
+      const result = await rewrite(response.text, cards, config, { maxCards: settings.maxCards });
+      await showInTab(tab.id, requestId, buildPanelModel(result, cards));
+    } else {
+      const result = await elicit(response.text, cards, config, { maxQuestions: MAX_QUESTIONS });
+      await showInTab(tab.id, requestId, buildElicitModel(result, cards, response.text));
+    }
   } catch (error) {
     await showInTab(
       tab.id,

@@ -22,6 +22,10 @@ interface OptionsText {
   baseUrlNote: string;
   apiKey: string;
   model: string;
+  mode: string;
+  modeAsk: string;
+  modeRewrite: string;
+  modeNote: string;
   maxCards: string;
   reasoningEffort: string;
   effortAuto: string;
@@ -54,6 +58,10 @@ const EN: OptionsText = {
   baseUrlNote: "Your prompt text is sent only to this host.",
   apiKey: "API key",
   model: "Model",
+  mode: "Mode",
+  modeAsk: "Ask — questions for the facts only you know (default)",
+  modeRewrite: "Rewrite — classic one-shot rewrite",
+  modeNote: "Ask keeps your words untouched and only appends your own answers.",
   maxCards: "Max cards",
   reasoningEffort: "Reasoning effort",
   effortAuto: "Auto — let the model decide",
@@ -87,6 +95,10 @@ const ZH: OptionsText = {
   baseUrlNote: "提示词只发送到这个主机。",
   apiKey: "API 密钥",
   model: "模型",
+  mode: "模式",
+  modeAsk: "提问 — 只问只有你知道的信息（默认）",
+  modeRewrite: "改写 — 经典的一次性改写",
+  modeNote: "提问模式不会改动你的原话，只在后面追加你自己的回答。",
   maxCards: "最多使用的卡片数",
   reasoningEffort: "推理强度（自动 / 低 / 中 / 高）",
   effortAuto: "自动 — 让模型决定",
@@ -162,6 +174,7 @@ function readForm(): Settings {
     model: textInput("model").value,
     maxCards: Number(select("maxCards").value),
     reasoningEffort: select("reasoningEffort").value,
+    mode: select("mode").value,
   });
 }
 
@@ -265,6 +278,7 @@ async function populate(): Promise<void> {
   textInput("model").value = settings.model;
   maxCards.value = String(settings.maxCards);
   select("reasoningEffort").value = settings.reasoningEffort;
+  select("mode").value = settings.mode;
   disarmClear();
 }
 

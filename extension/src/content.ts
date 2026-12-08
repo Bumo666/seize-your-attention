@@ -2,6 +2,15 @@
 // so site CSS cannot break it, and only touches the box when the person accepts.
 
 import { findEditableRoot, readEditableText, replaceEditableText } from "./editable.ts";
+import {
+  elicitKeyAction,
+  emptyAnswers,
+  loadingElicitModel,
+  preview,
+  setText,
+  toggleChoice,
+} from "./elicitPanel.ts";
+import type { Answers, ElicitPanelModel, ElicitQuestionView } from "./elicitPanel.ts";
 import { errorPanelModel, loadingPanelModel } from "./panelModel.ts";
 import type { PanelModel } from "./panelModel.ts";
 import { additionTag, detectLang, labelsFor, localizedError, privacyLine } from "./panelText.ts";
@@ -18,6 +27,7 @@ import {
 } from "./safety.ts";
 import type { CompositionState } from "./safety.ts";
 import { hostFromBaseUrl, loadSettings } from "./settings.ts";
+import type { Mode } from "./settings.ts";
 
 const LOADED_FLAG = "__seizeYourAttentionLoaded";
 const HOST_ID = "seize-your-attention-root";
@@ -25,8 +35,10 @@ const UNDO_WINDOW_MS = 10000;
 const UNCHANGED_VISIBLE_MS = 2000;
 const TOAST_VISIBLE_MS = 3000;
 
-/** Why the panel is offering the rewrite for copying instead of writing it back. */
+/** Why the panel is offering the composed prompt for copying instead of writing it back. */
 type FallbackReason = "draft-changed" | "blocked" | "gone";
+
+type ShowModel = PanelModel | ElicitPanelModel;
 
 interface Ui {
   host: HTMLElement;
@@ -51,13 +63,26 @@ interface UndoState {
   lang: Lang;
 }
 
+interface QuestionRefs {
+  block: HTMLElement;
+  chips: Map<string, HTMLButtonElement>;
+}
+
+interface ElicitRefs {
+  questions: Map<string, QuestionRefs>;
+  preview: HTMLElement | null;
+}
+
 let ui: Ui | null = null;
 let lastEditable: HTMLElement | null = null;
 let pending: PendingRead | null = null;
-let currentModel: PanelModel | null = null;
+let current: ShowModel | null = null;
 let fallbackReason: FallbackReason | null = null;
 let composition: CompositionState = compositionEnded();
 let lang: Lang = "en";
+let mode: Mode = "ask";
+let answers: Answers = {};
+let refs: ElicitRefs | null = null;
 let closeTimer: number | null = null;
 let reposition: (() => void) | null = null;
 let undo: UndoState | null = null;
@@ -79,7 +104,7 @@ function start(): void {
   document.addEventListener("compositionstart", onCompositionStart, true);
   document.addEventListener("compositionend", onCompositionEnd, true);
   chrome.runtime.onMessage.addListener(onMessage);
-  refreshApiHost();
+  refreshSettings();
 }
 
 function onFocusIn(event: FocusEvent): void {
@@ -107,7 +132,7 @@ function onMessage(
     return undefined;
   }
 
-  if (message.type === "sya:show" && isPanelModel(message.model)) {
+  if (message.type === "sya:show" && isShowModel(message.model)) {
     handleShow(typeof message.requestId === "string" ? message.requestId : "", message.model);
   }
   return undefined;
@@ -117,14 +142,21 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function isPanelModel(value: unknown): value is PanelModel {
+function isShowModel(value: unknown): value is ShowModel {
+  if (!isRecord(value) || typeof value.status !== "string") return false;
+  if (value.mode === "elicit") {
+    return typeof value.original === "string" && Array.isArray(value.questions);
+  }
   return (
-    isRecord(value) &&
-    typeof value.status === "string" &&
+    value.mode === "rewrite" &&
     typeof value.rewritten === "string" &&
     typeof value.message === "string" &&
     Array.isArray(value.additions)
   );
+}
+
+function isElicit(model: ShowModel): model is ElicitPanelModel {
+  return model.mode === "elicit";
 }
 
 function deepActiveElement(): Element | null {
@@ -141,7 +173,7 @@ function handleRead(requestId: string): { ok: boolean; text?: string } {
   const target = activeRoot ?? fallback;
 
   composition = compositionEnded();
-  refreshApiHost();
+  refreshSettings();
 
   if (target === null) {
     pending = null;
@@ -153,17 +185,18 @@ function handleRead(requestId: string): { ok: boolean; text?: string } {
   const text = readEditableText(target);
   pending = { requestId, target, text, lang: detectLang(text) };
   lang = pending.lang;
+  answers = {};
 
   if (text.trim() === "") {
     showPanel(target, errorPanelModel(labelsFor("en").emptyBox));
     return { ok: false };
   }
 
-  showPanel(target, loadingPanelModel());
+  showPanel(target, mode === "rewrite" ? loadingPanelModel() : loadingElicitModel(text));
   return { ok: true, text };
 }
 
-function handleShow(requestId: string, model: PanelModel): void {
+function handleShow(requestId: string, model: ShowModel): void {
   // A newer press or an Esc has moved on; ignore stale results.
   if (pending === null || pending.requestId !== requestId) return;
 
@@ -174,19 +207,20 @@ function handleShow(requestId: string, model: PanelModel): void {
     return;
   }
 
+  if (isElicit(model)) answers = emptyAnswers(model.questions);
   showPanel(target, model);
 }
 
-function showPanel(target: HTMLElement | null, model: PanelModel, reason: FallbackReason | null = null): void {
+function showPanel(target: HTMLElement | null, model: ShowModel, reason: FallbackReason | null = null): void {
   const root = ensureUi();
   cancelCloseTimer();
-  currentModel = model;
+  current = model;
   fallbackReason = reason;
   render(root, model, reason);
   root.panel.hidden = false;
   trackPosition(target);
 
-  if (model.status === "unchanged" && reason === null) {
+  if (reason === null && (model.status === "unchanged" || model.status === "clear")) {
     closeTimer = window.setTimeout(() => closePanel(), UNCHANGED_VISIBLE_MS);
   }
 }
@@ -194,13 +228,18 @@ function showPanel(target: HTMLElement | null, model: PanelModel, reason: Fallba
 function closePanel(): void {
   cancelCloseTimer();
   stopPositionTracking();
-  currentModel = null;
+  const returnTo = pending?.target ?? null;
+  const hadFocus = ui !== null && ui.panel.contains(deepActiveElement());
+  current = null;
   fallbackReason = null;
   pending = null;
+  answers = {};
+  refs = null;
   if (ui !== null) {
     ui.panel.hidden = true;
     clear(ui.panel);
   }
+  if (hadFocus && returnTo !== null && returnTo.isConnected) returnTo.focus();
 }
 
 function cancelCloseTimer(): void {
@@ -211,10 +250,23 @@ function cancelCloseTimer(): void {
 }
 
 function acceptRewrite(): void {
+  const model = current;
+  if (model === null || isElicit(model) || model.status !== "ready") return;
+  writeBack(model.rewritten, model, false);
+}
+
+function insertComposed(): void {
+  const model = current;
+  if (model === null || !isElicit(model) || model.status !== "questions") return;
+  writeBack(composedText(model), model, true);
+}
+
+// One write-back path for both modes: the box is the person's, so re-check the draft, verify
+// what landed, and fall back to copying rather than half-writing.
+function writeBack(text: string, model: ShowModel, asked: boolean): void {
   const target = pending?.target ?? null;
   const draft = pending?.text ?? "";
-  const model = currentModel;
-  if (target === null || model === null || model.status !== "ready") return;
+  if (target === null) return;
 
   if (!target.isConnected) {
     showPanel(null, model, "gone");
@@ -226,23 +278,22 @@ function acceptRewrite(): void {
     return;
   }
 
-  const written =
-    replaceEditableText(target, model.rewritten) &&
-    holdsRewrite(readEditableText(target), model.rewritten);
+  const written = replaceEditableText(target, text) && holdsRewrite(readEditableText(target), text);
   if (!written) {
     showPanel(target, model, "blocked");
     return;
   }
 
   closePanel();
-  startUndo(target, draft, model.rewritten);
+  startUndo(target, draft, text, asked);
 }
 
-function startUndo(target: HTMLElement, original: string, rewritten: string): void {
+function startUndo(target: HTMLElement, original: string, rewritten: string, asked: boolean): void {
   clearUndo();
   const timer = window.setTimeout(() => clearUndo(), UNDO_WINDOW_MS);
   undo = { target, original, rewritten, expiresAt: Date.now() + UNDO_WINDOW_MS, timer, lang };
-  showToast(labelsFor(lang).replaced, true);
+  const labels = labelsFor(lang);
+  showToast(asked ? labels.askReplaced : labels.replaced, true);
 }
 
 function clearUndo(): void {
@@ -299,12 +350,18 @@ function onKeyDown(event: KeyboardEvent): void {
     return;
   }
 
-  if (ui === null || ui.panel.hidden || currentModel === null) return;
+  const model = current;
+  if (ui === null || ui.panel.hidden || model === null) return;
 
   if (event.key === "Escape") {
     event.preventDefault();
     event.stopPropagation();
     closePanel();
+    return;
+  }
+
+  if (isElicit(model)) {
+    onElicitKey(event, model);
     return;
   }
 
@@ -324,14 +381,14 @@ function onKeyDown(event: KeyboardEvent): void {
     return;
   }
 
-  if (currentModel.status === "ready") {
+  if (model.status === "ready") {
     event.preventDefault();
     event.stopPropagation();
     acceptRewrite();
     return;
   }
 
-  if (currentModel.status === "loading") {
+  if (model.status === "loading") {
     // Swallow Enter/Tab so the rough prompt can never be sent mid-rewrite.
     event.preventDefault();
     event.stopPropagation();
@@ -341,6 +398,110 @@ function onKeyDown(event: KeyboardEvent): void {
   event.preventDefault();
   event.stopPropagation();
   closePanel();
+}
+
+function onElicitKey(event: KeyboardEvent, model: ElicitPanelModel): void {
+  const action = elicitKeyAction(event, keyContext());
+  if (action === null) return;
+
+  event.preventDefault();
+  event.stopPropagation();
+
+  if (action.kind === "close") {
+    closePanel();
+    return;
+  }
+
+  if (action.kind === "move") {
+    moveFocus(action.direction);
+    return;
+  }
+
+  if (action.kind === "pick") {
+    pickOption(action.index);
+    return;
+  }
+
+  if (action.kind === "insert") {
+    // A composing input method owns Enter; and once we fell back to copying, nothing may write.
+    if (isImeKey(event, composition) || fallbackReason !== null) return;
+    insertComposed();
+  }
+  // "hold": a plain Enter stays inside the panel and never inserts.
+}
+
+function keyContext(): { inTextField: boolean; optionCount: number } {
+  const active = deepActiveElement();
+  if (ui === null || active === null || !ui.panel.contains(active)) {
+    return { inTextField: false, optionCount: 0 };
+  }
+  const tag = active.tagName.toUpperCase();
+  const inTextField = tag === "INPUT" || tag === "TEXTAREA";
+  return { inTextField, optionCount: focusedQuestion(active)?.options.length ?? 0 };
+}
+
+function focusedQuestion(active: Element): ElicitQuestionView | null {
+  const model = current;
+  if (model === null || !isElicit(model)) return null;
+  const block = active.closest("[data-question-id]") as HTMLElement | null;
+  const id = block?.dataset.questionId;
+  if (id === undefined) return null;
+  return model.questions.find((question) => question.id === id) ?? null;
+}
+
+function pickOption(index: number): void {
+  const active = deepActiveElement();
+  if (active === null) return;
+  const question = focusedQuestion(active);
+  const option = question?.options[index];
+  if (question === null || option === undefined) return;
+  choose(question.id, option);
+}
+
+function choose(id: string, option: string): void {
+  answers = toggleChoice(answers, id, option);
+  syncQuestion(id);
+  refreshPreview();
+}
+
+function syncQuestion(id: string): void {
+  const questionRefs = refs?.questions.get(id);
+  if (questionRefs === undefined) return;
+  const state = answers[id];
+  for (const [option, chip] of questionRefs.chips) {
+    const on = state?.choice === option;
+    chip.setAttribute("aria-pressed", String(on));
+    chip.classList.toggle("sya-chip--on", on);
+  }
+}
+
+function refreshPreview(): void {
+  const model = current;
+  if (model === null || !isElicit(model) || refs?.preview == null) return;
+  refs.preview.textContent = composedText(model);
+}
+
+function composedText(model: ElicitPanelModel): string {
+  return preview(model.original, model.questions, answers);
+}
+
+function focusables(): HTMLElement[] {
+  if (ui === null) return [];
+  return Array.from(ui.panel.querySelectorAll<HTMLElement>("[data-sya-focus]"));
+}
+
+function moveFocus(direction: 1 | -1): void {
+  const items = focusables();
+  if (items.length === 0) return;
+  const active = deepActiveElement();
+  let index = items.indexOf(active as HTMLElement);
+  if (index === -1 && active !== null) index = items.findIndex((item) => item.contains(active));
+  const next = index === -1 ? (direction === 1 ? 0 : items.length - 1) : (index + direction + items.length) % items.length;
+  items[next]?.focus();
+}
+
+function focusFirst(): void {
+  focusables()[0]?.focus();
 }
 
 function isInsideUndoTarget(event: KeyboardEvent): boolean {
@@ -427,9 +588,10 @@ function positionPanel(target: HTMLElement | null): void {
   ui.panel.dataset.placement = placement.above ? "above" : "below";
 }
 
-function refreshApiHost(): void {
+function refreshSettings(): void {
   void loadSettings()
     .then((settings) => {
+      mode = settings.mode;
       const host = hostFromBaseUrl(settings.baseUrl);
       if (host === apiHost) return;
       apiHost = host;
@@ -440,9 +602,10 @@ function refreshApiHost(): void {
     .catch(() => undefined);
 }
 
-function render(root: Ui, model: PanelModel, reason: FallbackReason | null): void {
+function render(root: Ui, model: ShowModel, reason: FallbackReason | null): void {
   clear(root.panel);
   privacyEl = null;
+  refs = null;
   const labels = labelsFor(lang);
   root.panel.className = `sya-panel sya-panel--${model.status}`;
 
@@ -453,6 +616,11 @@ function render(root: Ui, model: PanelModel, reason: FallbackReason | null): voi
   brand.textContent = labels.productName;
   header.appendChild(brand);
   root.panel.appendChild(header);
+
+  if (isElicit(model)) {
+    renderElicit(root, model, reason, labels);
+    return;
+  }
 
   if (model.status === "loading") {
     const status = document.createElement("div");
@@ -469,21 +637,7 @@ function render(root: Ui, model: PanelModel, reason: FallbackReason | null): voi
   }
 
   if (model.status === "error") {
-    const error = document.createElement("div");
-    error.className = "sya-error";
-    error.textContent = localizedError(model.message, lang);
-    root.panel.appendChild(error);
-
-    const buttons: HTMLElement[] = [];
-    if (model.showSettingsLink) {
-      buttons.push(
-        button(labels.openSettings, "sya-btn sya-btn-primary", () => {
-          void chrome.runtime.sendMessage({ type: "sya:open-options" }).catch(() => undefined);
-        }),
-      );
-    }
-    buttons.push(dismissButton(labels));
-    root.panel.appendChild(footer(buttons, labels.dismissHint));
+    renderError(root, model, labels);
     return;
   }
 
@@ -495,7 +649,7 @@ function render(root: Ui, model: PanelModel, reason: FallbackReason | null): voi
     return;
   }
 
-  if (reason !== null) root.panel.appendChild(notice(reason, labels));
+  if (reason !== null) root.panel.appendChild(notice(reason, labels, false));
 
   const rewritten = document.createElement("div");
   rewritten.className = "sya-rewritten";
@@ -551,22 +705,196 @@ function render(root: Ui, model: PanelModel, reason: FallbackReason | null): voi
   root.panel.appendChild(footer([copy, dismissButton(labels)], labels.copyHint));
 }
 
-function notice(reason: FallbackReason, labels: Labels): HTMLElement {
+function renderElicit(root: Ui, model: ElicitPanelModel, reason: FallbackReason | null, labels: Labels): void {
+  if (model.status === "loading") {
+    const status = document.createElement("div");
+    status.className = "sya-status sya-status--loading";
+    const dots = document.createElement("span");
+    dots.className = "sya-dots";
+    dots.textContent = "···";
+    const label = document.createElement("span");
+    label.textContent = labels.asking;
+    status.append(dots, label);
+    root.panel.appendChild(status);
+    root.panel.appendChild(footer([dismissButton(labels)], labels.dismissHint));
+    return;
+  }
+
+  if (model.status === "error") {
+    renderError(root, model, labels);
+    return;
+  }
+
+  if (model.status === "clear") {
+    const status = document.createElement("div");
+    status.className = "sya-status";
+    status.textContent = labels.alreadyClear;
+    root.panel.appendChild(status);
+    return;
+  }
+
+  if (reason !== null) {
+    root.panel.appendChild(notice(reason, labels, true));
+    const composed = document.createElement("div");
+    composed.className = "sya-rewritten";
+    composed.textContent = composedText(model);
+    root.panel.appendChild(composed);
+
+    const copy = button(labels.askCopy, "sya-btn sya-btn-primary", () => {
+      void copyRewrite(composedText(model), copy);
+    });
+    root.panel.appendChild(footer([copy, dismissButton(labels)], labels.copyHint));
+    return;
+  }
+
+  const original = document.createElement("div");
+  original.className = "sya-original";
+  original.textContent = model.original;
+  root.panel.appendChild(original);
+
+  refs = { questions: new Map(), preview: null };
+  const list = document.createElement("div");
+  list.className = "sya-questions";
+  for (const question of model.questions) list.appendChild(questionBlock(question, labels));
+  root.panel.appendChild(list);
+
+  const previewTitle = document.createElement("div");
+  previewTitle.className = "sya-section-title";
+  previewTitle.textContent = labels.previewTitle;
+  root.panel.appendChild(previewTitle);
+
+  const previewEl = document.createElement("div");
+  previewEl.className = "sya-preview";
+  previewEl.textContent = composedText(model);
+  root.panel.appendChild(previewEl);
+  refs.preview = previewEl;
+
+  const insert = button(labels.insert, "sya-btn sya-btn-primary", insertComposed);
+  insert.dataset.syaFocus = "1";
+  const dismiss = dismissButton(labels);
+  dismiss.dataset.syaFocus = "1";
+  root.panel.appendChild(footer([insert, dismiss], labels.insertHint));
+
+  focusFirst();
+}
+
+function questionBlock(question: ElicitQuestionView, labels: Labels): HTMLElement {
+  const block = document.createElement("div");
+  block.className = "sya-question";
+  block.tabIndex = 0;
+  block.dataset.questionId = question.id;
+  block.dataset.syaFocus = "1";
+
+  const text = document.createElement("div");
+  text.className = "sya-question-text";
+  text.textContent = question.question;
+  block.appendChild(text);
+
+  const chips = new Map<string, HTMLButtonElement>();
+  if (question.options.length > 0) {
+    const row = document.createElement("div");
+    row.className = "sya-chips";
+    for (const option of question.options) {
+      const chip = document.createElement("button");
+      chip.type = "button";
+      chip.className = "sya-chip";
+      chip.tabIndex = -1;
+      chip.textContent = option;
+      chip.setAttribute("aria-pressed", "false");
+      chip.addEventListener("click", (event) => {
+        event.preventDefault();
+        choose(question.id, option);
+      });
+      chips.set(option, chip);
+      row.appendChild(chip);
+    }
+    block.appendChild(row);
+  }
+
+  const input = document.createElement("input");
+  input.type = "text";
+  input.className = "sya-input";
+  input.placeholder = labels.orType;
+  input.dataset.syaFocus = "1";
+  input.addEventListener("input", () => {
+    answers = setText(answers, question.id, input.value);
+    refreshPreview();
+  });
+  block.appendChild(input);
+
+  block.appendChild(whyLine(question, labels));
+
+  refs?.questions.set(question.id, { block, chips });
+  return block;
+}
+
+// The quiet line under each question: which expert card asked for it, or plain common sense.
+function whyLine(question: ElicitQuestionView, labels: Labels): HTMLElement {
+  const line = document.createElement("div");
+  line.className = "sya-why";
+
+  if (question.card_id === null) {
+    line.textContent = labels.commonSense;
+    return line;
+  }
+
+  line.appendChild(
+    document.createTextNode(additionTag({ title: question.title, titleZh: question.titleZh }, lang)),
+  );
+
+  if (isHttpUrl(question.sourceUrl)) {
+    const link = document.createElement("a");
+    link.className = "sya-source";
+    link.href = question.sourceUrl;
+    link.target = "_blank";
+    link.rel = "noreferrer noopener";
+    link.textContent = question.sourceName !== "" ? question.sourceName : labels.source;
+    line.append(document.createTextNode(" · "), link);
+  }
+
+  return line;
+}
+
+function renderError(root: Ui, model: ShowModel, labels: Labels): void {
+  const error = document.createElement("div");
+  error.className = "sya-error";
+  error.textContent = localizedError(model.message, lang);
+  root.panel.appendChild(error);
+
+  const buttons: HTMLElement[] = [];
+  if (model.showSettingsLink) {
+    buttons.push(
+      button(labels.openSettings, "sya-btn sya-btn-primary", () => {
+        void chrome.runtime.sendMessage({ type: "sya:open-options" }).catch(() => undefined);
+      }),
+    );
+  }
+  buttons.push(dismissButton(labels));
+  root.panel.appendChild(footer(buttons, labels.dismissHint));
+}
+
+function notice(reason: FallbackReason, labels: Labels, asked: boolean): HTMLElement {
   const container = document.createElement("div");
   container.className = "sya-notice";
 
   const line = document.createElement("p");
   line.className = "sya-notice-line";
-  line.textContent =
-    reason === "draft-changed"
+  line.textContent = asked
+    ? reason === "draft-changed"
+      ? labels.askDraftChanged
+      : reason === "blocked"
+        ? labels.askBlocked
+        : labels.askBoxGone
+    : reason === "draft-changed"
       ? labels.draftChanged
       : reason === "blocked"
         ? labels.blocked
         : labels.boxGone;
   container.appendChild(line);
 
-  const noteText =
-    reason === "draft-changed"
+  const noteText = asked
+    ? ""
+    : reason === "draft-changed"
       ? labels.draftChangedNote
       : reason === "blocked"
         ? labels.blockedNote

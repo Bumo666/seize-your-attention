@@ -1,6 +1,21 @@
 import { describe, expect, it } from "vitest";
 import { findEditableRoot, kindOf, readEditableText } from "../extension/src/editable.ts";
 import {
+  ELICIT_CLEAR_MESSAGE,
+  ELICIT_LOADING_MESSAGE,
+  answerOf,
+  answersFor,
+  buildElicitModel,
+  elicitKeyAction,
+  emptyAnswers,
+  errorElicitModel,
+  loadingElicitModel,
+  preview,
+  setText,
+  toggleChoice,
+} from "../extension/src/elicitPanel.ts";
+import type { ElicitKeyContext } from "../extension/src/elicitPanel.ts";
+import {
   LOADING_MESSAGE,
   UNCHANGED_MESSAGE,
   buildPanelModel,
@@ -29,8 +44,11 @@ import {
   isImeKey,
 } from "../extension/src/safety.ts";
 import type { KeyEventLike } from "../extension/src/safety.ts";
+import { DEFAULT_SETTINGS, sanitizeSettings } from "../extension/src/settings.ts";
+import { compose } from "../src/core/compose.ts";
+import type { ElicitResult } from "../src/core/elicit.ts";
 import type { RewriteResult } from "../src/core/rewrite.ts";
-import type { Card, TaskType } from "../src/core/types.ts";
+import type { Card, Question, TaskType } from "../src/core/types.ts";
 
 interface FakeNode {
   tagName: string;
@@ -389,7 +407,7 @@ describe("panel wording", () => {
   it("uses no ASCII letters in Chinese labels except the product name and key names", () => {
     for (const [key, value] of Object.entries(labelsFor("zh"))) {
       // Chinese users call these keys by their English names; everything else must be Chinese.
-      const withoutProductName = key === "productName" ? "" : value.replace(/(Tab|Esc)/g, "");
+      const withoutProductName = key === "productName" ? "" : value.replace(/(Tab|Esc|Ctrl)/g, "");
       expect(withoutProductName, key).not.toMatch(/[A-Za-z]/);
     }
   });
@@ -411,5 +429,202 @@ describe("panel wording", () => {
     expect(localizedError("No usable API key. Add one in Settings.", "en")).toBe(
       "No usable API key. Add one in Settings.",
     );
+  });
+});
+
+function makeQuestion(id: string, options: string[], sentence: string): Question {
+  return { id, card_id: null, question: `${id}?`, options, sentence };
+}
+
+const questions = [
+  makeQuestion("q1", ["MySQL", "PostgreSQL"], "数据库是 {answer}。"),
+  makeQuestion("q2", ["几万行", "几百万行"], "数据量是 {answer}。"),
+];
+
+describe("answer state", () => {
+  it("selects a chip and unselects it when clicked again", () => {
+    let answers = emptyAnswers(questions);
+    expect(answerOf(answers.q1)).toBe("");
+
+    answers = toggleChoice(answers, "q1", "MySQL");
+    expect(answerOf(answers.q1)).toBe("MySQL");
+
+    answers = toggleChoice(answers, "q1", "PostgreSQL");
+    expect(answerOf(answers.q1)).toBe("PostgreSQL");
+
+    answers = toggleChoice(answers, "q1", "PostgreSQL");
+    expect(answerOf(answers.q1)).toBe("");
+  });
+
+  it("lets typed text replace the chip choice", () => {
+    let answers = toggleChoice(emptyAnswers(questions), "q1", "MySQL");
+    answers = setText(answers, "q1", "  SQLite  ");
+    expect(answerOf(answers.q1)).toBe("SQLite");
+
+    answers = setText(answers, "q1", "   ");
+    expect(answerOf(answers.q1)).toBe("MySQL");
+  });
+
+  it("treats an untouched question as skipped", () => {
+    const answers = toggleChoice(emptyAnswers(questions), "q1", "MySQL");
+    expect(answersFor(answers)).toEqual({ q1: "MySQL", q2: "" });
+  });
+
+  it("leaves the other questions alone", () => {
+    const answers = setText(toggleChoice(emptyAnswers(questions), "q1", "MySQL"), "q2", "十万行");
+    expect(answersFor(answers)).toEqual({ q1: "MySQL", q2: "十万行" });
+  });
+});
+
+describe("preview", () => {
+  it("is compose() over the answers so far", () => {
+    let answers = toggleChoice(emptyAnswers(questions), "q1", "MySQL");
+    expect(preview("帮我写个爬虫", questions, answers)).toBe(
+      compose("帮我写个爬虫", questions, { q1: "MySQL", q2: "" }),
+    );
+    expect(preview("帮我写个爬虫", questions, answers)).toBe("帮我写个爬虫。数据库是 MySQL。");
+
+    answers = setText(answers, "q2", "十万行");
+    expect(preview("帮我写个爬虫", questions, answers)).toBe(
+      "帮我写个爬虫。数据库是 MySQL。数据量是 十万行。",
+    );
+  });
+
+  it("shows the untouched original while nothing is answered", () => {
+    expect(preview("帮我写个爬虫", questions, emptyAnswers(questions))).toBe("帮我写个爬虫。");
+  });
+});
+
+function key(extra: Partial<KeyEventLike> = {}): KeyEventLike {
+  return { key: "Enter", shiftKey: false, altKey: false, ctrlKey: false, metaKey: false, ...extra };
+}
+
+const onQuestion: ElicitKeyContext = { inTextField: false, optionCount: 2 };
+const inField: ElicitKeyContext = { inTextField: true, optionCount: 2 };
+
+describe("question panel keys", () => {
+  it("picks an option of the focused question with 1-4", () => {
+    expect(elicitKeyAction(key({ key: "1" }), onQuestion)).toEqual({ kind: "pick", index: 0 });
+    expect(elicitKeyAction(key({ key: "4" }), { inTextField: false, optionCount: 4 })).toEqual({
+      kind: "pick",
+      index: 3,
+    });
+  });
+
+  it("ignores a digit the focused question has no option for", () => {
+    expect(elicitKeyAction(key({ key: "3" }), onQuestion)).toBeNull();
+    expect(elicitKeyAction(key({ key: "5" }), { inTextField: false, optionCount: 4 })).toBeNull();
+  });
+
+  it("lets digits be typed inside a text field", () => {
+    expect(elicitKeyAction(key({ key: "1" }), inField)).toBeNull();
+  });
+
+  it("moves between questions and fields with Tab and Shift+Tab", () => {
+    expect(elicitKeyAction(key({ key: "Tab" }), onQuestion)).toEqual({ kind: "move", direction: 1 });
+    expect(elicitKeyAction(key({ key: "Tab", shiftKey: true }), onQuestion)).toEqual({
+      kind: "move",
+      direction: -1,
+    });
+  });
+
+  it("inserts only on Ctrl+Enter, never on a plain Enter", () => {
+    expect(elicitKeyAction(key({ key: "Enter", ctrlKey: true }), inField)).toEqual({ kind: "insert" });
+    expect(elicitKeyAction(key({ key: "Enter", metaKey: true }), inField)).toEqual({ kind: "insert" });
+    expect(elicitKeyAction(key({ key: "Enter" }), inField)).toEqual({ kind: "hold" });
+    expect(elicitKeyAction(key({ key: "Enter" }), onQuestion)).toEqual({ kind: "hold" });
+  });
+
+  it("closes on Esc and leaves every other key alone", () => {
+    expect(elicitKeyAction(key({ key: "Escape" }), inField)).toEqual({ kind: "close" });
+    expect(elicitKeyAction(key({ key: "a" }), onQuestion)).toBeNull();
+    expect(elicitKeyAction(key({ key: "1", ctrlKey: true }), onQuestion)).toBeNull();
+    expect(elicitKeyAction(key({ key: "Enter", ctrlKey: true, shiftKey: true }), onQuestion)).toBeNull();
+  });
+});
+
+function elicitResult(overrides: Partial<ElicitResult> = {}): ElicitResult {
+  return {
+    clear: false,
+    questions: [
+      {
+        id: "q1",
+        card_id: "sharpen.outside-check",
+        question: "用什么数据库？",
+        options: ["MySQL", "PostgreSQL"],
+        sentence: "数据库是 {answer}。",
+      },
+      { id: "q2", card_id: null, question: "数据量多大？", options: [], sentence: "数据量是 {answer}。" },
+    ],
+    types: ["coding"],
+    selectedCards: ["sharpen.outside-check"],
+    ...overrides,
+  };
+}
+
+describe("buildElicitModel", () => {
+  it("carries each question with the card that motivated it", () => {
+    const model = buildElicitModel(elicitResult(), [card], "帮我写个爬虫");
+
+    expect(model.mode).toBe("elicit");
+    expect(model.status).toBe("questions");
+    expect(model.original).toBe("帮我写个爬虫");
+    expect(model.questions[0]).toEqual({
+      id: "q1",
+      card_id: "sharpen.outside-check",
+      question: "用什么数据库？",
+      options: ["MySQL", "PostgreSQL"],
+      sentence: "数据库是 {answer}。",
+      title: "Ask for an outside check",
+      titleZh: "要求外部验收方式",
+      sourceName: "pstack /sharpen",
+      sourceUrl: "https://github.com/backnotprop/pstack",
+    });
+    expect(model.questions[1]?.card_id).toBeNull();
+    expect(model.questions[1]?.title).toBe("");
+  });
+
+  it("reports a clear result with the short message and no questions", () => {
+    const model = buildElicitModel(
+      elicitResult({ clear: true, questions: [], skipped: "trivial" }),
+      [card],
+      "你好",
+    );
+    expect(model.status).toBe("clear");
+    expect(model.message).toBe(ELICIT_CLEAR_MESSAGE);
+    expect(model.questions).toEqual([]);
+  });
+
+  it("turns an engine error into an error panel with a settings link", () => {
+    const model = buildElicitModel(
+      elicitResult({ clear: true, questions: [], error: "Model endpoint returned HTTP 401" }),
+      [card],
+      "帮我写个爬虫",
+    );
+    expect(model.status).toBe("error");
+    expect(model.message).toMatch(/401/);
+    expect(model.showSettingsLink).toBe(true);
+  });
+
+  it("starts in the asking state and keeps the original", () => {
+    const model = loadingElicitModel("帮我写个爬虫");
+    expect(model.mode).toBe("elicit");
+    expect(model.status).toBe("loading");
+    expect(model.message).toBe(ELICIT_LOADING_MESSAGE);
+    expect(model.original).toBe("帮我写个爬虫");
+  });
+
+  it("keeps the original on an error model", () => {
+    expect(errorElicitModel("boom", "帮我写个爬虫").original).toBe("帮我写个爬虫");
+  });
+});
+
+describe("settings mode", () => {
+  it("asks by default and keeps an explicit rewrite", () => {
+    expect(DEFAULT_SETTINGS.mode).toBe("ask");
+    expect(sanitizeSettings({}).mode).toBe("ask");
+    expect(sanitizeSettings({ mode: "nonsense" }).mode).toBe("ask");
+    expect(sanitizeSettings({ mode: "rewrite" }).mode).toBe("rewrite");
+    expect(sanitizeSettings({ mode: "ask" }).mode).toBe("ask");
   });
 });

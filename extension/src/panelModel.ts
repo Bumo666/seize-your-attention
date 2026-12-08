@@ -17,6 +17,7 @@ export interface PanelAddition {
 }
 
 export interface PanelModel {
+  mode: "rewrite";
   status: PanelStatus;
   rewritten: string;
   additions: PanelAddition[];
@@ -34,6 +35,7 @@ export const UNCHANGED_MESSAGE = "Already clear — nothing to add";
 
 export function loadingPanelModel(): PanelModel {
   return {
+    mode: "rewrite",
     status: "loading",
     rewritten: "",
     additions: [],
@@ -45,6 +47,7 @@ export function loadingPanelModel(): PanelModel {
 export function errorPanelModel(raw: string): PanelModel {
   const friendly = friendlyError(raw);
   return {
+    mode: "rewrite",
     status: "error",
     rewritten: "",
     additions: [],
@@ -58,6 +61,7 @@ export function buildPanelModel(result: RewriteResult, cards: Card[]): PanelMode
 
   if (result.unchanged) {
     return {
+      mode: "rewrite",
       status: "unchanged",
       rewritten: result.rewritten,
       additions: [],
@@ -81,6 +85,7 @@ export function buildPanelModel(result: RewriteResult, cards: Card[]): PanelMode
   });
 
   return {
+    mode: "rewrite",
     status: "ready",
     rewritten: result.rewritten,
     additions,

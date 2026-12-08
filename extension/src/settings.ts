@@ -4,12 +4,18 @@ export type ReasoningEffort = "auto" | "low" | "medium" | "high";
 
 export const REASONING_EFFORTS: readonly ReasoningEffort[] = ["auto", "low", "medium", "high"];
 
+/** ask = elicit (questions, default); rewrite = the classic one-shot rewrite. */
+export type Mode = "ask" | "rewrite";
+
+export const MODES: readonly Mode[] = ["ask", "rewrite"];
+
 export interface Settings {
   baseUrl: string;
   apiKey: string;
   model: string;
   maxCards: number;
   reasoningEffort: ReasoningEffort;
+  mode: Mode;
 }
 
 export const SETTINGS_STORAGE_KEY = "sya.settings";
@@ -22,6 +28,7 @@ export const DEFAULT_SETTINGS: Settings = {
   model: "gpt-4o-mini",
   maxCards: 3,
   reasoningEffort: "low",
+  mode: "ask",
 };
 
 export function sanitizeSettings(raw: unknown): Settings {
@@ -47,7 +54,10 @@ export function sanitizeSettings(raw: unknown): Settings {
     ? (effort as ReasoningEffort)
     : DEFAULT_SETTINGS.reasoningEffort;
 
-  return { baseUrl, apiKey, model, maxCards, reasoningEffort };
+  const rawMode = data.mode;
+  const mode = MODES.includes(rawMode as Mode) ? (rawMode as Mode) : DEFAULT_SETTINGS.mode;
+
+  return { baseUrl, apiKey, model, maxCards, reasoningEffort, mode };
 }
 
 export async function loadSettings(): Promise<Settings> {
