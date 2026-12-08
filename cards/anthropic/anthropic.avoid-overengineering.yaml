@@ -7,9 +7,9 @@ source:
   license: anthropic-paraphrase
 task_types: [coding, debugging, refactor]
 when: >
-  The prompt asks for a focused feature, script, or bug fix where an eager model might add unrequested abstractions, extra files, or speculative configuration.
+  The person asks a coding agent to change an EXISTING codebase (add a parameter, fix a bug in their repo, refactor a module) where an eager model might touch unrelated files or add speculative abstractions.
 skip_when: >
-  The user explicitly asks for an extensible framework, plugin architecture, or broad codebase cleanup.
+  A one-off script, function, snippet or explanation written from scratch in chat — a fuller, robust answer helps there; also skip when the person asks for an extensible design or a broad cleanup.
 add: >
   Limit code changes strictly to what this task requires, skipping speculative abstractions, extra configuration flags, or edits to untouched logic.
 add_zh: >
@@ -19,4 +19,4 @@ guard: >
 example:
   before: "给导出接口加一个按月份筛选的参数"
   after: "给导出接口加一个按月份筛选的参数。将代码改动严格限制在本次需求范围内，不要引入预设的抽象层、额外配置项或顺手修改无关逻辑。"
-weight: 3
+weight: 2

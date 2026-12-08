@@ -7,9 +7,9 @@ source:
   license: anthropic-paraphrase
 task_types: [agent, coding, data]
 when: >
-  The prompt asks an agent to clean up repositories, mutate databases, manage branches, or run scripts that could affect shared systems or destroy work.
+  The person asks an agent to ACT on their real files, repositories, databases or accounts (delete, move, migrate, push, clean up) where a mistake could destroy work.
 skip_when: >
-  Read-only chat questions, isolated text generation, or prompts where the user explicitly pre-authorized a specific destructive command.
+  The person only asks for code, a script, text or advice to run themselves; read-only questions; or they already pre-authorised the exact action.
 add: >
   Proceed directly with local reversible edits, pausing for confirmation before deleting data, altering shared infrastructure, or running hard-to-undo commands.
 add_zh: >
