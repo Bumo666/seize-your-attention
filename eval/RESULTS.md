@@ -39,3 +39,36 @@ Rewriter problems (real):
 3. Cards barely used (0.70 per rewrite) and random cards do as well as selected ones → selection adds nothing yet.
 
 Good news: B beats the strong generic rewrite (66.7%) while staying much shorter (2.4× vs 4.7×).
+
+## 2026-12-08 · dev-v2 vs dev-v1-rerun (eval fixes applied to both)
+
+Same fixed eval (identical prompts auto-tie, simulated user fills placeholders, narrow intent check, 3000-token
+answers). `dev-v1-rerun` = old rewriter (commit 61cd59a), `dev-v2` = tuned rewriter (b66dc5b).
+
+| Metric | old rewriter | tuned rewriter |
+|---|---|---|
+| Intent kept (B) | 80.0% [62.7, 90.5] | 80.0% [62.7, 90.5] |
+| B unchanged on real prompts | 12/30 | 15/30 |
+| **B vs A, non-identical** | 2W/7T/9L, 30.6% [16.7, 47.2] | 2W/4T/9L, 26.7% [10.0, 46.7] |
+| B vs C (strong generic rewrite) | 62.1% [46.6, 77.6] | 60.3% [43.1, 75.9] |
+| D (random cards) vs B, non-identical | 55.3% [36.8, 76.3] | 55.0% [37.5, 72.5] |
+| Length ratio median B / C | 2.20× / 4.07× | 1.68× / 4.39× |
+
+### Conclusion (Claude)
+
+The tuning did not help. In one-shot chat, adding expert requirements makes answers **worse** than the original
+prompt: judge reasons repeat "answer 1 gives an immediately actionable command, answer 2 is long and asks for more
+information" (debugging 0/0/3 in both runs), "the extra validation query was not requested" (data-03). The assistant
+has no code, data or tools in a chat box, so verification / root-cause / cross-check instructions have nothing to act
+on. The cards were written for agents that can read code and run commands.
+
+Caveat: Step-5 is rewriter, worker and judge (self-grading). The pattern is consistent across 30 prompts, so a second
+judge is unlikely to reverse it, but it must be confirmed.
+
+Owner decision (2026-12-08): pivot in two steps — (1) the extension asks for the missing information the person
+knows but did not write ("elicit"), with cards deciding *what to ask*; (2) later, bring the cards to coding-agent
+prompts where they can act. Second judge: owner's shawn relay.
+
+Note: the raw `results.jsonl` of `dev-v1-rerun` was lost when the temporary worktree was removed before copying
+(Claude's mistake). The numbers above were read from its `summary.md` before removal. To reproduce: check out
+`src/core/systemPrompt.ts` and the two cards from 61cd59a and run `--set dev`.
