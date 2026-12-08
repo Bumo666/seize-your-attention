@@ -1,0 +1,30 @@
+{
+  "name": "seize-your-attention",
+  "version": "0.0.1",
+  "description": "Press a hotkey, turn a rough prompt into an expert one.",
+  "main": "index.js",
+  "directories": {
+    "doc": "docs"
+  },
+  "scripts": {
+    "build:cards": "node scripts/build-cards.ts",
+    "build:ext": "node scripts/build-cards.ts && node scripts/build-extension.ts",
+    "test": "vitest run",
+    "typecheck": "tsc",
+    "sya": "node src/cli/sya.ts",
+    "test:e2e": "npm run build:ext && node tests/e2e/extension.e2e.mjs"
+  },
+  "keywords": [],
+  "author": "Bumo666",
+  "license": "MIT",
+  "type": "module",
+  "devDependencies": {
+    "@types/chrome": "^0.3.10",
+    "@types/node": "^26.6.11",
+    "esbuild": "^0.28.2",
+    "playwright": "^1.65.2",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2",
+    "yaml": "^2.9.1"
+  }
+}
