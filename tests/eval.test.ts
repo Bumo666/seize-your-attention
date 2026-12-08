@@ -1,7 +1,9 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   BASELINE_SYSTEM,
   WORKER_SYSTEM,
+  bootstrapMeanCI,
   buildIntentUser,
   buildPairUser,
   cardUsage,
@@ -13,18 +15,26 @@ import {
   lengthRatioStats,
   meanCardsUsed,
   median,
+  outcomeValues,
   p90,
   parseEvalArgs,
   parseIntentReply,
   parsePairReply,
+  parseRewriteReply,
+  parseSplit,
   renderSummary,
   resolveModelConfigs,
   rewriteLatencyStats,
+  seededRandomCards,
   trivialStats,
+  unchangedShare,
+  validateSplit,
   winByType,
+  winRateWithTies,
   winStats,
 } from "../scripts/eval-lib.ts";
-import type { PairResult, PromptResult } from "../scripts/eval-lib.ts";
+import type { Card } from "../src/core/types.ts";
+import type { EvalPrompt, PairResult, PromptResult, SplitSets } from "../scripts/eval-lib.ts";
 
 function makeResult(overrides: Partial<PromptResult> & { id: string }): PromptResult {
   const base: PromptResult = {
@@ -67,6 +77,8 @@ describe("parseEvalArgs", () => {
       concurrency: 4,
       ids: undefined,
       resume: undefined,
+      set: "dev",
+      noAblation: false,
     });
   });
 
@@ -82,6 +94,9 @@ describe("parseEvalArgs", () => {
       "a, b ,c",
       "--resume",
       "eval/runs/old",
+      "--set",
+      "holdout",
+      "--no-ablation",
     ]);
     expect(args).toEqual({
       help: false,
@@ -90,6 +105,8 @@ describe("parseEvalArgs", () => {
       concurrency: 2,
       ids: ["a", "b", "c"],
       resume: "eval/runs/old",
+      set: "holdout",
+      noAblation: true,
     });
   });
 
@@ -107,6 +124,7 @@ describe("parseEvalArgs", () => {
     expect(() => parseEvalArgs(["--label", "x", "--limit", "0"])).toThrow(/positive integer/);
     expect(() => parseEvalArgs(["--label", "x", "--concurrency", "abc"])).toThrow(/positive integer/);
     expect(() => parseEvalArgs(["--label"])).toThrow(/needs a value/);
+    expect(() => parseEvalArgs(["--label", "x", "--set", "test"])).toThrow(/dev, holdout, all/);
     expect(() => parseEvalArgs(["--label", "x", "--nope"])).toThrow(/unknown option/);
     expect(() => parseEvalArgs(["stray"])).toThrow(/unexpected argument/);
   });
@@ -437,7 +455,7 @@ describe("judge prompt builders", () => {
 
   it("keeps the spec wording for the baselines", () => {
     expect(BASELINE_SYSTEM).toBe(
-      "Improve this prompt so an AI assistant gives a better result. Keep the person's goal and every detail. Same language. Reply with the improved prompt only.",
+      "You improve a request someone is about to send to an AI assistant. Keep their goal, scope and every detail they gave; never add new goals or decide matters of taste for them. Add only what would clearly help an expert do this exact task well. If the request is already clear or is casual chat, return it unchanged. Same language. Reply with the improved request only.",
     );
     expect(WORKER_SYSTEM).toContain("[square brackets]");
   });
@@ -531,5 +549,245 @@ describe("renderSummary", () => {
     expect(summary).toContain("None.");
     expect(summary).not.toContain("self-grading");
     expect(summary).toContain("- card.one");
+  });
+
+  it("renders set, reasoning effort, D comparison and holdout limitation", () => {
+    const results = [
+      makeResult({
+        id: "real-1",
+        type: "coding",
+        variants: { A: "a", B: "b", C: "c", D: "d" },
+        baseline: { text: "c", latencyMs: 1 },
+        rewriteD: { text: "d", unchanged: false, additions: [], selectedCards: [], latencyMs: 1 },
+        pairs: { vsA: pair("win"), vsC: pair("tie"), vsD: pair("loss") },
+      }),
+    ];
+    const summary = renderSummary({
+      label: "v2",
+      date: "2026-12-08",
+      set: "holdout",
+      models: { rewriter: "r", worker: "w", judge: "j" },
+      reasoningEffort: { rewriter: "low" },
+      selfGrading: false,
+      results,
+      allCardIds: [],
+      ablation: true,
+    });
+    expect(summary).toContain("Eval set: holdout");
+    expect(summary).toContain("Reasoning effort: rewriter low, judge (default)");
+    expect(summary).toContain("D vs B: 0 win / 0 tie / 1 loss");
+    expect(summary).toContain("| Task type | B vs A (W/T/L) | B vs C (W/T/L) | D vs B (W/T/L) |");
+    expect(summary).toContain("## Limitations");
+    expect(summary).toContain("holdout run");
+  });
+});
+
+function evalPrompt(id: string, type = "coding", trivial = false): EvalPrompt {
+  return { id, type, lang: "en", trivial, prompt: "p", must_keep: [], must_not_add: [] };
+}
+
+function makeCard(id: string): Card {
+  return {
+    id,
+    title: id,
+    title_zh: id,
+    source: { name: "n", url: "https://example.com", license: "MIT" },
+    task_types: ["coding"],
+    when: "w",
+    skip_when: "s",
+    add: "a",
+    add_zh: "a",
+    guard: "g",
+    example: { before: "b", after: "a" },
+    weight: 1,
+  };
+}
+
+function loadJsonl(file: URL): EvalPrompt[] {
+  return readFileSync(file, "utf8")
+    .split(/\r?\n/)
+    .filter((line) => line.trim() !== "")
+    .map((line) => JSON.parse(line) as EvalPrompt);
+}
+
+describe("eval split", () => {
+  function valid(): { prompts: EvalPrompt[]; split: SplitSets } {
+    const prompts = ["01", "02", "03", "04", "05", "06"].map((n) => evalPrompt(`coding-${n}`));
+    prompts.push(evalPrompt("trivial-01", "general", true));
+    return {
+      prompts,
+      split: {
+        dev: ["coding-01", "coding-02", "coding-03", "trivial-01"],
+        holdout: ["coding-04", "coding-05", "coding-06", "trivial-01"],
+      },
+    };
+  }
+
+  it("parses a split object and rejects malformed input", () => {
+    expect(parseSplit({ dev: ["a"], holdout: ["b"] })).toEqual({ dev: ["a"], holdout: ["b"] });
+    expect(() => parseSplit([])).toThrow(/JSON object/);
+    expect(() => parseSplit({ dev: "a" })).toThrow(/dev/);
+    expect(() => parseSplit({ dev: [1], holdout: [] })).toThrow(/non-empty id strings/);
+  });
+
+  it("accepts a valid 3/3 split with trivial ids in both sets", () => {
+    const { prompts, split } = valid();
+    expect(validateSplit(split, prompts)).toEqual([]);
+  });
+
+  it("reports unknown ids", () => {
+    const { prompts } = valid();
+    const problems = validateSplit(
+      {
+        dev: ["coding-01", "coding-02", "coding-03", "ghost"],
+        holdout: ["coding-04", "coding-05", "coding-06"],
+      },
+      prompts,
+    );
+    expect(problems.join("; ")).toMatch(/ghost/);
+  });
+
+  it("flags a non-trivial id in both sets but allows trivial overlap", () => {
+    const { prompts } = valid();
+    const overlap = validateSplit(
+      {
+        dev: ["coding-01", "coding-02", "coding-03", "coding-04"],
+        holdout: ["coding-04", "coding-05", "coding-06"],
+      },
+      prompts,
+    );
+    expect(overlap.join("; ")).toMatch(/in both dev and holdout/);
+  });
+
+  it("flags a wrong per-type count", () => {
+    const { prompts } = valid();
+    const problems = validateSplit(
+      { dev: ["coding-01", "coding-02"], holdout: ["coding-04", "coding-05", "coding-06"] },
+      prompts,
+    );
+    expect(problems.join("; ")).toMatch(/expected 3\/3/);
+  });
+
+  it("validates the real split.json against prompts.jsonl", () => {
+    const split = parseSplit(
+      JSON.parse(readFileSync(new URL("../eval/split.json", import.meta.url), "utf8")),
+    );
+    const prompts = loadJsonl(new URL("../eval/prompts.jsonl", import.meta.url));
+    expect(validateSplit(split, prompts)).toEqual([]);
+    const dev = new Set(split.dev);
+    const holdout = new Set(split.holdout);
+    for (const trivial of prompts.filter((prompt) => prompt.trivial)) {
+      expect(dev.has(trivial.id)).toBe(true);
+      expect(holdout.has(trivial.id)).toBe(true);
+    }
+  });
+});
+
+describe("seeded random card sampling", () => {
+  const cards = Array.from({ length: 40 }, (_, index) => makeCard(`card-${index}`));
+
+  it("is deterministic for the same seed and respects the count", () => {
+    const first = seededRandomCards(cards, 10, "coding-01").map((card) => card.id);
+    const second = seededRandomCards(cards, 10, "coding-01").map((card) => card.id);
+    expect(first).toEqual(second);
+    expect(first).toHaveLength(10);
+    expect(new Set(first).size).toBe(10);
+    for (const id of first) expect(cards.map((card) => card.id)).toContain(id);
+  });
+
+  it("changes with the seed and clamps out-of-range counts", () => {
+    const a = seededRandomCards(cards, 10, "coding-01").map((card) => card.id);
+    const b = seededRandomCards(cards, 10, "coding-02").map((card) => card.id);
+    expect(a).not.toEqual(b);
+    expect(seededRandomCards(cards, 0, "x")).toEqual([]);
+    expect(seededRandomCards(cards, 100, "x")).toHaveLength(40);
+  });
+});
+
+describe("confidence intervals and win rate", () => {
+  it("counts ties as half", () => {
+    const counts = countOutcomes([pair("win"), pair("win"), pair("tie"), pair("tie")]);
+    expect(winRateWithTies(counts)).toBeCloseTo(0.75);
+    expect(winRateWithTies(countOutcomes([]))).toBe(0);
+  });
+
+  it("gives [1,1] when every prompt wins", () => {
+    expect(bootstrapMeanCI([1, 1, 1, 1])).toEqual({ low: 1, high: 1 });
+    expect(bootstrapMeanCI([])).toBeUndefined();
+  });
+
+  it("covers 0.5 for a balanced set and is reproducible", () => {
+    const values = [1, 0, 1, 0, 1, 0, 1, 0];
+    const ci = bootstrapMeanCI(values);
+    expect(ci).toBeDefined();
+    expect(ci!.low).toBeLessThanOrEqual(0.5);
+    expect(ci!.high).toBeGreaterThanOrEqual(0.5);
+    expect(bootstrapMeanCI(values)).toEqual(ci);
+  });
+
+  it("derives one value per decided prompt", () => {
+    const results = [
+      makeResult({ id: "a", pairs: { vsA: pair("win") } }),
+      makeResult({ id: "b", pairs: { vsA: pair("tie") } }),
+      makeResult({ id: "c", pairs: { vsA: pair("loss") } }),
+      makeResult({ id: "d", pairs: { vsA: pair() } }),
+    ];
+    expect(outcomeValues(results, "vsA")).toEqual([1, 0.5, 0]);
+  });
+});
+
+describe("should-change but unchanged", () => {
+  it("measures B via the unchanged flag and C via text equality", () => {
+    const base = makeResult({ id: "x" }).rewrite;
+    const results = [
+      makeResult({ id: "b-same", rewrite: { ...base, unchanged: true } }),
+      makeResult({ id: "b-changed", rewrite: { ...base, unchanged: false } }),
+      makeResult({ id: "b-error", rewrite: { ...base, error: "boom" } }),
+      makeResult({
+        id: "c-same",
+        prompt: "ping",
+        variants: { A: "ping", B: "ping2", C: "ping" },
+        baseline: { text: "ping", latencyMs: 1 },
+      }),
+      makeResult({
+        id: "c-changed",
+        prompt: "ping",
+        variants: { A: "ping", B: "ping3", C: "ping better" },
+        baseline: { text: "ping better", latencyMs: 1 },
+      }),
+      makeResult({ id: "trivial", trivial: true }),
+    ];
+
+    const b = unchangedShare(results, "B");
+    expect(b.eligible).toBe(4);
+    expect(b.unchanged).toBe(1);
+    expect(b.ids).toEqual(["b-same"]);
+    expect(b.rate).toBe(0.25);
+
+    const c = unchangedShare(results, "C");
+    expect(c.eligible).toBe(2);
+    expect(c.unchanged).toBe(1);
+    expect(c.ids).toEqual(["c-same"]);
+  });
+});
+
+describe("parseRewriteReply (ablation D)", () => {
+  it("keeps only offered card ids in additions", () => {
+    const reply = parseRewriteReply(
+      '{"unchanged":false,"rewritten":"better","additions":[{"card_id":"c1","text":"t"},{"card_id":"c2","text":"u"}]}',
+      ["c1"],
+    );
+    expect(reply).toEqual({
+      unchanged: false,
+      rewritten: "better",
+      additions: [{ card_id: "c1", text: "t" }],
+    });
+  });
+
+  it("tolerates fences and rejects junk", () => {
+    expect(
+      parseRewriteReply('```json\n{"unchanged":true,"rewritten":"x","additions":[]}\n```', []).unchanged,
+    ).toBe(true);
+    expect(() => parseRewriteReply("not json", [])).toThrow(/not valid JSON/);
   });
 });

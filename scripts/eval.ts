@@ -21,13 +21,18 @@ import {
   WORKER_SYSTEM,
   buildIntentUser,
   buildPairUser,
+  buildRewritePrompt,
   combineOrders,
   extractJsonValue,
   parseEvalArgs,
   parseIntentReply,
   parsePairReply,
+  parseRewriteReply,
+  parseSplit,
   renderSummary,
   resolveModelConfigs,
+  seededRandomCards,
+  validateSplit,
 } from "./eval-lib.ts";
 import type {
   AnswerRecord,
@@ -39,21 +44,26 @@ import type {
   PairResult,
   PromptResult,
   RewriteRecord,
+  SplitSets,
 } from "./eval-lib.ts";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, "..");
 const PROMPTS_FILE = join(ROOT, "eval", "prompts.jsonl");
+const SPLIT_FILE = join(ROOT, "eval", "split.json");
 const CARDS_FILE = join(ROOT, "dist", "cards.json");
 const RUNS_DIR = join(ROOT, "eval", "runs");
 
 const MAX_ATTEMPTS = 3;
+const MAX_ABLATION_CARDS = 3;
 
 const USAGE = `Usage:
   node scripts/eval.ts --label <name> [options]
 
 Options:
   --label <name>       required; results go to eval/runs/<YYYY-MM-DD>-<name>/
+  --set <name>         dev | holdout | all (default dev)
+  --no-ablation        skip the random-card ablation D (saves cost)
   --limit <n>          only the first n prompts (smoke runs)
   --concurrency <n>    prompts to run in parallel (default 4)
   --ids <a,b,c>        only these prompt ids
@@ -61,8 +71,8 @@ Options:
   -h, --help           show this help
 
 Env (keys are never printed):
-  rewriter:     SYA_BASE_URL, SYA_API_KEY, SYA_MODEL
-  worker/judge: SYA_JUDGE_BASE_URL, SYA_JUDGE_API_KEY, SYA_JUDGE_MODEL
+  rewriter:     SYA_BASE_URL, SYA_API_KEY, SYA_MODEL, SYA_REASONING_EFFORT
+  worker/judge: SYA_JUDGE_BASE_URL, SYA_JUDGE_API_KEY, SYA_JUDGE_MODEL, SYA_JUDGE_REASONING_EFFORT
                 (each falls back to the matching SYA_ variable)`;
 
 function message(error: unknown): string {
@@ -168,6 +178,7 @@ interface RunContext {
   worker: ChatConfig;
   judge: ChatConfig;
   bChat: ChatFn;
+  ablation: boolean;
 }
 
 function judgeIntent(ctx: RunContext, prompt: EvalPrompt, rewritten: string): Promise<IntentCheck> {
@@ -254,6 +265,30 @@ async function runPair(
   }
 }
 
+async function rewriteWithRandomCards(
+  prompt: EvalPrompt,
+  candidateCount: number,
+  ctx: RunContext,
+): Promise<RewriteRecord> {
+  const sample = seededRandomCards(ctx.cards, candidateCount, prompt.id);
+  const sampleIds = sample.map((card) => card.id);
+  const started = Date.now();
+  const { system, user } = buildRewritePrompt(
+    prompt.prompt,
+    sample,
+    Math.min(MAX_ABLATION_CARDS, sample.length),
+  );
+  const raw = await ctx.bChat({ ...ctx.rewriter, temperature: 0.3 }, system, user);
+  const reply = parseRewriteReply(raw, sampleIds);
+  return {
+    text: reply.unchanged ? prompt.prompt : reply.rewritten,
+    unchanged: reply.unchanged,
+    additions: reply.additions,
+    selectedCards: sampleIds,
+    latencyMs: Date.now() - started,
+  };
+}
+
 async function runPrompt(prompt: EvalPrompt, ctx: RunContext): Promise<PromptResult> {
   const errors: string[] = [];
 
@@ -325,6 +360,28 @@ async function runPrompt(prompt: EvalPrompt, ctx: RunContext): Promise<PromptRes
     errors.push(`baseline C: ${message(error)}`);
   }
 
+  // Ablation D: same rewriter, random cards of the same count as B's candidates.
+  let ablationText: string | undefined;
+  if (ctx.ablation && rewriteRecord.selectedCards.length > 0) {
+    const ablationStarted = Date.now();
+    try {
+      const dRecord = await rewriteWithRandomCards(prompt, rewriteRecord.selectedCards.length, ctx);
+      record.rewriteD = dRecord;
+      record.variants.D = dRecord.text;
+      ablationText = dRecord.text;
+    } catch (error) {
+      record.rewriteD = {
+        text: prompt.prompt,
+        unchanged: true,
+        additions: [],
+        selectedCards: [],
+        latencyMs: Date.now() - ablationStarted,
+        error: message(error),
+      };
+      errors.push(`rewrite D: ${message(error)}`);
+    }
+  }
+
   const intentB = await judgeIntent(ctx, prompt, ours);
   const intent: { B: IntentCheck; C?: IntentCheck } = { B: intentB };
   if (intentB.error !== undefined) errors.push(`intent B: ${intentB.error}`);
@@ -337,14 +394,20 @@ async function runPrompt(prompt: EvalPrompt, ctx: RunContext): Promise<PromptRes
 
   const [answerA, answerB] = await Promise.all([answer(ctx, prompt.prompt), answer(ctx, ours)]);
   const answerC = baseline !== undefined ? await answer(ctx, baseline) : undefined;
-  const answers: { A: AnswerRecord; B: AnswerRecord; C?: AnswerRecord } = { A: answerA, B: answerB };
+  const answerD = ablationText !== undefined ? await answer(ctx, ablationText) : undefined;
+  const answers: { A: AnswerRecord; B: AnswerRecord; C?: AnswerRecord; D?: AnswerRecord } = {
+    A: answerA,
+    B: answerB,
+  };
   if (answerC !== undefined) answers.C = answerC;
+  if (answerD !== undefined) answers.D = answerD;
   record.answers = answers;
   if (answerA.error !== undefined) errors.push(`answer A: ${answerA.error}`);
   if (answerB.error !== undefined) errors.push(`answer B: ${answerB.error}`);
   if (answerC?.error !== undefined) errors.push(`answer C: ${answerC.error}`);
+  if (answerD?.error !== undefined) errors.push(`answer D: ${answerD.error}`);
 
-  const pairs: { vsA?: PairResult; vsC?: PairResult } = {};
+  const pairs: { vsA?: PairResult; vsC?: PairResult; vsD?: PairResult } = {};
   if (answerB.text !== "" && answerA.text !== "") {
     const vsA = await runPair(ctx, prompt.prompt, answerB.text, answerA.text);
     pairs.vsA = vsA;
@@ -354,6 +417,11 @@ async function runPrompt(prompt: EvalPrompt, ctx: RunContext): Promise<PromptRes
     const vsC = await runPair(ctx, prompt.prompt, answerB.text, answerC.text);
     pairs.vsC = vsC;
     if (vsC.error !== undefined) errors.push(`judge B vs C: ${vsC.error}`);
+  }
+  if (answerD !== undefined && answerB.text !== "" && answerD.text !== "") {
+    const vsD = await runPair(ctx, prompt.prompt, answerD.text, answerB.text);
+    pairs.vsD = vsD;
+    if (vsD.error !== undefined) errors.push(`judge D vs B: ${vsD.error}`);
   }
   record.pairs = pairs;
 
@@ -414,6 +482,13 @@ function loadCards(file: string): Card[] {
   return data as Card[];
 }
 
+function loadSplit(file: string): SplitSets {
+  if (!existsSync(file)) {
+    throw new Error(`split file not found: ${file}`);
+  }
+  return parseSplit(JSON.parse(readFileSync(file, "utf8")));
+}
+
 function loadResults(file: string): Map<string, PromptResult> {
   const done = new Map<string, PromptResult>();
   if (!existsSync(file)) return done;
@@ -435,8 +510,10 @@ function describe(result: PromptResult): string {
   }
   const vsA = result.pairs?.vsA?.outcome ?? "?";
   const vsC = result.pairs?.vsC?.outcome ?? "?";
+  const parts = [`B vs A ${vsA}`, `B vs C ${vsC}`];
+  if (result.pairs?.vsD !== undefined) parts.push(`D vs B ${result.pairs.vsD.outcome ?? "?"}`);
   const suffix = result.errors.length > 0 ? `, ${result.errors.length} error(s)` : "";
-  return `B vs A ${vsA}, B vs C ${vsC}${suffix}`;
+  return `${parts.join(", ")}${suffix}`;
 }
 
 // ---------------------------------------------------------------------------
@@ -457,13 +534,34 @@ async function main(): Promise<void> {
   }
 
   const models = resolveModelConfigs(process.env);
-  let prompts = loadPrompts(PROMPTS_FILE);
+  const allPrompts = loadPrompts(PROMPTS_FILE);
   const cards = loadCards(CARDS_FILE);
+  const split = loadSplit(SPLIT_FILE);
+  const splitProblems = validateSplit(split, allPrompts);
+  if (splitProblems.length > 0) {
+    console.error(`eval: eval/split.json is invalid:\n${splitProblems.map((problem) => `  - ${problem}`).join("\n")}`);
+    process.exitCode = 1;
+    return;
+  }
+
+  let prompts = allPrompts;
+  const setKey = args.set;
+  if (setKey !== "all") {
+    const wanted = new Set(split[setKey]);
+    prompts = prompts.filter((prompt) => wanted.has(prompt.id));
+  }
+  if (setKey === "holdout") {
+    console.warn("");
+    console.warn("==============================================================");
+    console.warn("  Holdout: only run for a final report, never while tuning.");
+    console.warn("==============================================================");
+    console.warn("");
+  }
 
   if (args.ids !== undefined && args.ids.length > 0) {
     const wanted = new Set(args.ids);
     prompts = prompts.filter((prompt) => wanted.has(prompt.id));
-    const known = new Set(prompts.map((prompt) => prompt.id));
+    const known = new Set(allPrompts.map((prompt) => prompt.id));
     const unknown = args.ids.filter((id) => !known.has(id));
     if (unknown.length > 0) console.warn(`Warning: unknown id(s): ${unknown.join(", ")}`);
   }
@@ -492,9 +590,15 @@ async function main(): Promise<void> {
   mkdirSync(cacheDir, { recursive: true });
 
   const selfGrading = models.judge.model === models.rewriter.model;
+  const effortLabel = (value: string | undefined) => (value === undefined || value === "" ? "(default)" : value);
+  console.log(`Eval set:       ${args.set} (${prompts.length} prompt(s))`);
+  console.log(`Ablation D:     ${args.noAblation ? "off" : "on"}`);
   console.log(`Rewriter model: ${models.rewriter.model}`);
   console.log(`Worker model:   ${models.worker.model}`);
   console.log(`Judge model:    ${models.judge.model}`);
+  console.log(
+    `Reasoning effort: rewriter ${effortLabel(models.rewriter.reasoningEffort)}, judge ${effortLabel(models.judge.reasoningEffort)}`,
+  );
   if (selfGrading) console.warn("Warning: judge model equals rewriter model (self-grading).");
 
   const cache = makeCache(cacheDir);
@@ -512,6 +616,7 @@ async function main(): Promise<void> {
     worker: models.worker,
     judge: models.judge,
     bChat,
+    ablation: !args.noAblation,
   };
 
   const done = loadResults(resultsFile);
@@ -546,14 +651,20 @@ async function main(): Promise<void> {
   const summary = renderSummary({
     label: args.label,
     date,
+    set: args.set,
     models: {
       rewriter: models.rewriter.model,
       worker: models.worker.model,
       judge: models.judge.model,
     },
+    reasoningEffort: {
+      rewriter: models.rewriter.reasoningEffort,
+      judge: models.judge.reasoningEffort,
+    },
     selfGrading,
     results: ordered,
     allCardIds: cards.map((card) => card.id),
+    ablation: !args.noAblation,
   });
   writeFileSync(summaryFile, summary, "utf8");
 

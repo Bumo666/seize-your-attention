@@ -1,14 +1,18 @@
 # Eval runner
 
-Implements the measurement plan in [`../docs/eval.md`](../docs/eval.md). It compares three variants of each
+Implements the measurement plan in [`../docs/eval.md`](../docs/eval.md). It compares four variants of each
 prompt from [`prompts.jsonl`](./prompts.jsonl):
 
 - **A** — the original prompt.
 - **B (ours)** — the rewriter with the built cards (`dist/cards.json`).
-- **C (baseline)** — the same rewriter model, no cards, a generic "improve this prompt" system prompt.
+- **C (strong baseline)** — the same rewriter model, no cards, a strong generic "improve this prompt" system prompt.
+- **D (ablation)** — same constraints as B, but with a seeded random sample of the same number of cards (seed = prompt id).
 
-A worker model answers A, B and C; a judge model checks that B and C kept the intent and compares the
-answers blind, in both orders.
+A worker model answers A, B, C (and D); a judge model checks that B and C kept the intent and compares the
+answers blind, in both orders (B vs A, B vs C, and D vs B).
+
+Prompts are split by [`split.json`](./split.json) into `dev` (tune here) and `holdout` (final report only); trivial
+prompts are in both.
 
 ## Quick start
 
@@ -19,18 +23,21 @@ export SYA_BASE_URL=... SYA_API_KEY=... SYA_MODEL=...                  # rewrite
 export SYA_JUDGE_BASE_URL=... SYA_JUDGE_API_KEY=... SYA_JUDGE_MODEL=... # worker + judge
 
 node scripts/eval.ts --label smoke --limit 5
-node scripts/eval.ts --label full
+node scripts/eval.ts --label full --set dev
+node scripts/eval.ts --label final --set holdout      # final report only
 ```
 
 Each `SYA_JUDGE_*` variable falls back to the matching `SYA_*` variable, so a single endpoint can run
-everything. The runner prints which model is used for each role (never the keys) and warns when the judge
-model equals the rewriter model (self-grading).
+everything. The runner prints which model is used for each role and the reasoning effort (never the keys) and warns
+when the judge model equals the rewriter model (self-grading).
 
 ## Options
 
 | Option | Meaning |
 |---|---|
 | `--label <name>` | Required. Results go to `eval/runs/<YYYY-MM-DD>-<name>/`. |
+| `--set dev\|holdout\|all` | Which split set to run (default `dev`). `holdout` prints a loud reminder. |
+| `--no-ablation` | Skip the random-card ablation D (saves cost). |
 | `--limit <n>` | Only the first `n` prompts, for smoke runs. |
 | `--concurrency <n>` | Prompts run in parallel (default 4). |
 | `--ids a,b,c` | Only these prompt ids. |
@@ -42,7 +49,8 @@ model equals the rewriter model (self-grading).
 `eval/runs/<date>-<label>/` contains:
 
 - `results.jsonl` — one line per prompt: variants, answers, judge verdicts, timings and failures.
-- `summary.md` — models, counts, failures and metrics M1–M5, plus most-used and never-used cards.
+- `summary.md` — models, reasoning effort, set, limitations, counts, failures and metrics M1–M5 (with 95 % CIs),
+  should-change-but-unchanged rates, plus most-used and never-used cards.
 - `cache/` — one file per model call, so `--resume` does not pay for finished work twice.
 
 Every model call is retried up to two times on transport errors or invalid JSON, and failures are recorded

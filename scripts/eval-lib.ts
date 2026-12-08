@@ -3,9 +3,11 @@
 // No network and no file system here; scripts/eval.ts wires it to the models.
 
 import type { ChatConfig } from "../src/core/llm.ts";
+import type { Card } from "../src/core/types.ts";
+import { buildSystemPrompt, buildUserMessage } from "../src/core/systemPrompt.ts";
 
 export const BASELINE_SYSTEM =
-  "Improve this prompt so an AI assistant gives a better result. Keep the person's goal and every detail. Same language. Reply with the improved prompt only.";
+  "You improve a request someone is about to send to an AI assistant. Keep their goal, scope and every detail they gave; never add new goals or decide matters of taste for them. Add only what would clearly help an expert do this exact task well. If the request is already clear or is casual chat, return it unchanged. Same language. Reply with the improved request only.";
 
 export const WORKER_SYSTEM =
   "Answer the request. If it contains placeholders in [square brackets], assume reasonable values and say so in one line.";
@@ -26,6 +28,8 @@ export interface EvalPrompt {
   must_not_add: string[];
 }
 
+export type EvalSet = "dev" | "holdout" | "all";
+
 export interface EvalArgs {
   help: boolean;
   label: string;
@@ -33,6 +37,18 @@ export interface EvalArgs {
   concurrency: number;
   ids?: string[];
   resume?: string;
+  set: EvalSet;
+  noAblation: boolean;
+}
+
+export interface SplitSets {
+  dev: string[];
+  holdout: string[];
+}
+
+export interface Interval {
+  low: number;
+  high: number;
 }
 
 export interface ModelConfigs {
@@ -95,13 +111,14 @@ export interface PromptResult {
   lang: string;
   trivial: boolean;
   prompt: string;
-  variants: { A: string; B: string; C?: string };
+  variants: { A: string; B: string; C?: string; D?: string };
   rewrite: RewriteRecord;
+  rewriteD?: RewriteRecord;
   baseline?: { text: string; latencyMs: number; error?: string };
   trivialCheck?: { unchanged: boolean };
   intent?: { B?: IntentCheck; C?: IntentCheck };
-  answers?: { A?: AnswerRecord; B?: AnswerRecord; C?: AnswerRecord };
-  pairs?: { vsA?: PairResult; vsC?: PairResult };
+  answers?: { A?: AnswerRecord; B?: AnswerRecord; C?: AnswerRecord; D?: AnswerRecord };
+  pairs?: { vsA?: PairResult; vsC?: PairResult; vsD?: PairResult };
   errors: string[];
 }
 
@@ -148,15 +165,27 @@ export interface TypeWinRow {
   type: string;
   vsA: Counts;
   vsC: Counts;
+  vsD: Counts;
+}
+
+export interface UnchangedStats {
+  variant: "B" | "C";
+  eligible: number;
+  unchanged: number;
+  rate: number;
+  ids: string[];
 }
 
 export interface SummaryInput {
   label: string;
   date: string;
+  set?: EvalSet;
   models: { rewriter: string; worker: string; judge: string };
+  reasoningEffort?: { rewriter?: string; judge?: string };
   selfGrading: boolean;
   results: PromptResult[];
   allCardIds: string[];
+  ablation?: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -177,6 +206,8 @@ export function parseEvalArgs(argv: string[]): EvalArgs {
   let concurrency = 4;
   let ids: string[] | undefined;
   let resume: string | undefined;
+  let set: EvalSet = "dev";
+  let noAblation = false;
 
   const valueOf = (index: number, flag: string): string => {
     const value = argv[index + 1];
@@ -206,6 +237,15 @@ export function parseEvalArgs(argv: string[]): EvalArgs {
     } else if (arg === "--resume") {
       resume = valueOf(index, arg);
       index += 1;
+    } else if (arg === "--set") {
+      const value = valueOf(index, arg);
+      if (value !== "dev" && value !== "holdout" && value !== "all") {
+        throw new Error(`--set needs one of dev, holdout, all, got "${value}"`);
+      }
+      set = value;
+      index += 1;
+    } else if (arg === "--no-ablation") {
+      noAblation = true;
     } else if (arg.startsWith("--")) {
       throw new Error(`unknown option: ${arg}`);
     } else {
@@ -216,7 +256,7 @@ export function parseEvalArgs(argv: string[]): EvalArgs {
   const trimmedLabel = label?.trim() ?? "";
   if (!help && trimmedLabel === "") throw new Error("--label is required");
 
-  return { help, label: trimmedLabel, limit, concurrency, ids, resume };
+  return { help, label: trimmedLabel, limit, concurrency, ids, resume, set, noAblation };
 }
 
 function envValue(env: Record<string, string | undefined>, ...names: string[]): string | undefined {
@@ -360,6 +400,161 @@ export function combineOrders(first: Winner, second: Winner): PairOutcome {
 }
 
 // ---------------------------------------------------------------------------
+// Dev / holdout split
+
+/** Parse the split JSON (`{"dev": [...ids], "holdout": [...ids]}`). */
+export function parseSplit(value: unknown): SplitSets {
+  if (!isRecord(value)) throw new Error("split file is not a JSON object");
+  const dev = value.dev;
+  const holdout = value.holdout;
+  const asIds = (field: unknown, name: string): string[] => {
+    if (!Array.isArray(field)) throw new Error(`split field "${name}" is not an array`);
+    if (!field.every((id): id is string => typeof id === "string" && id.trim() !== "")) {
+      throw new Error(`split field "${name}" must contain only non-empty id strings`);
+    }
+    return field as string[];
+  };
+  return { dev: asIds(dev, "dev"), holdout: asIds(holdout, "holdout") };
+}
+
+/**
+ * Check a split against the prompt set. Returns a list of problems (empty when
+ * the split is valid): unknown ids, duplicates, non-trivial overlap, and that
+ * every task type has exactly 3 dev + 3 holdout prompts.
+ */
+export function validateSplit(split: SplitSets, prompts: EvalPrompt[]): string[] {
+  const problems: string[] = [];
+  const byId = new Map(prompts.map((prompt) => [prompt.id, prompt]));
+
+  const dev = new Set<string>();
+  const holdout = new Set<string>();
+  for (const id of split.dev) {
+    if (!byId.has(id)) problems.push(`dev id not found in prompts: ${id}`);
+    if (dev.has(id)) problems.push(`duplicate id in dev: ${id}`);
+    dev.add(id);
+  }
+  for (const id of split.holdout) {
+    if (!byId.has(id)) problems.push(`holdout id not found in prompts: ${id}`);
+    if (holdout.has(id)) problems.push(`duplicate id in holdout: ${id}`);
+    holdout.add(id);
+  }
+
+  for (const id of dev) {
+    if (!holdout.has(id)) continue;
+    const prompt = byId.get(id);
+    if (prompt !== undefined && !prompt.trivial) {
+      problems.push(`non-trivial id in both dev and holdout: ${id}`);
+    }
+  }
+
+  const perType = new Map<string, { dev: number; holdout: number }>();
+  for (const prompt of prompts) {
+    if (prompt.trivial) continue;
+    const entry = perType.get(prompt.type) ?? { dev: 0, holdout: 0 };
+    if (dev.has(prompt.id)) entry.dev += 1;
+    if (holdout.has(prompt.id)) entry.holdout += 1;
+    perType.set(prompt.type, entry);
+  }
+  for (const [type, entry] of [...perType.entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
+    if (entry.dev !== 3 || entry.holdout !== 3) {
+      problems.push(`type ${type}: ${entry.dev} dev / ${entry.holdout} holdout, expected 3/3`);
+    }
+  }
+
+  return problems;
+}
+
+// ---------------------------------------------------------------------------
+// Seeded sampling and rewrite parsing (for the random-card ablation D)
+
+function hashSeed(text: string): number {
+  let hash = 0x811c9dc5;
+  for (let index = 0; index < text.length; index += 1) {
+    hash ^= text.charCodeAt(index);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return hash >>> 0;
+}
+
+function mulberry32(seed: number): () => number {
+  let state = seed >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) | 0;
+    let t = Math.imul(state ^ (state >>> 15), 1 | state);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** Deterministic random sample of `count` cards, seeded by `seed` (the prompt id for ablation D). */
+export function seededRandomCards(cards: Card[], count: number, seed: string): Card[] {
+  const pool = [...cards];
+  const rng = mulberry32(hashSeed(seed));
+  const size = Math.min(Math.max(0, Math.floor(count)), pool.length);
+  for (let index = 0; index < size; index += 1) {
+    const pick = index + Math.floor(rng() * (pool.length - index));
+    const chosen = pool[index] as Card;
+    pool[index] = pool[pick] as Card;
+    pool[pick] = chosen;
+  }
+  return pool.slice(0, size);
+}
+
+/** Same system/user messages that `rewrite()` would send, for an explicit card list. */
+export function buildRewritePrompt(
+  text: string,
+  cards: Card[],
+  maxCards: number,
+): { system: string; user: string } {
+  return { system: buildSystemPrompt(maxCards), user: buildUserMessage(text, cards) };
+}
+
+export interface RewriteReply {
+  unchanged: boolean;
+  rewritten: string;
+  additions: AdditionRecord[];
+}
+
+/**
+ * Parse a rewriter reply the same way `src/core/rewrite.ts` does: tolerate a
+ * code fence or a wrapping sentence, require a non-empty `rewritten`, keep only
+ * additions whose `card_id` was offered. Throws on invalid replies.
+ */
+export function parseRewriteReply(raw: string, allowedCardIds: string[]): RewriteReply {
+  let body = stripFence(raw);
+  if (!body.startsWith("{")) {
+    const start = body.indexOf("{");
+    const end = body.lastIndexOf("}");
+    if (start !== -1 && end > start) body = body.slice(start, end + 1);
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(body);
+  } catch {
+    throw new Error("Model reply was not valid JSON");
+  }
+  if (!isRecord(parsed)) throw new Error("Model reply was not a JSON object");
+  const reply = parsed as { unchanged?: unknown; rewritten?: unknown; additions?: unknown };
+  if (typeof reply.rewritten !== "string" || reply.rewritten.trim() === "") {
+    throw new Error("Model reply is missing a rewritten prompt");
+  }
+
+  const allowed = new Set(allowedCardIds);
+  const additions: AdditionRecord[] = [];
+  if (Array.isArray(reply.additions)) {
+    for (const entry of reply.additions) {
+      if (!isRecord(entry)) continue;
+      const { card_id, text } = entry as { card_id?: unknown; text?: unknown };
+      if (typeof card_id !== "string" || !allowed.has(card_id)) continue;
+      if (typeof text !== "string" || text.trim() === "") continue;
+      additions.push({ card_id, text });
+    }
+  }
+
+  return { unchanged: reply.unchanged === true, rewritten: reply.rewritten, additions };
+}
+
+// ---------------------------------------------------------------------------
 // Judge prompts
 
 function numbered(items: string[]): string {
@@ -458,15 +653,109 @@ export function countOutcomes(pairs: Array<PairResult | undefined>): Counts {
   return { win, tie, loss, total, errors, winRate: total === 0 ? 0 : win / total };
 }
 
-export function winStats(results: PromptResult[], key: "vsA" | "vsC"): Counts {
+export function winStats(results: PromptResult[], key: "vsA" | "vsC" | "vsD"): Counts {
   return countOutcomes(results.map((result) => result.pairs?.[key]));
+}
+
+/** Win rate with ties counted as half a win. */
+export function winRateWithTies(counts: Counts): number {
+  if (counts.total === 0) return 0;
+  return (counts.win + counts.tie / 2) / counts.total;
+}
+
+/** One value per decided prompt: win = 1, tie = 0.5, loss = 0. Undecided prompts are skipped. */
+export function outcomeValues(results: PromptResult[], key: "vsA" | "vsC" | "vsD"): number[] {
+  const values: number[] = [];
+  for (const result of results) {
+    const outcome = result.pairs?.[key]?.outcome;
+    if (outcome === "win") values.push(1);
+    else if (outcome === "tie") values.push(0.5);
+    else if (outcome === "loss") values.push(0);
+  }
+  return values;
+}
+
+/**
+ * Paired bootstrap 95% CI of the mean of per-prompt values. The unit is the
+ * prompt (never an individual judge call); resampling is done over prompts with
+ * a fixed seed so the interval is reproducible.
+ */
+export function bootstrapMeanCI(
+  values: number[],
+  resamples = 2000,
+  seed = 20261208,
+): Interval | undefined {
+  const count = values.length;
+  if (count === 0) return undefined;
+  const rng = mulberry32(seed);
+  const means: number[] = [];
+  for (let resample = 0; resample < resamples; resample += 1) {
+    let sum = 0;
+    for (let draw = 0; draw < count; draw += 1) {
+      sum += values[Math.floor(rng() * count)] as number;
+    }
+    means.push(sum / count);
+  }
+  means.sort((a, b) => a - b);
+  const lowIndex = Math.max(0, Math.floor(0.025 * (resamples - 1)));
+  const highIndex = Math.min(resamples - 1, Math.ceil(0.975 * (resamples - 1)));
+  return { low: means[lowIndex] as number, high: means[highIndex] as number };
+}
+
+/** Wilson score interval for a binomial proportion (used for intent-kept rate). */
+export function wilsonInterval(successes: number, total: number, z = 1.96): Interval | undefined {
+  if (total === 0) return undefined;
+  const p = successes / total;
+  const denominator = 1 + (z * z) / total;
+  const center = (p + (z * z) / (2 * total)) / denominator;
+  const margin =
+    (z * Math.sqrt((p * (1 - p) + (z * z) / (4 * total)) / total)) / denominator;
+  return { low: Math.max(0, center - margin), high: Math.min(1, center + margin) };
+}
+
+/**
+ * Share of non-trivial prompts where the variant returned the original text
+ * unchanged. For B this uses the rewriter's `unchanged` flag; for C (a generic
+ * rewrite with no flag) it compares the baseline text to the original.
+ */
+export function unchangedShare(results: PromptResult[], variant: "B" | "C"): UnchangedStats {
+  let eligible = 0;
+  let unchanged = 0;
+  const ids: string[] = [];
+  for (const result of results) {
+    if (result.trivial) continue;
+    if (variant === "B") {
+      if (result.rewrite.error !== undefined) continue;
+      eligible += 1;
+      if (result.rewrite.unchanged) {
+        unchanged += 1;
+        ids.push(result.id);
+      }
+    } else {
+      if (result.baseline === undefined || result.baseline.error !== undefined) continue;
+      const text = result.variants.C;
+      if (text === undefined) continue;
+      eligible += 1;
+      if (text.trim() === result.prompt.trim()) {
+        unchanged += 1;
+        ids.push(result.id);
+      }
+    }
+  }
+  return { variant, eligible, unchanged, rate: eligible === 0 ? 0 : unchanged / eligible, ids };
 }
 
 export function winByType(results: PromptResult[]): TypeWinRow[] {
   const groups = new Map<string, PromptResult[]>();
   for (const result of results) {
     if (result.trivial) continue;
-    if (result.pairs?.vsA === undefined && result.pairs?.vsC === undefined) continue;
+    if (
+      result.pairs?.vsA === undefined &&
+      result.pairs?.vsC === undefined &&
+      result.pairs?.vsD === undefined
+    ) {
+      continue;
+    }
     const list = groups.get(result.type) ?? [];
     list.push(result);
     groups.set(result.type, list);
@@ -477,6 +766,7 @@ export function winByType(results: PromptResult[]): TypeWinRow[] {
       type,
       vsA: countOutcomes(list.map((result) => result.pairs?.vsA)),
       vsC: countOutcomes(list.map((result) => result.pairs?.vsC)),
+      vsD: countOutcomes(list.map((result) => result.pairs?.vsD)),
     }));
 }
 
@@ -594,6 +884,16 @@ function formatPercent(value: number, total: number): string {
   return `${((value / total) * 100).toFixed(1)}%`;
 }
 
+function formatRate(rate: number | undefined): string {
+  if (rate === undefined || !Number.isFinite(rate)) return "n/a";
+  return `${(rate * 100).toFixed(1)}%`;
+}
+
+function formatInterval(interval: Interval | undefined): string {
+  if (interval === undefined) return "n/a";
+  return `[${formatRate(interval.low)}, ${formatRate(interval.high)}]`;
+}
+
 function formatNumber(value: number | undefined, digits = 2): string {
   if (value === undefined || !Number.isFinite(value)) return "n/a";
   return value.toFixed(digits);
@@ -606,6 +906,10 @@ function formatRatio(value: number | undefined): string {
 
 export function renderSummary(input: SummaryInput): string {
   const { label, date, models, selfGrading, results, allCardIds } = input;
+  const set = input.set ?? "all";
+  const ablation = input.ablation === true;
+  const effort = input.reasoningEffort ?? {};
+  const effortLabel = (value: string | undefined) => (value === undefined || value === "" ? "(default)" : value);
   const total = results.length;
   const trivialCount = results.filter((result) => result.trivial).length;
   const realCount = total - trivialCount;
@@ -613,24 +917,41 @@ export function renderSummary(input: SummaryInput): string {
 
   const intent = intentStats(results);
   const triv = trivialStats(results);
-  const vsA = winStats(results, "vsA");
-  const vsC = winStats(results, "vsC");
   const lengthB = lengthRatioStats(results, "B");
   const lengthC = lengthRatioStats(results, "C");
   const latency = rewriteLatencyStats(results);
   const cardsMean = meanCardsUsed(results);
   const usage = cardUsage(results, allCardIds);
+  const unchangedB = unchangedShare(results, "B");
+  const unchangedC = unchangedShare(results, "C");
+
+  const comparisons: Array<{ name: string; key: "vsA" | "vsC" | "vsD" }> = [
+    { name: "B vs A", key: "vsA" },
+    { name: "B vs C", key: "vsC" },
+  ];
+  if (ablation) comparisons.push({ name: "D vs B", key: "vsD" });
 
   const lines: string[] = [];
   lines.push(`# Eval run: ${label}`, "");
   lines.push(`- Date: ${date}`);
+  lines.push(`- Eval set: ${set}${ablation ? " · random-card ablation D on" : " · ablation D off"}`);
   lines.push(`- Prompts: ${total} (${realCount} real, ${trivialCount} trivial)`);
   lines.push(`- Rewriter model: ${models.rewriter}`);
   lines.push(`- Worker model: ${models.worker}`);
   lines.push(`- Judge model: ${models.judge}`);
+  lines.push(`- Reasoning effort: rewriter ${effortLabel(effort.rewriter)}, judge ${effortLabel(effort.judge)}`);
+  lines.push("");
+
+  lines.push("## Limitations", "");
   if (selfGrading) {
-    lines.push("", "> **Warning:** judge model equals rewriter model (self-grading).");
+    lines.push(
+      "- Judge model equals rewriter model (self-grading): verdicts may favour the rewriter's own style. Use a different-family judge before trusting the numbers.",
+    );
   }
+  if (set === "holdout") {
+    lines.push("- This is a holdout run: only use it for a final report, never while tuning.");
+  }
+  if (!selfGrading && set !== "holdout") lines.push("None.");
   lines.push("");
 
   lines.push("## Failures", "");
@@ -639,13 +960,13 @@ export function renderSummary(input: SummaryInput): string {
   lines.push("");
 
   lines.push("## M1 Intent kept", "");
-  lines.push("| Variant | Kept | Checked | Rate |");
-  lines.push("|---|---|---|---|");
+  lines.push("| Variant | Kept | Checked | Rate | 95% CI (Wilson) |");
+  lines.push("|---|---|---|---|---|");
   lines.push(
-    `| B (ours) | ${intent.bKept} | ${intent.bChecked} | ${formatPercent(intent.bKept, intent.bChecked)} |`,
+    `| B (ours) | ${intent.bKept} | ${intent.bChecked} | ${formatPercent(intent.bKept, intent.bChecked)} | ${formatInterval(wilsonInterval(intent.bKept, intent.bChecked))} |`,
   );
   lines.push(
-    `| C (baseline) | ${intent.cKept} | ${intent.cChecked} | ${formatPercent(intent.cKept, intent.cChecked)} |`,
+    `| C (baseline) | ${intent.cKept} | ${intent.cChecked} | ${formatPercent(intent.cKept, intent.cChecked)} | ${formatInterval(wilsonInterval(intent.cKept, intent.cChecked))} |`,
   );
   lines.push("");
   lines.push(
@@ -661,26 +982,53 @@ export function renderSummary(input: SummaryInput): string {
   if (triv.failures.length > 0) lines.push(`- Changed or missing: ${triv.failures.join(", ")}`);
   lines.push("");
 
-  lines.push("## M3 Answer win rate", "");
+  lines.push("## Should-change but unchanged", "");
+  lines.push("Share of non-trivial prompts where the variant returned the original unchanged.", "");
   lines.push(
-    `B vs A: ${vsA.win} win / ${vsA.tie} tie / ${vsA.loss} loss (win rate ${formatPercent(
-      vsA.win,
-      vsA.total,
-    )}, ${vsA.errors} error(s))`,
+    `- B (ours): ${unchangedB.unchanged} / ${unchangedB.eligible} (${formatPercent(
+      unchangedB.unchanged,
+      unchangedB.eligible,
+    )})${unchangedB.ids.length > 0 ? `: ${unchangedB.ids.join(", ")}` : ""}`,
   );
   lines.push(
-    `B vs C: ${vsC.win} win / ${vsC.tie} tie / ${vsC.loss} loss (win rate ${formatPercent(
-      vsC.win,
-      vsC.total,
-    )}, ${vsC.errors} error(s))`,
+    `- C (baseline): ${unchangedC.unchanged} / ${unchangedC.eligible} (${formatPercent(
+      unchangedC.unchanged,
+      unchangedC.eligible,
+    )})${unchangedC.ids.length > 0 ? `: ${unchangedC.ids.join(", ")}` : ""}`,
   );
   lines.push("");
-  lines.push("| Task type | B vs A (W/T/L) | B vs C (W/T/L) |");
-  lines.push("|---|---|---|");
-  for (const row of winByType(results)) {
+
+  lines.push("## M3 Answer win rate", "");
+  lines.push(
+    "Win rate counts ties as half; the 95% CI is a paired bootstrap over prompts (2000 resamples, fixed seed).",
+    "",
+  );
+  for (const comparison of comparisons) {
+    const counts = winStats(results, comparison.key);
+    const values = outcomeValues(results, comparison.key);
     lines.push(
-      `| ${row.type} | ${row.vsA.win}/${row.vsA.tie}/${row.vsA.loss} | ${row.vsC.win}/${row.vsC.tie}/${row.vsC.loss} |`,
+      `${comparison.name}: ${counts.win} win / ${counts.tie} tie / ${counts.loss} loss — win rate ${formatRate(
+        winRateWithTies(counts),
+      )} (ties as half), 95% CI ${formatInterval(bootstrapMeanCI(values))}, n=${counts.total}, ${counts.errors} error(s)`,
     );
+  }
+  lines.push("");
+  if (ablation) {
+    lines.push("| Task type | B vs A (W/T/L) | B vs C (W/T/L) | D vs B (W/T/L) |");
+    lines.push("|---|---|---|---|");
+    for (const row of winByType(results)) {
+      lines.push(
+        `| ${row.type} | ${row.vsA.win}/${row.vsA.tie}/${row.vsA.loss} | ${row.vsC.win}/${row.vsC.tie}/${row.vsC.loss} | ${row.vsD.win}/${row.vsD.tie}/${row.vsD.loss} |`,
+      );
+    }
+  } else {
+    lines.push("| Task type | B vs A (W/T/L) | B vs C (W/T/L) |");
+    lines.push("|---|---|---|");
+    for (const row of winByType(results)) {
+      lines.push(
+        `| ${row.type} | ${row.vsA.win}/${row.vsA.tie}/${row.vsA.loss} | ${row.vsC.win}/${row.vsC.tie}/${row.vsC.loss} |`,
+      );
+    }
   }
   lines.push("");
 

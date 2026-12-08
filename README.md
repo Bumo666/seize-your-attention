@@ -87,6 +87,7 @@ id: sharpen.outside-check
 
 | 日期 | 角色 | 任务 ID | 结论 | 未决事项 |
 |---|---|---|---|---|
+| 2026-12-08 | Claude | 调研验收 + Git | 主人用 ChatGPT 调研（`docs/research/`）；Claude 抽查 6 项事实全部属实，采纳 6 条（见 `docs/research/2026-12-08-review.md`）：卖点收紧为“可审计的最小改写”、先锁评测协议、写回安全为发布门槛、首发两站。发现 Step-5 是推理模型，小额度时全花在思考上导致空回答；加 `reasoning_effort=low` 后改写 5–7 s。首批 7 次提交（署名 Bumo666 + 隐私邮箱），已推到私有仓库 Bumo666/seize-your-attention | 只有 Step-5 一个接口，裁判=改写器有自评偏差，需主人决定是否再接一个模型；派出 P2c（DeepSeek-Flash）与 P4（MiniMax-M4）并行 |
 | 2026-12-07 | Claude | 版本管理 | 主人决定：GitHub 先私有、做好再公开；提交署名 Bumo666 + GitHub 隐私邮箱；LICENSE 版权人 Bumo666。已加 LICENSE、THIRD_PARTY_NOTICES.md，.gitignore 排除 sources/ 与构建产物 | 待 P2b 验收后做首批提交并建私有仓库；公开前 README 需改为英文主页 + 中文版，协作日志移到 docs/ |
 | 2026-12-07 | DeepSeek-Flash（Qoder） + Claude | P3 浏览器插件 | DeepSeek 交付 MV3 插件；Claude 改超时 45 s、默认用卡 3 张、加测试触发入口，并写真浏览器测试 `tests/e2e/extension.e2e.mjs`（Playwright Chromium + 假模型服务器）：9/9 通过——textarea 与 contenteditable 的改写/接受/撤销/Esc、闲聊不调模型、缺密钥提示 | 面板出现在输入框下方（任务书写的是上方）；右下角有个空白 toast 气泡；界面待 MiniMax-M4 美化；真实网站（ChatGPT/Claude）需主人手动试 |
 | 2026-12-07 | Claude | P1.1 接通 Step-5 + 调优 | 主人自己在 PowerShell 存了 SYA_API_KEY（Claude 只读给程序用、不显示）；接口 co.air-outer.com/v1 的 chat/completions 可用。真实试跑发现挑卡太死、措辞夹卡片术语 → 候选卡 10 张、模型最多用 3 张，系统提示加“像同事口吻、中文不夹英文”，JSON 前后有废话也能解析；复跑 3 例明显改善，测试 90/90 | 单次改写 9–17 秒，作为插件偏慢，待评测后考虑更快的模型 |
