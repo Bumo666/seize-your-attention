@@ -1,9 +1,13 @@
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { createInterface } from "node:readline/promises";
 import { loadCardsFromDir } from "../../scripts/build-cards.ts";
 import { classify } from "../core/classify.ts";
 import { selectCards } from "../core/select.ts";
 import { rewrite } from "../core/rewrite.ts";
+import { elicit } from "../core/elicit.ts";
+import { compose } from "../core/compose.ts";
+import type { ElicitResult } from "../core/elicit.ts";
 import type { ChatConfig } from "../core/llm.ts";
 import type { Card } from "../core/types.ts";
 
@@ -12,12 +16,13 @@ const USAGE = `Usage:
   echo "<rough prompt>" | node src/cli/sya.ts [options]
 
 Options:
-  --dry              classify and show selected cards only (no model call)
-  --json             print the full result object as JSON
-  --cards <path>     cards directory or dist/cards.json (default: dist/cards.json)
-  -h, --help         show this help
+  --mode elicit|rewrite  elicit (default): ask for the missing facts; rewrite: old behavior
+  --dry                  classify and show selected cards only (no model call)
+  --json                 print the result object as JSON (never ask interactively)
+  --cards <path>         cards directory or dist/cards.json (default: dist/cards.json)
+  -h, --help             show this help
 
-Env for a real rewrite:
+Env for a real model call:
   SYA_BASE_URL, SYA_API_KEY, SYA_MODEL`;
 
 function fail(message: string): never {
@@ -59,11 +64,31 @@ function readStdin(): string {
   }
 }
 
+async function askAnswers(result: ElicitResult): Promise<Record<string, string>> {
+  const answers: Record<string, string> = {};
+  const rl = createInterface({ input: process.stdin, output: process.stdout });
+  try {
+    for (const question of result.questions) {
+      console.log(`${question.id}. ${question.question}`);
+      question.options.forEach((option, index) => console.log(`   ${index + 1}) ${option}`));
+      const raw = (await rl.question("   Answer (number = option, text = free answer, empty = skip): ")).trim();
+      if (raw === "") continue;
+      const choice = /^\d+$/.test(raw) ? Number.parseInt(raw, 10) : -1;
+      answers[question.id] =
+        choice >= 1 && choice <= question.options.length ? (question.options[choice - 1] as string) : raw;
+    }
+  } finally {
+    rl.close();
+  }
+  return answers;
+}
+
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
   const positional: string[] = [];
   let dry = false;
   let json = false;
+  let mode: "elicit" | "rewrite" = "elicit";
   let cardsPath = "dist/cards.json";
 
   for (let index = 0; index < args.length; index += 1) {
@@ -72,6 +97,11 @@ async function main(): Promise<void> {
       dry = true;
     } else if (arg === "--json") {
       json = true;
+    } else if (arg === "--mode") {
+      const value = args[index + 1];
+      if (value !== "elicit" && value !== "rewrite") fail("--mode must be elicit or rewrite");
+      mode = value;
+      index += 1;
     } else if (arg === "--cards") {
       const value = args[index + 1];
       if (value === undefined) fail("--cards needs a path");
@@ -120,20 +150,48 @@ async function main(): Promise<void> {
     model: model as string,
     ...(effort ? { reasoningEffort: effort } : {}),
   };
-  const result = await rewrite(text, cards, config);
 
-  if (json) {
-    console.log(JSON.stringify(result, null, 2));
-  } else {
-    console.log(result.rewritten);
-    const addedIds = [...new Set(result.additions.map((addition) => addition.card_id))];
-    console.log("");
-    console.log(`Added: ${addedIds.length > 0 ? addedIds.join(", ") : "(none)"}`);
-    if (result.skipped !== undefined) console.log(`Skipped: ${result.skipped}`);
-    if (result.error !== undefined) console.error(`Error: ${result.error}`);
+  const interactive = process.stdin.isTTY === true && !json;
+
+  if (mode === "rewrite") {
+    const result = await rewrite(text, cards, config);
+
+    if (json) {
+      console.log(JSON.stringify(result, null, 2));
+    } else {
+      console.log(result.rewritten);
+      const addedIds = [...new Set(result.additions.map((addition) => addition.card_id))];
+      console.log("");
+      console.log(`Added: ${addedIds.length > 0 ? addedIds.join(", ") : "(none)"}`);
+      if (result.skipped !== undefined) console.log(`Skipped: ${result.skipped}`);
+      if (result.error !== undefined) console.error(`Error: ${result.error}`);
+    }
+
+    if (result.error !== undefined) process.exitCode = 1;
+    return;
   }
 
-  if (result.error !== undefined) process.exitCode = 1;
+  const result = await elicit(text, cards, config);
+
+  if (!interactive) {
+    console.log(JSON.stringify(result, null, 2));
+    if (result.error !== undefined) process.exitCode = 1;
+    return;
+  }
+
+  if (result.error !== undefined) {
+    console.error(`Error: ${result.error}`);
+    process.exitCode = 1;
+    return;
+  }
+
+  if (result.clear) {
+    console.log(result.skipped === "trivial" ? "Already clear (trivial input)." : "Already clear.");
+    return;
+  }
+
+  const answers = await askAnswers(result);
+  console.log(compose(text, result.questions, answers));
 }
 
 main().catch((error: unknown) => {

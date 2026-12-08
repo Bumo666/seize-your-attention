@@ -1,0 +1,141 @@
+import type { Card, Question, TaskType } from "./types.ts";
+import { classify } from "./classify.ts";
+import { selectCards } from "./select.ts";
+import { chat as defaultChat } from "./llm.ts";
+import type { ChatConfig, ChatFn } from "./llm.ts";
+import { buildElicitSystemPrompt, buildElicitUserMessage } from "./elicitPrompt.ts";
+
+export interface ElicitResult {
+  clear: boolean;
+  questions: Question[];
+  types: TaskType[];
+  selectedCards: string[];
+  skipped?: "trivial";
+  error?: string;
+}
+
+export interface ElicitOptions {
+  chat?: ChatFn;
+  /** How many candidate cards to show the model (default 10). */
+  candidates?: number;
+  /** How many questions to keep at most (default 3). */
+  maxQuestions?: number;
+  signal?: AbortSignal;
+  /** Replaces selectCards entirely (the eval uses it to offer random cards). */
+  selectOverride?: (cards: Card[], types: TaskType[]) => Card[];
+}
+
+function stripFence(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed.startsWith("```")) return trimmed;
+  const firstNewline = trimmed.indexOf("\n");
+  const body = firstNewline === -1 ? trimmed.slice(3) : trimmed.slice(firstNewline + 1);
+  const closing = body.lastIndexOf("```");
+  return (closing === -1 ? body : body.slice(0, closing)).trim();
+}
+
+type ParsedReply = { ok: true; value: unknown } | { ok: false; error: string };
+
+function parseReply(raw: string): ParsedReply {
+  // Same tolerance as rewrite: strip a fence, else take the outermost {...}.
+  let body = stripFence(raw);
+  if (!body.startsWith("{")) {
+    const start = body.indexOf("{");
+    const end = body.lastIndexOf("}");
+    if (start !== -1 && end > start) body = body.slice(start, end + 1);
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(body);
+  } catch {
+    return { ok: false, error: "Model reply was not valid JSON" };
+  }
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+    return { ok: false, error: "Model reply was not a JSON object" };
+  }
+  return { ok: true, value: parsed };
+}
+
+function normalizeOptions(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter((option): option is string => typeof option === "string")
+    .map((option) => option.trim())
+    .filter((option) => option !== "")
+    .slice(0, 4);
+}
+
+function normalizeQuestions(entries: unknown[], allowedCards: Set<string>, maxQuestions: number): Question[] {
+  const questions: Question[] = [];
+  for (const entry of entries) {
+    if (questions.length >= maxQuestions) break;
+    if (typeof entry !== "object" || entry === null || Array.isArray(entry)) continue;
+    const candidate = entry as {
+      card_id?: unknown;
+      question?: unknown;
+      options?: unknown;
+      sentence?: unknown;
+    };
+
+    if (typeof candidate.question !== "string" || candidate.question.trim() === "") continue;
+    if (typeof candidate.sentence !== "string") continue;
+    const sentence = candidate.sentence.trim();
+    if (sentence.split("{answer}").length !== 2) continue;
+
+    const cardId =
+      typeof candidate.card_id === "string" && allowedCards.has(candidate.card_id) ? candidate.card_id : null;
+
+    questions.push({
+      id: `q${questions.length + 1}`,
+      card_id: cardId,
+      question: candidate.question.trim(),
+      options: normalizeOptions(candidate.options),
+      sentence,
+    });
+  }
+  return questions;
+}
+
+export async function elicit(
+  text: string,
+  cards: Card[],
+  config: ChatConfig,
+  opts: ElicitOptions = {},
+): Promise<ElicitResult> {
+  const { types, trivial } = classify(text);
+
+  if (trivial) {
+    return { clear: true, questions: [], types, selectedCards: [], skipped: "trivial" };
+  }
+
+  const selected = opts.selectOverride
+    ? opts.selectOverride(cards, types)
+    : selectCards(cards, types, opts.candidates ?? 10);
+  const selectedCards = selected.map((card) => card.id);
+  const maxQuestions = Math.max(0, opts.maxQuestions ?? 3);
+
+  const fail = (message: string): ElicitResult => ({
+    clear: true,
+    questions: [],
+    types,
+    selectedCards,
+    error: message,
+  });
+
+  const chatFn = opts.chat ?? defaultChat;
+  const raw = await chatFn(
+    config,
+    buildElicitSystemPrompt(maxQuestions),
+    buildElicitUserMessage(text, selected),
+    opts.signal,
+  );
+
+  const reply = parseReply(raw);
+  if (!reply.ok) return fail(reply.error);
+
+  const entries = (reply.value as { questions?: unknown }).questions;
+  if (!Array.isArray(entries)) return fail("Model reply is missing a questions array");
+
+  const questions = normalizeQuestions(entries, new Set(selectedCards), maxQuestions);
+  return { clear: questions.length === 0, questions, types, selectedCards };
+}

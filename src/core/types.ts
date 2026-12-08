@@ -28,6 +28,16 @@ export interface CardExample {
   after: string;
 }
 
+// Elicit mode: one question asked before the request is sent. See docs/design-elicit.md.
+export interface Question {
+  id: string;
+  card_id: string | null;
+  question: string;
+  options: string[];
+  /** Added to the request when answered; contains {answer} exactly once. */
+  sentence: string;
+}
+
 export interface Card {
   id: string;
   title: string;
