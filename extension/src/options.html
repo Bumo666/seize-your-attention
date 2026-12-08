@@ -160,56 +160,50 @@
   </head>
   <body>
     <main>
-      <h1>Seize Your Attention</h1>
-      <p class="lead">
-        Bring your own API key. It is saved with <code>chrome.storage.local</code> only — never synced,
-        never sent anywhere except the Base URL below.
-      </p>
+      <h1 data-i18n="title"></h1>
+      <p class="lead" data-i18n="intro"></p>
 
       <form id="form" autocomplete="off">
         <label>
-          Base URL
+          <span data-i18n="baseUrl"></span>
           <input id="baseUrl" type="url" placeholder="https://api.deepseek.com/v1" required />
-          <span class="field-note">Your prompt text is sent only to this host.</span>
+          <span class="field-note" data-i18n="baseUrlNote"></span>
         </label>
         <label>
-          API key
+          <span data-i18n="apiKey"></span>
           <input id="apiKey" type="password" placeholder="sk-…" />
         </label>
         <label>
-          Model
+          <span data-i18n="model"></span>
           <input id="model" type="text" placeholder="deepseek-chat" required />
         </label>
         <label>
-          Max cards
+          <span data-i18n="maxCards"></span>
           <select id="maxCards"></select>
         </label>
         <label>
-          Reasoning effort
+          <span data-i18n="reasoningEffort"></span>
           <select id="reasoningEffort">
-            <option value="auto">Auto — let the model decide</option>
-            <option value="low">Low</option>
-            <option value="medium">Medium</option>
-            <option value="high">High</option>
+            <option value="auto" data-i18n="effortAuto"></option>
+            <option value="low" data-i18n="effortLow"></option>
+            <option value="medium" data-i18n="effortMedium"></option>
+            <option value="high" data-i18n="effortHigh"></option>
           </select>
-          <span class="field-note">Low keeps rewrites fast; ignored by models that do not support it.</span>
+          <span class="field-note" data-i18n="reasoningNote"></span>
         </label>
         <div class="actions">
-          <button class="primary" type="submit">Save</button>
-          <button id="test" type="button">Test connection</button>
+          <button class="primary" type="submit" data-i18n="save"></button>
+          <button id="test" type="button" data-i18n="test"></button>
         </div>
         <p id="status" class="status" role="status"></p>
       </form>
 
       <div class="reset">
-        <p>Removing the key takes it off this computer for good. You will need to paste it again.</p>
-        <button id="clear" type="button">Clear key &amp; settings</button>
+        <p data-i18n="resetNote"></p>
+        <button id="clear" type="button" data-i18n="clear"></button>
       </div>
 
-      <p class="footnote">
-        Hotkey: <code>Alt+Shift+S</code> — change it at <code>chrome://extensions/shortcuts</code> (Edge:
-        <code>edge://extensions/shortcuts</code>).
-      </p>
+      <p class="footnote" data-i18n="footnote"></p>
     </main>
     <script src="options.js"></script>
   </body>

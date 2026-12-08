@@ -11,6 +11,7 @@ import {
   additionTag,
   detectLang,
   labelsFor,
+  localizedError,
   privacyLine,
 } from "../extension/src/panelText.ts";
 import {
@@ -379,8 +380,36 @@ describe("panel wording", () => {
     expect(additionTag({ title: "unknown.card", titleZh: "" }, "zh")).toBe("unknown.card");
   });
 
-  it("names the host the prompt is sent to", () => {
-    expect(privacyLine("api.openai.com")).toBe("Sent only to api.openai.com");
-    expect(privacyLine("")).toBe("");
+  it("names the host the prompt is sent to in the prompt's language", () => {
+    expect(privacyLine("api.openai.com", "en")).toBe("Sent only to api.openai.com");
+    expect(privacyLine("api.openai.com", "zh")).toBe("只发送到 api.openai.com");
+    expect(privacyLine("", "zh")).toBe("");
+  });
+
+  it("uses no ASCII letters in Chinese labels except the product name and key names", () => {
+    for (const [key, value] of Object.entries(labelsFor("zh"))) {
+      // Chinese users call these keys by their English names; everything else must be Chinese.
+      const withoutProductName = key === "productName" ? "" : value.replace(/(Tab|Esc)/g, "");
+      expect(withoutProductName, key).not.toMatch(/[A-Za-z]/);
+    }
+  });
+
+  it("has exactly the same label keys in both languages", () => {
+    const zhKeys = Object.keys(labelsFor("zh")).sort();
+    const enKeys = Object.keys(labelsFor("en")).sort();
+    expect(zhKeys).toEqual(enKeys);
+  });
+
+  it("translates panel errors while retaining unknown technical detail", () => {
+    expect(localizedError("No usable API key. Add one in Settings.", "zh")).toBe(
+      "还没有可用的接口密钥，请到设置里填写。",
+    );
+    expect(localizedError("No API key yet — add one in Settings.", "zh")).toBe(
+      "还没有可用的接口密钥，请到设置里填写。",
+    );
+    expect(localizedError("socket error 123", "zh")).toBe("操作失败，请重试。 socket error 123");
+    expect(localizedError("No usable API key. Add one in Settings.", "en")).toBe(
+      "No usable API key. Add one in Settings.",
+    );
   });
 });

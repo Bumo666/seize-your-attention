@@ -1,5 +1,7 @@
 import { chat } from "../../src/core/llm.ts";
 import { friendlyError } from "./panelModel.ts";
+import { localizedError } from "./panelText.ts";
+import type { Lang } from "./panelText.ts";
 import {
   MAX_MAX_CARDS,
   MIN_MAX_CARDS,
@@ -12,8 +14,116 @@ import {
 import type { Settings } from "./settings.ts";
 
 const CLEAR_CONFIRM_WINDOW_MS = 4000;
-const CLEAR_LABEL = "Clear key & settings";
-const CLEAR_ARMED_LABEL = "Click again to erase the key and settings";
+
+interface OptionsText {
+  title: string;
+  intro: string;
+  baseUrl: string;
+  baseUrlNote: string;
+  apiKey: string;
+  model: string;
+  maxCards: string;
+  reasoningEffort: string;
+  effortAuto: string;
+  effortLow: string;
+  effortMedium: string;
+  effortHigh: string;
+  reasoningNote: string;
+  save: string;
+  test: string;
+  resetNote: string;
+  clear: string;
+  clearArmed: string;
+  footnote: string;
+  invalidBaseUrl: string;
+  permissionDenied: string;
+  required: string;
+  saved: string;
+  addApiKey: string;
+  testing: string;
+  connectionWorks: string;
+  cleared: string;
+  clearWarning: string;
+}
+
+const EN: OptionsText = {
+  title: "Seize Your Attention — Settings",
+  intro:
+    "Bring your own API key. It is saved with chrome.storage.local only — never synced, never sent anywhere except the Base URL below.",
+  baseUrl: "Base URL",
+  baseUrlNote: "Your prompt text is sent only to this host.",
+  apiKey: "API key",
+  model: "Model",
+  maxCards: "Max cards",
+  reasoningEffort: "Reasoning effort",
+  effortAuto: "Auto — let the model decide",
+  effortLow: "Low",
+  effortMedium: "Medium",
+  effortHigh: "High",
+  reasoningNote: "Low keeps rewrites fast; ignored by models that do not support it.",
+  save: "Save",
+  test: "Test connection",
+  resetNote: "Removing the key takes it off this computer for good. You will need to paste it again.",
+  clear: "Clear key & settings",
+  clearArmed: "Click again to erase the key and settings",
+  footnote:
+    "Hotkey: Alt+Shift+S — change it at chrome://extensions/shortcuts (Edge: edge://extensions/shortcuts).",
+  invalidBaseUrl: "Base URL must be an https:// address (or http://localhost).",
+  permissionDenied: "Access to this address was denied.",
+  required: "Base URL and Model are required.",
+  saved: "Saved.",
+  addApiKey: "Add an API key first.",
+  testing: "Testing…",
+  connectionWorks: "Connection works. Reply:",
+  cleared: "API key and settings cleared from this computer.",
+  clearWarning: "This erases the saved API key and every setting on this computer.",
+};
+
+const ZH: OptionsText = {
+  title: "Seize Your Attention — 设置",
+  intro:
+    "使用你自己的 API 密钥。密钥只保存在这台电脑的浏览器里（chrome.storage.local），不同步，只发往下方的接口地址。",
+  baseUrl: "接口地址（Base URL）",
+  baseUrlNote: "提示词只发送到这个主机。",
+  apiKey: "API 密钥",
+  model: "模型",
+  maxCards: "最多使用的卡片数",
+  reasoningEffort: "推理强度（自动 / 低 / 中 / 高）",
+  effortAuto: "自动 — 让模型决定",
+  effortLow: "低",
+  effortMedium: "中",
+  effortHigh: "高",
+  reasoningNote: "低强度改写更快；不支持推理强度的模型会忽略此设置。",
+  save: "保存",
+  test: "测试连接",
+  resetNote: "清除后，密钥将从此电脑永久移除。需要重新填写。",
+  clear: "清除密钥和设置",
+  clearArmed: "再次点击以清除密钥和设置",
+  footnote: "快捷键：Alt+Shift+S — 可在 chrome://extensions/shortcuts 修改（Edge：edge://extensions/shortcuts）。",
+  invalidBaseUrl: "接口地址必须是 https:// 地址（或 http://localhost）。",
+  permissionDenied: "访问此地址的权限被拒绝。",
+  required: "接口地址和模型为必填项。",
+  saved: "已保存。",
+  addApiKey: "请先填写 API 密钥。",
+  testing: "正在测试…",
+  connectionWorks: "连接成功。回复：",
+  cleared: "已从此电脑清除 API 密钥和设置。",
+  clearWarning: "此操作将清除此电脑上保存的 API 密钥和所有设置。",
+};
+
+const lang: Lang = navigator.language.toLowerCase().startsWith("zh") ? "zh" : "en";
+const text = lang === "zh" ? ZH : EN;
+
+function applyText(element: HTMLElement, key: keyof OptionsText): void {
+  element.textContent = text[key];
+}
+
+for (const element of document.querySelectorAll<HTMLElement>("[data-i18n]")) {
+  const key = element.dataset.i18n as keyof OptionsText;
+  applyText(element, key);
+}
+document.documentElement.lang = lang;
+document.title = text.title;
 
 function byId(id: string): HTMLElement {
   const element = document.getElementById(id);
@@ -58,14 +168,14 @@ function readForm(): Settings {
 async function ensurePermission(baseUrl: string): Promise<boolean> {
   const pattern = originPatternFor(baseUrl);
   if (pattern === null) {
-    setStatus("Base URL must be an https:// address (or http://localhost).", true);
+    setStatus(text.invalidBaseUrl, true);
     return false;
   }
   // request() resolves true when the permission is already granted, and it must be the
   // first async call in the click/submit handler so the user gesture still counts.
   const granted = await chrome.permissions.request({ origins: [pattern] });
   if (!granted) {
-    setStatus(`Access to ${new URL(baseUrl).origin} was denied.`, true);
+    setStatus(`${text.permissionDenied} ${new URL(baseUrl).origin}`, true);
     return false;
   }
   return true;
@@ -75,24 +185,24 @@ async function save(event: SubmitEvent): Promise<void> {
   event.preventDefault();
   const settings = readForm();
   if (settings.baseUrl === "" || settings.model === "") {
-    setStatus("Base URL and Model are required.", true);
+    setStatus(text.required, true);
     return;
   }
   if (!(await ensurePermission(settings.baseUrl))) return;
 
   await saveSettings(settings);
-  setStatus("Saved.", false);
+  setStatus(text.saved, false);
 }
 
 async function testConnection(): Promise<void> {
   const settings = readForm();
   if (settings.apiKey === "") {
-    setStatus("Add an API key first.", true);
+    setStatus(text.addApiKey, true);
     return;
   }
   if (!(await ensurePermission(settings.baseUrl))) return;
 
-  setStatus("Testing…", false);
+  setStatus(text.testing, false);
   try {
     const reply = await chat(
       {
@@ -106,9 +216,10 @@ async function testConnection(): Promise<void> {
       "Reply with the single word: ok",
     );
     const preview = reply.trim().replace(/\s+/g, " ").slice(0, 60);
-    setStatus(`Connection works. Reply: ${preview}`, false);
+    setStatus(`${text.connectionWorks} ${preview}`, false);
   } catch (error) {
-    setStatus(friendlyError(error instanceof Error ? error.message : String(error)).message, true);
+    const message = friendlyError(error instanceof Error ? error.message : String(error)).message;
+    setStatus(localizedError(message, lang), true);
   }
 }
 
@@ -116,21 +227,21 @@ let clearArmedUntil = 0;
 
 function disarmClear(): void {
   clearArmedUntil = 0;
-  button("clear").textContent = CLEAR_LABEL;
+  applyText(button("clear"), "clear");
 }
 
 async function clearEverything(): Promise<void> {
   await chrome.storage.local.remove(SETTINGS_STORAGE_KEY);
   await populate();
-  setStatus("API key and settings cleared from this computer.", false);
+  setStatus(text.cleared, false);
 }
 
 function onClearClick(): void {
   const now = Date.now();
   if (now > clearArmedUntil) {
     clearArmedUntil = now + CLEAR_CONFIRM_WINDOW_MS;
-    button("clear").textContent = CLEAR_ARMED_LABEL;
-    setStatus("This erases the saved API key and every setting on this computer.", false);
+    applyText(button("clear"), "clearArmed");
+    setStatus(text.clearWarning, false);
     return;
   }
   disarmClear();

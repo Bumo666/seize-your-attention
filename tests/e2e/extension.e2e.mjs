@@ -146,7 +146,7 @@ try {
   await trigger();
   await waitPanel("可复现的验证步骤");
   const privacy = await panelText();
-  check("panel names the API host", /Sent only to localhost:\d+/.test(privacy), privacy.slice(-120));
+  check("panel names the API host", /只发送到 localhost:\d+/.test(privacy), privacy.slice(-120));
   await page.screenshot({ path: path.join(shotDir, "5-privacy-line.png") });
 
   // 6. typing after the trigger must never be overwritten
@@ -156,7 +156,7 @@ try {
   await page.waitForTimeout(300);
   check("typing after the trigger blocks the write-back", (await page.inputValue("#ta")) === typed, await page.inputValue("#ta"));
   const fallback = await panelText();
-  check("Enter offers the copy fallback", /copy the rewrite instead/i.test(fallback), fallback.slice(0, 160));
+  check("Enter offers the copy fallback", /草稿已更改，请复制改写结果/.test(fallback), fallback.slice(0, 160));
   await page.screenshot({ path: path.join(shotDir, "6-draft-changed.png") });
   await page.keyboard.press("Escape");
   await page.waitForTimeout(200);
@@ -242,7 +242,7 @@ try {
   await page.keyboard.press("Enter");
   await page.waitForTimeout(300);
   const blocked = await panelText();
-  check("a blocked edit falls back to copying", /This site blocked the edit/.test(blocked), blocked.slice(0, 160));
+  check("a blocked edit falls back to copying", /这个网站挡住了写入/.test(blocked), blocked.slice(0, 160));
   check("the box keeps the person's text", (await page.inputValue("#guarded")) === rough, await page.inputValue("#guarded"));
   await page.screenshot({ path: path.join(shotDir, "11-blocked-edit.png") });
   await page.keyboard.press("Escape");

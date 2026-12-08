@@ -4,7 +4,7 @@
 import { findEditableRoot, readEditableText, replaceEditableText } from "./editable.ts";
 import { errorPanelModel, loadingPanelModel } from "./panelModel.ts";
 import type { PanelModel } from "./panelModel.ts";
-import { additionTag, detectLang, labelsFor, privacyLine } from "./panelText.ts";
+import { additionTag, detectLang, labelsFor, localizedError, privacyLine } from "./panelText.ts";
 import type { Lang, Labels } from "./panelText.ts";
 import { PANEL_MARGIN, panelWidthFor, placePanel } from "./placement.ts";
 import {
@@ -145,7 +145,7 @@ function handleRead(requestId: string): { ok: boolean; text?: string } {
 
   if (target === null) {
     pending = null;
-    showPanel(null, errorPanelModel("Click into a text box first, then press the shortcut again."));
+    showPanel(null, errorPanelModel(labelsFor("en").noTextTarget));
     return { ok: false };
   }
 
@@ -155,7 +155,7 @@ function handleRead(requestId: string): { ok: boolean; text?: string } {
   lang = pending.lang;
 
   if (text.trim() === "") {
-    showPanel(target, errorPanelModel("The box is empty — type your rough prompt first."));
+    showPanel(target, errorPanelModel(labelsFor("en").emptyBox));
     return { ok: false };
   }
 
@@ -170,7 +170,7 @@ function handleShow(requestId: string, model: PanelModel): void {
   const target = pending.target;
   if (!target.isConnected) {
     pending = null;
-    showPanel(null, errorPanelModel("The text box is gone. Click into it and press the shortcut again."));
+    showPanel(null, errorPanelModel(labelsFor("en").targetGone));
     return;
   }
 
@@ -433,7 +433,9 @@ function refreshApiHost(): void {
       const host = hostFromBaseUrl(settings.baseUrl);
       if (host === apiHost) return;
       apiHost = host;
-      if (privacyEl !== null && privacyEl.isConnected) privacyEl.textContent = privacyLine(apiHost);
+      if (privacyEl !== null && privacyEl.isConnected) {
+        privacyEl.textContent = privacyLine(apiHost, lang);
+      }
     })
     .catch(() => undefined);
 }
@@ -448,7 +450,7 @@ function render(root: Ui, model: PanelModel, reason: FallbackReason | null): voi
   header.className = "sya-header";
   const brand = document.createElement("span");
   brand.className = "sya-brand";
-  brand.textContent = "Seize Your Attention";
+  brand.textContent = labels.productName;
   header.appendChild(brand);
   root.panel.appendChild(header);
 
@@ -469,7 +471,7 @@ function render(root: Ui, model: PanelModel, reason: FallbackReason | null): voi
   if (model.status === "error") {
     const error = document.createElement("div");
     error.className = "sya-error";
-    error.textContent = model.message;
+    error.textContent = localizedError(model.message, lang);
     root.panel.appendChild(error);
 
     const buttons: HTMLElement[] = [];
@@ -528,7 +530,7 @@ function render(root: Ui, model: PanelModel, reason: FallbackReason | null): voi
         link.href = addition.sourceUrl;
         link.target = "_blank";
         link.rel = "noreferrer noopener";
-        link.textContent = addition.sourceName !== "" ? addition.sourceName : "source";
+        link.textContent = addition.sourceName !== "" ? addition.sourceName : labels.source;
         item.appendChild(link);
       }
 
@@ -600,7 +602,7 @@ function footer(buttons: HTMLElement[], hint: string): HTMLElement {
 
   const privacy = document.createElement("div");
   privacy.className = "sya-privacy";
-  privacy.textContent = privacyLine(apiHost);
+  privacy.textContent = privacyLine(apiHost, lang);
   privacyEl = privacy;
   container.appendChild(privacy);
 
