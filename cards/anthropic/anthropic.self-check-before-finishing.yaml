@@ -1,0 +1,22 @@
+id: anthropic.self-check-before-finishing
+title: "Audit calculations and constraints before answering"
+title_zh: "输出前逐项复核计算与约束条件"
+source:
+  name: "Anthropic Prompting Best Practices"
+  url: "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+  license: anthropic-paraphrase
+task_types: [data, learning, coding, general]
+when: >
+  The prompt involves arithmetic, statistical derivations, scheduling puzzles, or multi-constraint rules where one slip invalidates the output.
+skip_when: >
+  Open-ended brainstorming, casual chat, or subjective style feedback.
+add: >
+  Verify every calculation, boundary case, and stated constraint against the prompt before finalizing your answer, correcting any slip you catch.
+add_zh: >
+  定稿前对照题目要求逐一复核所有计算过程、边界条件与约束项，发现出入立即修正。
+guard: >
+  Do not pad the visible reply with repetitive verification logs once you have confirmed the final result is sound.
+example:
+  before: "按阶梯电价算一下：前 240 度 0.49 元，241 到 400 度 0.54 元，超过 400 度 0.79 元，我家上个月用了 465 度要交多少钱？"
+  after: "按阶梯电价算一下：前 240 度 0.49 元，241 到 400 度 0.54 元，超过 400 度 0.79 元，我家上个月用了 465 度要交多少钱？定稿前对照题目要求逐一复核所有计算过程、边界条件与约束项，发现出入立即修正。"
+weight: 2

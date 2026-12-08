@@ -1,0 +1,22 @@
+id: anthropic.load-context-just-in-time
+title: "Inspect lightweight cues before loading bulk data"
+title_zh: "先看结构线索再按需加载细节"
+source:
+  name: "Anthropic Effective Context Engineering"
+  url: "https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents"
+  license: anthropic-paraphrase
+task_types: [agent, data, research, coding]
+when: >
+  The prompt points an agent at large CSVs, databases, log archives, or sprawling codebases that would flood working memory if read wholesale.
+skip_when: >
+  Short pasted snippets or single small files that easily fit into one read.
+add: >
+  Survey lightweight signals such as directory layouts, column schemas, or targeted slices first, pulling detailed content on demand instead of loading full files upfront.
+add_zh: >
+  先查看目录结构、字段表头或局部抽样等轻量线索，再按需读取关键细节，避免一次性把整份大文件塞进上下文。
+guard: >
+  Still inspect enough actual records or code lines to verify edge cases rather than guessing from filenames alone.
+example:
+  before: "分析 logs 目录下这几个 G 的网关日志，找出 502 集中在哪些上游接口"
+  after: "分析 logs 目录下这几个 G 的网关日志，找出 502 集中在哪些上游接口。先查看目录结构、字段表头或局部抽样等轻量线索，再按需读取关键细节，避免一次性把整份大文件塞进上下文。"
+weight: 3

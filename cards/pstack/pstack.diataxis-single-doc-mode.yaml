@@ -1,0 +1,22 @@
+id: pstack.diataxis-single-doc-mode
+title: "Keep each doc section in one mode"
+title_zh: "按单一文档模式组织内容，不混杂体裁"
+source:
+  name: "pstack /technical-writing"
+  url: "https://github.com/backnotprop/pstack/blob/main/skills/technical-writing/SKILL.md"
+  license: MIT
+task_types: [writing, learning]
+when: >
+  The prompt asks to write documentation, a tutorial, an onboarding guide, or API reference where mixing hands-on steps, lookup tables, and design history muddies readability.
+skip_when: >
+  Short commit messages, brief chat notes, or prompts with a user-mandated template.
+add: >
+  Keep each document or clearly labeled section focused on one mode (hands-on tutorial, goal-oriented how-to, dry factual reference, or conceptual explanation) rather than tangling modes together.
+add_zh: >
+  让每篇文档或每个明确划分的章节只聚焦一种写作模式（动手教程、任务指南、事实速查或原理解释），不要把不同体裁混在同一段里。
+guard: >
+  Do not break a short single-page README into multiple separate files unless the user requested multi-file documentation.
+example:
+  before: "Write documentation for our new local vector cache CLI."
+  after: "Write documentation for our new local vector cache CLI. Keep each document or clearly labeled section focused on one mode (hands-on tutorial, goal-oriented how-to, dry factual reference, or conceptual explanation) rather than tangling modes together."
+weight: 2

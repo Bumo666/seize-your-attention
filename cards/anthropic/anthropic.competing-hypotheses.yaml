@@ -1,0 +1,22 @@
+id: anthropic.competing-hypotheses
+title: "Test competing hypotheses during investigation"
+title_zh: "建立竞争假设并逐一证伪"
+source:
+  name: "Anthropic Prompting Best Practices"
+  url: "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+  license: anthropic-paraphrase
+task_types: [research, debugging, data, learning]
+when: >
+  The prompt asks to diagnose an ambiguous trend, unexplained anomaly, or open research question that could have several plausible explanations.
+skip_when: >
+  Simple factual lookups, direct mechanical transformations, or bugs whose exact stack trace already points to a single line.
+add: >
+  Track at least two rival explanations as you gather evidence, explicitly noting which observations weaken each candidate alongside your confidence in the survivor.
+add_zh: >
+  收集证据时同步跟踪至少两种竞争性解释，明确记录哪些观察削弱了各自假设，并给出最终结论的置信度。
+guard: >
+  Do not manufacture implausible strawman theories when the data clearly isolates a single cause.
+example:
+  before: "分析一下为什么上个月新用户次日留存跌了 18%，但日活没怎么变"
+  after: "分析一下为什么上个月新用户次日留存跌了 18%，但日活没怎么变。收集证据时同步跟踪至少两种竞争性解释，明确记录哪些观察削弱了各自假设，并给出最终结论的置信度。"
+weight: 3

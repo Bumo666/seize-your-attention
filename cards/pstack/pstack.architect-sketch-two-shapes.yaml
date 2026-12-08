@@ -1,0 +1,22 @@
+id: pstack.architect-sketch-two-shapes
+title: "Sketch two interface shapes before coding"
+title_zh: "写代码前先草拟两种接口形态对比"
+source:
+  name: "pstack /architect"
+  url: "https://github.com/backnotprop/pstack/blob/main/skills/architect/SKILL.md"
+  license: MIT
+task_types: [design, coding, refactor]
+when: >
+  The prompt asks to build or reshape functionality crossing module, service, or public API boundaries where jumping straight to code could lock in awkward coupling.
+skip_when: >
+  Local single-function fixes or changes whose function signatures and module boundaries are already settled.
+add: >
+  Before writing implementation code, sketch two distinct interface shapes covering types, signatures, and module boundaries, selecting the one with single state ownership and minimal caller burden.
+add_zh: >
+  动手写实现代码前，先从类型、函数签名与模块边界出发草拟两种不同的接口形态，选择状态归属单一且调用方负担最小的一种。
+guard: >
+  Do not introduce multi-layer enterprise abstractions when a clean, direct module boundary suffices.
+example:
+  before: "给我们的插件系统加一套权限声明和沙箱拦截机制"
+  after: "给我们的插件系统加一套权限声明和沙箱拦截机制。动手写实现代码前，先从类型、函数签名与模块边界出发草拟两种不同的接口形态，选择状态归属单一且调用方负担最小的一种。"
+weight: 3

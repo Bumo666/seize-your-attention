@@ -1,0 +1,22 @@
+id: pstack.attack-the-premise
+title: "Test the shared premise after repeated failures"
+title_zh: "连续修复失败时先检验背后的共同前提"
+source:
+  name: "pstack /principle-attack-the-premise"
+  url: "https://github.com/backnotprop/pstack/blob/main/skills/principle-attack-the-premise/SKILL.md"
+  license: MIT
+task_types: [debugging, research, data, agent]
+when: >
+  The user reports that two or more prior fixes, experiments, or parameter tweaks already failed to resolve the issue.
+skip_when: >
+  First-time troubleshooting where no previous attempt has failed yet.
+add: >
+  Write down the shared premise behind every failed attempt so you can test that assumption directly with an observation before trying another fix built upon it.
+add_zh: >
+  先把此前各次失败尝试共同默认的那条前提写出来，通过直接观察或实验验证该前提是否成立，再决定下一个修复方向。
+guard: >
+  Do not disregard the concrete symptoms or logs already gathered during the user's earlier attempts.
+example:
+  before: "We tuned both connection pool size and query timeouts twice, yet checkout still stalls every hour."
+  after: "We tuned both connection pool size and query timeouts twice, yet checkout still stalls every hour. Write down the shared premise behind every failed attempt so you can test that assumption directly with an observation before trying another fix built upon it."
+weight: 3

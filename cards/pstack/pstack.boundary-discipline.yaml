@@ -1,0 +1,22 @@
+id: pstack.boundary-discipline
+title: "Validate at boundaries and keep core pure"
+title_zh: "在系统边界一次性解析校验，保持核心纯函数"
+source:
+  name: "pstack /principle-boundary-discipline"
+  url: "https://github.com/backnotprop/pstack/blob/main/skills/principle-boundary-discipline/SKILL.md"
+  license: MIT
+task_types: [coding, refactor, data]
+when: >
+  The prompt asks to ingest external data (CLI arguments, config files, webhooks, API responses, or CSV imports) and pass it into business or domain logic.
+skip_when: >
+  Pure internal calculation helpers with already-validated inputs, or non-coding prose tasks.
+add: >
+  Parse untrusted external inputs once at the entry boundary into narrow domain types so internal business logic stays in pure functions without redundant defensive checks.
+add_zh: >
+  在系统入口边界处一次性将外部原始输入解析并校验为明确的领域类型，让内部核心逻辑保持为无需重复防御性判空的纯函数。
+guard: >
+  Never strip validation or error handling from genuine external I/O, network, or user-input boundaries.
+example:
+  before: "Write a webhook handler that reads GitHub release payloads and updates our package index."
+  after: "Write a webhook handler that reads GitHub release payloads and updates our package index. Parse untrusted external inputs once at the entry boundary into narrow domain types so internal business logic stays in pure functions without redundant defensive checks."
+weight: 2

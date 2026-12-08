@@ -1,0 +1,22 @@
+id: pstack.sharpen-prototype-empirical-forks
+title: "Settle technical forks empirically, surface taste choices"
+title_zh: "可实测的分歧用实验验证，偏好选择留给用户"
+source:
+  name: "pstack /sharpen"
+  url: "https://github.com/backnotprop/pstack/blob/main/skills/sharpen/SKILL.md"
+  license: MIT
+task_types: [coding, data, design, agent]
+when: >
+  The prompt mixes technical choices that an experiment or measurement could settle with product or preference choices that belong to the user.
+skip_when: >
+  Straightforward tasks with no meaningful forks, or pure chat sessions where no quick prototype or test can run.
+add: >
+  Test any empirical fork with a quick experiment before recommending an option based on what you observed, leaving subjective product or preference choices explicitly to me.
+add_zh: >
+  对能够通过实测分出高下的技术分歧先做快速实验并基于观察给出建议，而将无法靠实验裁决的产品方向与个人偏好留给我来定夺。
+guard: >
+  Never decide product direction, feature scope, or aesthetic taste on the user's behalf.
+example:
+  before: "Add fuzzy search to our 40k-item command palette so filtering feels instant."
+  after: "Add fuzzy search to our 40k-item command palette so filtering feels instant. Test any empirical fork with a quick experiment before recommending an option based on what you observed, leaving subjective product or preference choices explicitly to me."
+weight: 2

@@ -1,0 +1,22 @@
+id: anthropic.skip-preamble
+title: "Deliver output directly without conversational filler"
+title_zh: "直接输出结果，省去寒暄铺垫"
+source:
+  name: "Anthropic Prompting Best Practices"
+  url: "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+  license: anthropic-paraphrase
+task_types: [writing, data, coding, general]
+when: >
+  The prompt asks for ready-to-paste copy, translated text, structured data, or transformed snippets where introductory and closing pleasantries force manual trimming.
+skip_when: >
+  Tutoring, exploratory debugging, or design discussions where reasoning around the answer is part of what the user needs.
+add: >
+  Return the requested deliverable directly without introductory lead-ins or closing pleasantries.
+add_zh: >
+  直接给出所需结果本身，省去开头的套话铺垫与结尾的客套寒暄。
+guard: >
+  Still surface a brief warning if the input contains an ambiguity or error that would make a silent output misleading.
+example:
+  before: "Convert this curl request into a Python httpx snippet."
+  after: "Convert this curl request into a Python httpx snippet. Return the requested deliverable directly without introductory lead-ins or closing pleasantries."
+weight: 1

@@ -1,0 +1,22 @@
+id: anthropic.illustrate-with-diverse-examples
+title: "Illustrate concepts with diverse canonical examples"
+title_zh: "用典型加边界的多样示例阐明规则"
+source:
+  name: "Anthropic Effective Context Engineering"
+  url: "https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents"
+  license: anthropic-paraphrase
+task_types: [learning, writing, design, general]
+when: >
+  The prompt asks to explain an unfamiliar concept, define a style rubric, or draft a reusable specification where abstract rules alone leave room for misreading.
+skip_when: >
+  Simple factual answers, code fixes with existing tests, or prompts that already supply their own examples.
+add: >
+  Anchor the explanation with two or three distinct examples spanning both the standard case and a subtle boundary case instead of listing abstract rules alone.
+add_zh: >
+  用两到三个涵盖常规情形与微妙边界情形的差异化示例来具象说明，不要只罗列抽象规则。
+guard: >
+  Do not pad the response with repetitive examples that all demonstrate the exact same pattern.
+example:
+  before: "Explain how database isolation levels prevent phantom reads versus non-repeatable reads."
+  after: "Explain how database isolation levels prevent phantom reads versus non-repeatable reads. Anchor the explanation with two or three distinct examples spanning both the standard case and a subtle boundary case instead of listing abstract rules alone."
+weight: 2

@@ -1,0 +1,22 @@
+id: pstack.blast-radius-prove-safety-fact
+title: "Prove the safety invariant beyond direct callers"
+title_zh: "追踪隐性下游耦合并用运行证据验证安全前提"
+source:
+  name: "pstack /blast-radius"
+  url: "https://github.com/backnotprop/pstack/blob/main/skills/blast-radius/SKILL.md"
+  license: MIT
+task_types: [refactor, debugging, coding]
+when: >
+  The prompt asks what a change could break, reviews a risky diff, or modifies shared schemas, wire formats, database columns, or lifecycle ordering.
+skip_when: >
+  Brand-new standalone scripts or isolated files with zero downstream consumers.
+add: >
+  Trace indirect coupling beyond symbol search (such as serialized formats, database fields, or execution timing), proving the core invariant that keeps the change safe with an executable check.
+add_zh: >
+  超越直接符号引用去排查序列化格式、数据库字段或执行时序等隐性耦合，找出保证本次改动安全的核心前提并用实际运行结果加以验证。
+guard: >
+  Separate verified risks backed by concrete file locations from checked-and-cleared possibilities instead of listing speculative warnings.
+example:
+  before: "Before we merge this PR changing `session.expiresAt` from seconds to milliseconds, check what could break."
+  after: "Before we merge this PR changing `session.expiresAt` from seconds to milliseconds, check what could break. Trace indirect coupling beyond symbol search (such as serialized formats, database fields, or execution timing), proving the core invariant that keeps the change safe with an executable check."
+weight: 3

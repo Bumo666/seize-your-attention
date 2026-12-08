@@ -1,0 +1,22 @@
+id: anthropic.give-the-why
+title: "Generalize constraints from their operational purpose"
+title_zh: "结合实际使用场景理解并泛化限制条件"
+source:
+  name: "Anthropic Prompting Best Practices"
+  url: "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+  license: anthropic-paraphrase
+task_types: [writing, design, coding, general]
+when: >
+  The prompt names both a target medium or audience and a blunt formatting or behavioral restriction without linking how the medium motivates that rule.
+skip_when: >
+  No target medium, consumer, or operational context is mentioned in the prompt.
+add: >
+  Treat the stated delivery medium or audience as the motivation behind my constraints, applying that same practical rationale to edge cases I did not list.
+add_zh: >
+  将我提到的交付媒介或受众场景视为各项限制条件背后的原因，在遇到未逐一列举的边界情况时按同一实际目的做判断。
+guard: >
+  Never invent a fictional downstream system, audience, or business purpose that the user did not state.
+example:
+  before: "Draft a two-minute podcast intro on urban heat islands, and avoid abbreviations or parenthetical remarks."
+  after: "Draft a two-minute podcast intro on urban heat islands, and avoid abbreviations or parenthetical remarks. Treat the stated delivery medium or audience as the motivation behind my constraints, applying that same practical rationale to edge cases I did not list."
+weight: 3

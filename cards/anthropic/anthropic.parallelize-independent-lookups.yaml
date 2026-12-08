@@ -1,0 +1,22 @@
+id: anthropic.parallelize-independent-lookups
+title: "Batch independent reads in parallel"
+title_zh: "并行执行互不依赖的检索与读取"
+source:
+  name: "Anthropic Prompting Best Practices"
+  url: "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+  license: anthropic-paraphrase
+task_types: [agent, research, coding]
+when: >
+  The prompt asks an agent to compare multiple modules, inspect several files, or gather evidence from separate queries that do not depend on one another.
+skip_when: >
+  Plain chat without tools, or strictly sequential workflows where each command needs the prior output first.
+add: >
+  Run independent file reads or searches simultaneously while keeping dependent operations sequential so you never guess missing arguments.
+add_zh: >
+  将互不依赖的文件读取与检索并行发起，同时对存在先后依赖的操作保持串行执行，切勿猜测缺失参数。
+guard: >
+  Do not parallelize state-mutating commands that could race on the same files or resources.
+example:
+  before: "Compare how error retries work across our Stripe, Slack, and SendGrid client wrappers."
+  after: "Compare how error retries work across our Stripe, Slack, and SendGrid client wrappers. Run independent file reads or searches simultaneously while keeping dependent operations sequential so you never guess missing arguments."
+weight: 1

@@ -1,0 +1,22 @@
+id: anthropic.distinctive-visual-design
+title: "Commit to intentional visual hierarchy"
+title_zh: "确立鲜明统一的视觉层级与风格"
+source:
+  name: "Anthropic Prompting Best Practices"
+  url: "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+  license: anthropic-paraphrase
+task_types: [design, coding]
+when: >
+  The prompt asks to build a web page, landing screen, dashboard, or presentation deck without locking into an existing corporate stylesheet.
+skip_when: >
+  Backend-only code, plain text tasks, or UI tickets that must strictly match an existing component library or brand guideline.
+add: >
+  Commit to a unified visual aesthetic with deliberate typography, strong contrast hierarchy, and layered background depth rather than generic default fonts or cliché color gradients.
+add_zh: >
+  确立统一的视觉美学方向，运用讲究的字体搭配、清晰的对比层级与有层次的背景质感，避免千篇一律的默认字体与套路化渐变色。
+guard: >
+  Honor every color, layout, theme, or brand constraint the user already requested without overriding their taste.
+example:
+  before: "Build a single-page portfolio site for an independent acoustic luthier."
+  after: "Build a single-page portfolio site for an independent acoustic luthier. Commit to a unified visual aesthetic with deliberate typography, strong contrast hierarchy, and layered background depth rather than generic default fonts or cliché color gradients."
+weight: 2

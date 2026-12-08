@@ -1,0 +1,22 @@
+id: anthropic.ground-in-quotes
+title: "Extract verbatim quotes before analyzing documents"
+title_zh: "长文分析前先摘录原文关键引文"
+source:
+  name: "Anthropic Prompting Best Practices"
+  url: "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+  license: anthropic-paraphrase
+task_types: [research, data, learning, writing]
+when: >
+  The prompt asks to synthesize, diagnose, compare, or answer questions from long pasted texts, papers, contracts, or interview transcripts.
+skip_when: >
+  Short inputs of a few sentences, or tasks without reference documents.
+add: >
+  Pull out exact supporting passages from the provided documents first, then anchor every conclusion in those quoted excerpts.
+add_zh: >
+  先从所给材料中逐字摘出支撑判断的关键原文片段，再严格基于这些引文展开分析与结论。
+guard: >
+  Keep extracted quotes brief and directly relevant rather than copying whole pages verbatim.
+example:
+  before: "根据我贴在上面的三份用户访谈纪要，找出大家放弃续费的核心原因"
+  after: "根据我贴在上面的三份用户访谈纪要，找出大家放弃续费的核心原因。先从所给材料中逐字摘出支撑判断的关键原文片段，再严格基于这些引文展开分析与结论。"
+weight: 3

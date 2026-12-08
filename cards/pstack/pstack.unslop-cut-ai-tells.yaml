@@ -1,0 +1,22 @@
+id: pstack.unslop-cut-ai-tells
+title: "Cut AI clichés and state concrete facts"
+title_zh: "剔除 AI 腔套话，用具体事实与平实动词表达"
+source:
+  name: "pstack /unslop"
+  url: "https://github.com/backnotprop/pstack/blob/main/skills/unslop/SKILL.md"
+  license: MIT
+task_types: [writing, research, general]
+when: >
+  The prompt asks to draft, edit, or polish prose (articles, reports, essays, emails, READMEs) that should read cleanly without recognizable AI filler.
+skip_when: >
+  Pure code, SQL, or structured JSON tasks with no prose output.
+add: >
+  Eliminate recognizable AI tells (inflated buzzwords, "not just X, but Y" turns, vague "experts believe" claims, decorative dashes, and hollow summary paragraphs) in favor of plain verbs and specific facts.
+add_zh: >
+  剔除典型的 AI 腔痕迹（空洞高频套词、“不仅……更是……”句式、无出处的“业内普遍认为”、滥用破折号以及空泛总结段），改用平实动词与具体事实。
+guard: >
+  Preserve every factual claim, citation, and deliberate stylistic choice from the user's original draft.
+example:
+  before: "帮我润色一下这段项目自述，读起来别那么像大模型生成的八股文"
+  after: "帮我润色一下这段项目自述，读起来别那么像大模型生成的八股文。剔除典型的 AI 腔痕迹（空洞高频套词、“不仅……更是……”句式、无出处的“业内普遍认为”、滥用破折号以及空泛总结段），改用平实动词与具体事实。"
+weight: 3

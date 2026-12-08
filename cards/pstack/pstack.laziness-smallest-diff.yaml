@@ -1,0 +1,22 @@
+id: pstack.laziness-smallest-diff
+title: "Prefer deletion and the smallest clean diff"
+title_zh: "优先做减法，用最小干净改动解决问题"
+source:
+  name: "pstack /principle-laziness-protocol"
+  url: "https://github.com/backnotprop/pstack/blob/main/skills/principle-laziness-protocol/SKILL.md"
+  license: MIT
+task_types: [refactor, coding, debugging]
+when: >
+  The prompt asks to simplify a module, wire a behavioral change through existing layers, or clean up duplicated branching.
+skip_when: >
+  Brand-new greenfield projects with no existing codebase to modify.
+add: >
+  Bias toward deletion and the smallest diff that solves the problem, consolidating repeated branching behind one source of truth instead of adding pass-through wrappers.
+add_zh: >
+  优先通过删减冗余和最小改动解决问题，把重复分散的判断收拢到单一事实来源，不要再套一层透传包装或样板代码。
+guard: >
+  Never compress code into cryptic one-liners at the expense of readability or required behavior.
+example:
+  before: "重构一下会员折扣计算，现在好几个地方都在判断试用期和年付标签"
+  after: "重构一下会员折扣计算，现在好几个地方都在判断试用期和年付标签。优先通过删减冗余和最小改动解决问题，把重复分散的判断收拢到单一事实来源，不要再套一层透传包装或样板代码。"
+weight: 2

@@ -1,0 +1,22 @@
+id: anthropic.cross-verify-sources
+title: "Cross-check factual claims across sources"
+title_zh: "跨多个独立信源交叉核实事实"
+source:
+  name: "Anthropic Prompting Best Practices"
+  url: "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+  license: anthropic-paraphrase
+task_types: [research, learning, writing, data]
+when: >
+  The prompt asks for factual research, literature synthesis, market figures, or technical comparisons where relying on one source risks error or bias.
+skip_when: >
+  Creative writing, opinion pieces, or analysis restricted strictly to a single user-supplied document.
+add: >
+  Corroborate key factual claims against multiple independent sources, flagging any discrepancy or uncertain figure explicitly.
+add_zh: >
+  通过多个独立信源交叉核实关键事实主张，并明确标出信源间存在分歧或证据不足的地方。
+guard: >
+  Never fabricate citations or claim corroboration when search tools or external sources are unavailable in the session.
+example:
+  before: "Compare battery recycling recovery rates across hydrometallurgical and pyrometallurgical processes."
+  after: "Compare battery recycling recovery rates across hydrometallurgical and pyrometallurgical processes. Corroborate key factual claims against multiple independent sources, flagging any discrepancy or uncertain figure explicitly."
+weight: 2

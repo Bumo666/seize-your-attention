@@ -1,0 +1,22 @@
+id: pstack.sharpen-outside-check
+title: "Require an independent check of correctness"
+title_zh: "要求给出不依赖自评的外部验收证据"
+source:
+  name: "pstack /sharpen"
+  url: "https://github.com/backnotprop/pstack/blob/main/skills/sharpen/SKILL.md"
+  license: MIT
+task_types: [coding, research, data, writing]
+when: >
+  The prompt asks for a result or solution without stating how to verify correctness outside the model's own self-report.
+skip_when: >
+  Casual conversation, simple factual lookups, or prompts that already specify an explicit test or verification step.
+add: >
+  Before finishing, provide independent evidence that the result is correct without relying on your own judgment (such as a runnable test, a row-count reconciliation, or a reproducible check).
+add_zh: >
+  完成前，给出不依赖你自己主观判断的正确性证据（如可运行测试、数据勾稽核对或可复现的验证步骤）。
+guard: >
+  Do not add unrequested features or reshape the user's goal merely to make testing easier.
+example:
+  before: "帮我写个脚本把这些 CSV 按用户 ID 合并去重"
+  after: "帮我写个脚本把这些 CSV 按用户 ID 合并去重。完成前，给出不依赖你自己主观判断的正确性证据（如可运行测试、数据勾稽核对或可复现的验证步骤）。"
+weight: 3

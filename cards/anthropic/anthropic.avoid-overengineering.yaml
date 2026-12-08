@@ -1,0 +1,22 @@
+id: anthropic.avoid-overengineering
+title: "Keep changes strictly within requested scope"
+title_zh: "严格限制改动范围，拒绝过度设计"
+source:
+  name: "Anthropic Prompting Best Practices"
+  url: "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+  license: anthropic-paraphrase
+task_types: [coding, debugging, refactor]
+when: >
+  The prompt asks for a focused feature, script, or bug fix where an eager model might add unrequested abstractions, extra files, or speculative configuration.
+skip_when: >
+  The user explicitly asks for an extensible framework, plugin architecture, or broad codebase cleanup.
+add: >
+  Limit code changes strictly to what this task requires, skipping speculative abstractions, extra configuration flags, or edits to untouched logic.
+add_zh: >
+  将代码改动严格限制在本次需求范围内，不要引入预设的抽象层、额外配置项或顺手修改无关逻辑。
+guard: >
+  Do not omit error handling at real external input boundaries that the requested change directly introduces.
+example:
+  before: "给导出接口加一个按月份筛选的参数"
+  after: "给导出接口加一个按月份筛选的参数。将代码改动严格限制在本次需求范围内，不要引入预设的抽象层、额外配置项或顺手修改无关逻辑。"
+weight: 3

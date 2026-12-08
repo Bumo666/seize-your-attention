@@ -1,0 +1,22 @@
+id: pstack.test-observable-behavior
+title: "Assert observable behavior rather than internals"
+title_zh: "针对外部可观测行为写测试，不绑定内部实现"
+source:
+  name: "pstack /principle-test-behavior-not-implementation"
+  url: "https://github.com/backnotprop/pstack/blob/main/skills/principle-test-behavior-not-implementation/SKILL.md"
+  license: MIT
+task_types: [coding, refactor, debugging]
+when: >
+  The prompt asks to add unit tests, improve test coverage, or update a test suite alongside a refactor.
+skip_when: >
+  Tasks that do not write, review, or modify automated tests.
+add: >
+  Drive code through its public interface to assert caller-observable outputs and side effects rather than internal helper calls, ensuring tests catch broken behavior while surviving internal refactors.
+add_zh: >
+  通过公开接口驱动被测代码，只断言调用方可观测的返回值、错误类型与外部副作用，不要绑定私有辅助函数的调用细节，确保重构内部实现时测试依然稳固。
+guard: >
+  Do not weaken assertions on genuine public contracts or externally visible error types.
+example:
+  before: "给购物车优惠券叠加模块补一套单元测试"
+  after: "给购物车优惠券叠加模块补一套单元测试。通过公开接口驱动被测代码，只断言调用方可观测的返回值、错误类型与外部副作用，不要绑定私有辅助函数的调用细节，确保重构内部实现时测试依然稳固。"
+weight: 3

@@ -1,0 +1,22 @@
+id: anthropic.investigate-before-answering
+title: "Read referenced files before making claims"
+title_zh: "先查阅相关文件再下结论"
+source:
+  name: "Anthropic Prompting Best Practices"
+  url: "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+  license: anthropic-paraphrase
+task_types: [coding, debugging, research, agent]
+when: >
+  The prompt asks how local code works, why a behavior happens, or refers to specific files, configs, or notes in a workspace.
+skip_when: >
+  General conceptual questions that do not involve local project files or inspectable documents.
+add: >
+  Inspect the relevant workspace files directly before stating how they behave, explicitly marking anything you could not verify from source.
+add_zh: >
+  先直接打开并阅读相关项目文件再说明其行为逻辑，对未能从源码或原件核实的部分明确标注。
+guard: >
+  Focus on the files directly tied to the question rather than scanning unrelated directories.
+example:
+  before: "为什么登录态在刷新页面后会偶发丢失？看看 auth 目录下的处理"
+  after: "为什么登录态在刷新页面后会偶发丢失？看看 auth 目录下的处理。先直接打开并阅读相关项目文件再说明其行为逻辑，对未能从源码或原件核实的部分明确标注。"
+weight: 3

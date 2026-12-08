@@ -1,0 +1,22 @@
+id: anthropic.plain-text-math
+title: "Use readable plain-text math notation"
+title_zh: "使用纯文本可直接阅读的数学记号"
+source:
+  name: "Anthropic Prompting Best Practices"
+  url: "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+  license: anthropic-paraphrase
+task_types: [learning, data, writing]
+when: >
+  The prompt asks for formulas, back-of-the-envelope calculations, or quantitative explanations meant for emails, code comments, terminals, or plain chat clients without math rendering.
+skip_when: >
+  Academic manuscripts, Jupyter notebooks, Markdown viewers with math support, or requests explicitly asking for LaTeX.
+add: >
+  Express equations in clean ASCII notation using standard operators like `/`, `*`, and `^` instead of raw LaTeX markup.
+add_zh: >
+  用 `/`、`*`、`^` 等标准纯文本符号书写公式，避免输出未渲染的原始 LaTeX 标记。
+guard: >
+  Keep parentheses explicit around numerators and exponents so plain-text formulas cannot be misread.
+example:
+  before: "Write an email reply explaining how we calculate annualized churn from monthly churn."
+  after: "Write an email reply explaining how we calculate annualized churn from monthly churn. Express equations in clean ASCII notation using standard operators like `/`, `*`, and `^` instead of raw LaTeX markup."
+weight: 1

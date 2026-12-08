@@ -1,0 +1,22 @@
+id: anthropic.define-success-criteria
+title: "Surface concrete success criteria upfront"
+title_zh: "动手前先明确合格标准"
+source:
+  name: "Anthropic Prompt Engineering Overview"
+  url: "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/overview"
+  license: anthropic-paraphrase
+task_types: [general, writing, design, learning]
+when: >
+  The prompt asks for an open-ended plan, study guide, proposal, or critique without specifying how completeness or usefulness will be judged.
+skip_when: >
+  Quick factual lookups, single-line translations, or prompts that already define explicit evaluation criteria.
+add: >
+  State the concrete evaluation criteria implied by my goal upfront so the deliverable can be checked against clear standards.
+add_zh: >
+  开头先简明列出由我的目标推导出的一组具体验收标准，并据此完成和检验最终产出。
+guard: >
+  Derive criteria strictly from the user's stated objective without smuggling in unrequested product scope or personal preferences.
+example:
+  before: "帮我制定一个四周掌握 SQL 窗口函数的学习计划"
+  after: "帮我制定一个四周掌握 SQL 窗口函数的学习计划。开头先简明列出由我的目标推导出的一组具体验收标准，并据此完成和检验最终产出。"
+weight: 2

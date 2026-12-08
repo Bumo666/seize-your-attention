@@ -1,0 +1,22 @@
+id: pstack.build-the-lever
+title: "Script bulk work after checking one unit"
+title_zh: "先手工核对单条样例，再写脚本批量执行验证"
+source:
+  name: "pstack /principle-build-the-lever"
+  url: "https://github.com/backnotprop/pstack/blob/main/skills/principle-build-the-lever/SKILL.md"
+  license: MIT
+task_types: [data, refactor, agent, coding]
+when: >
+  The prompt asks for a bulk edit, multi-file migration, dataset cleanup, or systematic audit where processing items manually invites drift or omissions.
+skip_when: >
+  One or two small, obvious edits where writing a helper script costs more than applying the change directly.
+add: >
+  Verify the transformation on one item by hand first, then build a small rerunnable script to execute or verify the full batch deterministically.
+add_zh: >
+  先手工核对一条样例的处理结果，再编写一个可重复运行的小脚本来确定性地完成或校验整批任务。
+guard: >
+  Keep the tool to the smallest focused script that does the job rather than engineering a general-purpose framework.
+example:
+  before: "把 docs 目录下八十多篇文档里的旧域名链接统一替换并检查锚点是否有效"
+  after: "把 docs 目录下八十多篇文档里的旧域名链接统一替换并检查锚点是否有效。先手工核对一条样例的处理结果，再编写一个可重复运行的小脚本来确定性地完成或校验整批任务。"
+weight: 2

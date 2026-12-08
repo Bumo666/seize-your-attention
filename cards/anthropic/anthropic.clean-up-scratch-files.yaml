@@ -1,0 +1,22 @@
+id: anthropic.clean-up-scratch-files
+title: "Remove temporary scratch files before finishing"
+title_zh: "结束前清理临时脚本与草稿文件"
+source:
+  name: "Anthropic Prompting Best Practices"
+  url: "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+  license: anthropic-paraphrase
+task_types: [agent, coding, data, debugging]
+when: >
+  The prompt asks an agent to debug code, inspect datasets, or iterate on scripts inside a project folder where throwaway helper files might be created.
+skip_when: >
+  Chat-only environments without filesystem access, or prompts explicitly asking to commit helper scripts to the repository.
+add: >
+  Remove any temporary helper scripts or scratch artifacts generated during troubleshooting before wrapping up.
+add_zh: >
+  收尾前删除排查或迭代过程中产生的所有临时辅助脚本与草稿文件。
+guard: >
+  Never delete pre-existing untracked files in the user's workspace that you did not create during this run.
+example:
+  before: "Check why the parquet export drops timezone offsets on Windows."
+  after: "Check why the parquet export drops timezone offsets on Windows. Remove any temporary helper scripts or scratch artifacts generated during troubleshooting before wrapping up."
+weight: 1

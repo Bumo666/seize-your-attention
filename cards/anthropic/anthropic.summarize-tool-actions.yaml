@@ -1,0 +1,22 @@
+id: anthropic.summarize-tool-actions
+title: "Summarize findings and changes after tool runs"
+title_zh: "多步工具调用后给出简明事实小结"
+source:
+  name: "Anthropic Prompting Best Practices"
+  url: "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+  license: anthropic-paraphrase
+task_types: [agent, coding, research]
+when: >
+  The prompt hands an agent a multi-file investigation or implementation task where silent stretches of tool calls leave the user unsure what changed and why.
+skip_when: >
+  Single-turn chat tasks that invoke no tools, or trivial one-command lookups.
+add: >
+  Share brief factual checkpoints during extended tool sequences, finishing with a concise summary of what you inspected or modified.
+add_zh: >
+  在较长的工具调用过程中给出简短的事实性进度提示，并在结束时扼要总结查看或修改了哪些内容。
+guard: >
+  Keep updates factual and brief rather than writing self-congratulatory status reports.
+example:
+  before: "Audit all Dockerfile stages across our microservices for unpinned base image tags."
+  after: "Audit all Dockerfile stages across our microservices for unpinned base image tags. Share brief factual checkpoints during extended tool sequences, finishing with a concise summary of what you inspected or modified."
+weight: 1

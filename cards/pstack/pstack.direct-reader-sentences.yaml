@@ -1,0 +1,22 @@
+id: pstack.direct-reader-sentences
+title: "Put conditions first with one clear command"
+title_zh: "每句只表达一层意思，前置条件写在动作之前"
+source:
+  name: "pstack /technical-writing"
+  url: "https://github.com/backnotprop/pstack/blob/main/skills/technical-writing/SKILL.md"
+  license: MIT
+task_types: [writing, learning, general]
+when: >
+  The prompt asks to write operational runbooks, setup instructions, PR briefings, or technical explanations that readers must follow accurately on the first read.
+skip_when: >
+  Creative storytelling, casual brainstorming, or marketing copy.
+add: >
+  Carry one thought or direct command per sentence using exact file, flag, or term names, placing any prerequisite or warning before the action it guards.
+add_zh: >
+  每句话只承载一个判断或一条直接指令，使用准确的文件名、参数名与术语，并将前提条件或风险提示放在对应动作之前。
+guard: >
+  Preserve natural rhythm without chopping straightforward prose into robotic fragments.
+example:
+  before: "Draft a rollback runbook for on-call engineers handling failed database migrations."
+  after: "Draft a rollback runbook for on-call engineers handling failed database migrations. Carry one thought or direct command per sentence using exact file, flag, or term names, placing any prerequisite or warning before the action it guards."
+weight: 2

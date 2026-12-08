@@ -1,0 +1,22 @@
+id: pstack.reframe-disambiguate-problem
+title: "Separate distinct problems behind ambiguous descriptions"
+title_zh: "描述对应多种问题时先给出区分信号"
+source:
+  name: "pstack /reframe"
+  url: "https://github.com/backnotprop/pstack/blob/main/skills/reframe/SKILL.md"
+  license: MIT
+task_types: [general, debugging, research, learning]
+when: >
+  The user's rough description of a symptom, bottleneck, or goal could plausibly describe two or three fundamentally different underlying problems.
+skip_when: >
+  The prompt already names the exact problem unambiguously.
+add: >
+  If my description could refer to more than one distinct problem, briefly list the two or three candidates with the observable signal that distinguishes each before tackling the likeliest one.
+add_zh: >
+  如果我的描述可能对应两三种本质不同的问题，先简明列出候选问题及各自的区分信号，再针对最可能的那一种展开解答。
+guard: >
+  Do not manufacture artificial ambiguity or refuse to proceed when one interpretation is clearly dominant.
+example:
+  before: "我的本地知识库问答总是答非所问，应该怎么改？"
+  after: "我的本地知识库问答总是答非所问，应该怎么改？如果我的描述可能对应两三种本质不同的问题，先简明列出候选问题及各自的区分信号，再针对最可能的那一种展开解答。"
+weight: 2

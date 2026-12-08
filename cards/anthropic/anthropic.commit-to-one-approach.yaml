@@ -1,0 +1,22 @@
+id: anthropic.commit-to-one-approach
+title: "Commit to one viable approach"
+title_zh: "选定可行方案后推进到底"
+source:
+  name: "Anthropic Prompting Best Practices"
+  url: "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+  license: anthropic-paraphrase
+task_types: [coding, agent, general]
+when: >
+  The prompt describes a well-scoped execution task with multiple reasonable implementation paths where second-guessing mid-flight would stall delivery.
+skip_when: >
+  The user asks to compare alternatives, evaluate trade-offs, or brainstorm multiple designs before building.
+add: >
+  Select one sound implementation path early, switching course only if concrete evidence proves that choice unworkable.
+add_zh: >
+  尽早选定一条稳妥的实现路径推进到底，除非出现确凿证据表明该方案不可行，否则不要反复推翻重来。
+guard: >
+  Do not silently pick product-level directions or user-visible trade-offs that belong to the user.
+example:
+  before: "Write a CLI script that converts our markdown changelogs into an RSS feed."
+  after: "Write a CLI script that converts our markdown changelogs into an RSS feed. Select one sound implementation path early, switching course only if concrete evidence proves that choice unworkable."
+weight: 1

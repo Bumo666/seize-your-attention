@@ -1,0 +1,22 @@
+id: pstack.sequence-verifiable-units
+title: "Break multi-step work into verifiable increments"
+title_zh: "拆分为每步可独立验证的小单元顺序推进"
+source:
+  name: "pstack /principle-sequence-verifiable-units"
+  url: "https://github.com/backnotprop/pstack/blob/main/skills/principle-sequence-verifiable-units/SKILL.md"
+  license: MIT
+task_types: [refactor, agent, coding]
+when: >
+  The prompt asks for a multi-file refactor, dependency migration, or phased overhaul where changing everything at once makes regressions hard to isolate.
+skip_when: >
+  Single-step edits or standalone conceptual questions.
+add: >
+  Break the work into small sequential units that each finish in a checkable state, confirming the current unit passes verification before starting the next.
+add_zh: >
+  将任务拆成每一步都以可检验状态收尾的连续小单元，确认当前单元验证通过后再推进下一步。
+guard: >
+  Do not halt to ask human permission between routine reversible increments unless the user requested manual checkpoints.
+example:
+  before: "Migrate our Express routes from callback middleware to async handlers across the `routes/` folder."
+  after: "Migrate our Express routes from callback middleware to async handlers across the `routes/` folder. Break the work into small sequential units that each finish in a checkable state, confirming the current unit passes verification before starting the next."
+weight: 2

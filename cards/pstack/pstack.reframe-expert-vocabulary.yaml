@@ -1,0 +1,22 @@
+id: pstack.reframe-expert-vocabulary
+title: "Map informal ideas to established domain terms"
+title_zh: "将大白话需求映射为精准专业术语与邻域解法"
+source:
+  name: "pstack /reframe"
+  url: "https://github.com/backnotprop/pstack/blob/main/skills/reframe/SKILL.md"
+  license: MIT
+task_types: [learning, research, design, general]
+when: >
+  The user explains a mechanism, system, or research idea in everyday language because they do not yet know what specialists call it.
+skip_when: >
+  The prompt already uses standard technical terminology and asks for immediate execution.
+add: >
+  Translate my plain-language description into the precise domain terms and neighboring-field analogies experts use for this problem, noting where each analogy breaks down.
+add_zh: >
+  把我的大白话描述对应到本领域及相邻学科处理同类问题的精准专业术语上，并指出每种类比在何处失效。
+guard: >
+  Keep the mapping anchored to what the user actually wants to build rather than drifting into an unrelated academic survey.
+example:
+  before: "我想做一个多人同时改同一份表格、断网重连后也不会互相覆盖的东西，这在技术上叫什么、有哪些成熟方案？"
+  after: "我想做一个多人同时改同一份表格、断网重连后也不会互相覆盖的东西，这在技术上叫什么、有哪些成熟方案？把我的大白话描述对应到本领域及相邻学科处理同类问题的精准专业术语上，并指出每种类比在何处失效。"
+weight: 3

@@ -1,0 +1,22 @@
+id: pstack.tdd-failing-test-first
+title: "Reproduce bugs with a failing test first"
+title_zh: "修 Bug 前先写出能稳定复现失败的测试"
+source:
+  name: "pstack /tdd"
+  url: "https://github.com/backnotprop/pstack/blob/main/skills/tdd/SKILL.md"
+  license: MIT
+task_types: [debugging, coding]
+when: >
+  The prompt asks to fix a reproducible bug in logic that has a straightforward, fast local test path.
+skip_when: >
+  Pure visual styling tweaks, external infrastructure incidents, or codepaths where testing would require heavy mock scaffolding from scratch.
+add: >
+  When a cheap local test path exists, write a focused test that fails for the exact bug before editing production code, then confirm it passes afterward.
+add_zh: >
+  只要存在低成本的本地测试路径，先补一个因该 Bug 而失败的聚焦用例，再修改业务代码并确认测试转绿。
+guard: >
+  Skip inventing brittle mock-heavy test harnesses if no practical test target exists; use a direct executable reproduction command instead.
+example:
+  before: "Fix the off-by-one bug in `parseCronWindow` when a range crosses Sunday midnight."
+  after: "Fix the off-by-one bug in `parseCronWindow` when a range crosses Sunday midnight. When a cheap local test path exists, write a focused test that fails for the exact bug before editing production code, then confirm it passes afterward."
+weight: 3

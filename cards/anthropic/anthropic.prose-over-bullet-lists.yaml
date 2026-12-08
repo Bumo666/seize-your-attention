@@ -1,0 +1,22 @@
+id: anthropic.prose-over-bullet-lists
+title: "Write connected prose instead of bullet fragments"
+title_zh: "用连贯段落展开论述而非堆砌要点"
+source:
+  name: "Anthropic Prompting Best Practices"
+  url: "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+  license: anthropic-paraphrase
+task_types: [writing, research, learning]
+when: >
+  The prompt asks for an analytical report, conceptual explanation, essay, or memo where fragmented bullet points would flatten reasoning into shallow slogans.
+skip_when: >
+  The user explicitly requests a checklist, bulleted outline, comparison table, or quick cheat sheet.
+add: >
+  Write in cohesive paragraphs that guide the reader through the reasoning, reserving lists strictly for genuinely discrete items or sequential procedures.
+add_zh: >
+  用衔接自然的完整段落推进论述，仅在呈现真正彼此独立的条目或有先后顺序的步骤时才使用列表。
+guard: >
+  Do not remove headings or code blocks that genuinely organize long technical documents.
+example:
+  before: "写一篇技术复盘，讲清楚这次缓存雪崩是怎么从单个热点键扩散到整组数据库的"
+  after: "写一篇技术复盘，讲清楚这次缓存雪崩是怎么从单个热点键扩散到整组数据库的。用衔接自然的完整段落推进论述，仅在呈现真正彼此独立的条目或有先后顺序的步骤时才使用列表。"
+weight: 2

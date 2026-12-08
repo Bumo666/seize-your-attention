@@ -1,0 +1,22 @@
+id: pstack.fix-root-causes
+title: "Fix root causes instead of masking symptoms"
+title_zh: "追查并修复第一现场根因，不用防御分支掩盖故障"
+source:
+  name: "pstack /principle-fix-root-causes"
+  url: "https://github.com/backnotprop/pstack/blob/main/skills/principle-fix-root-causes/SKILL.md"
+  license: MIT
+task_types: [debugging, coding]
+when: >
+  The prompt reports a crash, unexpected null value, corrupted state, or glitchy behavior and asks for a fix.
+skip_when: >
+  Greenfield feature work or non-technical writing tasks where no defect is being debugged.
+add: >
+  Trace the symptom back to the first place invalid state entered the system, fixing that root fault across sibling call sites rather than papering over it with fallback guards or swallowed errors.
+add_zh: >
+  将症状一路追溯到非法状态最早产生的第一现场，连同同类隐患一并从根源修复，不要用兜底判空、盲目重试或吞掉异常来掩盖问题。
+guard: >
+  Retain validation guards where the triggering value is actually a legitimate external input rather than an internal invariant violation.
+example:
+  before: "列表页偶尔报错 Cannot read properties of undefined (reading 'price')，帮我修一下"
+  after: "列表页偶尔报错 Cannot read properties of undefined (reading 'price')，帮我修一下。将症状一路追溯到非法状态最早产生的第一现场，连同同类隐患一并从根源修复，不要用兜底判空、盲目重试或吞掉异常来掩盖问题。"
+weight: 3

@@ -1,0 +1,22 @@
+id: pstack.benchmark-vet-the-number
+title: "Vet benchmark runs for bottlenecks and spread"
+title_zh: "报告性能数据前核实有效执行、波动与瓶颈"
+source:
+  name: "pstack /benchmark-checklist"
+  url: "https://github.com/backnotprop/pstack/blob/main/skills/benchmark-checklist/SKILL.md"
+  license: MIT
+task_types: [data, coding, research]
+when: >
+  The prompt asks to benchmark speed, compare performance between options, or report a quantitative speedup, regression, or evaluation score.
+skip_when: >
+  Back-of-the-envelope theoretical complexity estimates where no empirical measurement run is requested.
+add: >
+  Confirm the measured workload actually ran without hidden errors or skipped lazy evaluation, reporting median, run-to-run spread, and the limiting bottleneck across interleaved repeats.
+add_zh: >
+  先确认被测工作在计时区间内确实完整执行且无隐藏报错或惰性跳过，再通过交替重复运行给出中位数、波动范围以及实际受限瓶颈。
+guard: >
+  When only a single ballpark run is practical, label it explicitly as a one-run estimate rather than a decisive comparison.
+example:
+  before: "测一下把 JSON 解析换成 simdjson 后日志导入能快多少"
+  after: "测一下把 JSON 解析换成 simdjson 后日志导入能快多少。先确认被测工作在计时区间内确实完整执行且无隐藏报错或惰性跳过，再通过交替重复运行给出中位数、波动范围以及实际受限瓶颈。"
+weight: 3

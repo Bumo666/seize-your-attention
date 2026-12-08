@@ -1,0 +1,22 @@
+id: pstack.sharpen-rawest-material
+title: "Start from primary data over digested summaries"
+title_zh: "从最原始的一手材料入手而非二手摘要"
+source:
+  name: "pstack /sharpen"
+  url: "https://github.com/backnotprop/pstack/blob/main/skills/sharpen/SKILL.md"
+  license: MIT
+task_types: [research, data, debugging, learning]
+when: >
+  The prompt asks to investigate, audit, or understand something from high-level summaries or aggregated charts when raw logs, original papers, or primary records exist.
+skip_when: >
+  No primary source, raw record, or original artifact exists or is reachable for the task.
+add: >
+  Work from the rawest available primary material (original papers, raw records, trace logs, or source definitions) rather than trusting pre-digested summaries.
+add_zh: >
+  优先直接基于能拿到的最原始一手材料（论文原文、原始明细数据、真实日志或源码定义）展开分析，不要轻信经过加工的二手摘要。
+guard: >
+  Work constructively with whatever material the user provided instead of blocking when rawer sources are unavailable.
+example:
+  before: "帮我核对一下这篇综述里引用的三项关于间歇性禁食代谢率的临床结论靠不靠谱"
+  after: "帮我核对一下这篇综述里引用的三项关于间歇性禁食代谢率的临床结论靠不靠谱。优先直接基于能拿到的最原始一手材料（论文原文、原始明细数据、真实日志或源码定义）展开分析，不要轻信经过加工的二手摘要。"
+weight: 2

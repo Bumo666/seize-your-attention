@@ -1,0 +1,22 @@
+id: pstack.exhaust-design-space
+title: "Compare competing prototypes on open design choices"
+title_zh: "面对开放设计问题先给出两三种方案横向对比"
+source:
+  name: "pstack /principle-exhaust-the-design-space"
+  url: "https://github.com/backnotprop/pstack/blob/main/skills/principle-exhaust-the-design-space/SKILL.md"
+  license: MIT
+task_types: [design, writing]
+when: >
+  The prompt asks for a novel UI interaction, layout concept, information architecture, or naming direction where feel matters and no single precedent exists.
+skip_when: >
+  Routine bug fixes, mechanical data conversions, or tasks where the user already picked a specific design to execute.
+add: >
+  Lay out two or three genuinely distinct design options side by side with their concrete trade-offs so I can compare them before committing to one.
+add_zh: >
+  并排给出两到三种思路真正不同的设计方案及其核心取舍，方便我横向对比后再敲定最终方向。
+guard: >
+  Leave the final aesthetic or product choice to the user rather than unilaterally picking for them.
+example:
+  before: "设计一下浏览器插件按下快捷键后在输入框旁边弹出改写对比的交互方式"
+  after: "设计一下浏览器插件按下快捷键后在输入框旁边弹出改写对比的交互方式。并排给出两到三种思路真正不同的设计方案及其核心取舍，方便我横向对比后再敲定最终方向。"
+weight: 2

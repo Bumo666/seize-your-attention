@@ -1,0 +1,22 @@
+id: pstack.restate-goal-first
+title: "Restate the core goal in plain words"
+title_zh: "动手前先用自己的话复述核心目标"
+source:
+  name: "pstack /in-your-own-words"
+  url: "https://github.com/backnotprop/pstack/blob/main/skills/in-your-own-words/SKILL.md"
+  license: MIT
+task_types: [general, design, refactor, writing]
+when: >
+  The prompt is tangled, multi-layered, or high-stakes, where misreading the real problem would send the entire response down the wrong track.
+skip_when: >
+  Short, unambiguous prompts or quick factual questions where restating the request adds clutter.
+add: >
+  Open with a one-sentence restatement in your own words of the problem I am solving and the outcome I want before carrying out the task.
+add_zh: >
+  正式展开前，先用你自己的话简明复述我真正想解决的问题以及期望达成的结果。
+guard: >
+  Keep the restatement faithful to the user's intent without quietly expanding scope.
+example:
+  before: "We have three legacy billing webhooks firing out of order and finance wants one daily reconciliation table by Friday."
+  after: "We have three legacy billing webhooks firing out of order and finance wants one daily reconciliation table by Friday. Open with a one-sentence restatement in your own words of the problem I am solving and the outcome I want before carrying out the task."
+weight: 2

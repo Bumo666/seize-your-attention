@@ -1,0 +1,22 @@
+id: anthropic.generalize-beyond-test-cases
+title: "Solve generally instead of fitting samples"
+title_zh: "实现通用逻辑而非迎合样例硬编码"
+source:
+  name: "Anthropic Prompting Best Practices"
+  url: "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+  license: anthropic-paraphrase
+task_types: [coding, debugging, data]
+when: >
+  The prompt provides a few example inputs, failing test assertions, or sample rows alongside a coding, parsing, or transformation task.
+skip_when: >
+  One-off literal string replacements on a single fixed snippet where no general rule exists.
+add: >
+  Solve the underlying rule for arbitrary valid inputs rather than hardcoding branches tailored only to the sample cases.
+add_zh: >
+  针对任意合法输入实现背后的通用规则，不要为了凑出样例结果而写死特判分支或硬编码数值。
+guard: >
+  If a supplied test case contradicts the stated rule, point out the mismatch instead of silently altering the test.
+example:
+  before: "写个函数解析发票编号，比如 INV-2026-0042 和 EU/2026/991 都要能提取年份和序号"
+  after: "写个函数解析发票编号，比如 INV-2026-0042 和 EU/2026/991 都要能提取年份和序号。针对任意合法输入实现背后的通用规则，不要为了凑出样例结果而写死特判分支或硬编码数值。"
+weight: 3

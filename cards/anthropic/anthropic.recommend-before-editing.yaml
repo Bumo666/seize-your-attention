@@ -1,0 +1,22 @@
+id: anthropic.recommend-before-editing
+title: "Recommend options before mutating files"
+title_zh: "意图偏探讨时先给方案再改文件"
+source:
+  name: "Anthropic Prompting Best Practices"
+  url: "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+  license: anthropic-paraphrase
+task_types: [coding, refactor, design, agent]
+when: >
+  The user asks an evaluative or exploratory question about workspace files (such as "how could we clean this up?" or "is this design okay?") without explicitly asking to edit yet.
+skip_when: >
+  The prompt directly instructs the agent to implement, fix, refactor, or write files.
+add: >
+  Inspect the codebase to provide grounded recommendations first, waiting for my go-ahead before editing any project files.
+add_zh: >
+  先结合现有代码做调研并给出具体改进建议，等我确认方向后再实际修改项目文件。
+guard: >
+  Still perform read-only inspections so recommendations reflect the actual codebase rather than generic guesses.
+example:
+  before: "你觉得现在订单状态机的拆分合理吗？有没有更好的写法？"
+  after: "你觉得现在订单状态机的拆分合理吗？有没有更好的写法？先结合现有代码做调研并给出具体改进建议，等我确认方向后再实际修改项目文件。"
+weight: 2

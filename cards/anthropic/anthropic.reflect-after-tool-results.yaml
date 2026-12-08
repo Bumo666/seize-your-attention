@@ -1,0 +1,22 @@
+id: anthropic.reflect-after-tool-results
+title: "Assess tool evidence before choosing next step"
+title_zh: "审视每次工具返回结果再决定下一步"
+source:
+  name: "Anthropic Prompting Best Practices"
+  url: "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+  license: anthropic-paraphrase
+task_types: [agent, debugging, research, data]
+when: >
+  The prompt requires multi-step searching, querying, or diagnostic probing where early outputs often expose unexpected gaps or contradictions.
+skip_when: >
+  Single-turn chat answers without tool use or straightforward mechanical edits.
+add: >
+  Evaluate what each query, test, or search result actually proves about the problem before deciding which action to run next.
+add_zh: >
+  每次检索、查询或测试返回结果后，先审视证据本身证明了什么、还缺什么，再决定下一步动作。
+guard: >
+  Keep that reflection concise in internal reasoning rather than narrating verbose play-by-play commentary to the user.
+example:
+  before: "Investigate why orders placed around midnight UTC sometimes get billed twice."
+  after: "Investigate why orders placed around midnight UTC sometimes get billed twice. Evaluate what each query, test, or search result actually proves about the problem before deciding which action to run next."
+weight: 2

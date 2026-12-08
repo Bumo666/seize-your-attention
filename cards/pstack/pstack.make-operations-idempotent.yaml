@@ -1,0 +1,22 @@
+id: pstack.make-operations-idempotent
+title: "Design state-changing runs to be idempotent"
+title_zh: "让状态变更操作具备幂等与断点重跑能力"
+source:
+  name: "pstack /principle-make-operations-idempotent"
+  url: "https://github.com/backnotprop/pstack/blob/main/skills/principle-make-operations-idempotent/SKILL.md"
+  license: MIT
+task_types: [data, coding, agent]
+when: >
+  The prompt asks for a setup script, ingestion job, file sync, or batch update that mutates persistent state and may need retrying after an interruption.
+skip_when: >
+  Read-only queries, pure in-memory computations, or prose tasks.
+add: >
+  Design state-mutating steps to inspect existing state and apply changes atomically so rerunning after an interruption converges cleanly without duplicates or corruption.
+add_zh: >
+  让修改状态的操作基于当前实际状态计算差量并以原子方式落盘，确保中途中断后重新运行也能干净收敛且不产生重复或脏数据。
+guard: >
+  Never overwrite pre-existing user files without checking that they belong to the target output set.
+example:
+  before: "Write a nightly Python job that downloads new CSV exports from S3 into our SQLite warehouse."
+  after: "Write a nightly Python job that downloads new CSV exports from S3 into our SQLite warehouse. Design state-mutating steps to inspect existing state and apply changes atomically so rerunning after an interruption converges cleanly without duplicates or corruption."
+weight: 2

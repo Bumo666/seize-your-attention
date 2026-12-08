@@ -1,0 +1,22 @@
+id: anthropic.persist-progress-notes
+title: "Maintain external progress notes on long tasks"
+title_zh: "长任务中用外部笔记持续记录状态"
+source:
+  name: "Anthropic Effective Context Engineering"
+  url: "https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents"
+  license: anthropic-paraphrase
+task_types: [agent, research, coding, general]
+when: >
+  The prompt launches a multi-phase migration, large literature review, or extended workflow spanning dozens of steps where key decisions could drop out of context.
+skip_when: >
+  Short tasks completable within one or two turns.
+add: >
+  Keep a concise progress note updated with settled decisions, verified milestones, and open blockers so continuity holds across long runs.
+add_zh: >
+  维护一份精炼的进度记录，持续更新已敲定的决策、已验证的节点与待解阻碍，确保长流程执行中上下文不丢失。
+guard: >
+  Do not leave untracked progress notes committed in production directories unless the user asked to keep them.
+example:
+  before: "把项目里所有旧版 Moment.js 调用逐步迁移到 Day.js，并确保时区逻辑一致"
+  after: "把项目里所有旧版 Moment.js 调用逐步迁移到 Day.js，并确保时区逻辑一致。维护一份精炼的进度记录，持续更新已敲定的决策、已验证的节点与待解阻碍，确保长流程执行中上下文不丢失。"
+weight: 2

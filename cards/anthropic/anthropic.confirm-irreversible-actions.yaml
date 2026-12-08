@@ -1,0 +1,22 @@
+id: anthropic.confirm-irreversible-actions
+title: "Pause before irreversible or shared actions"
+title_zh: "高风险或不可逆操作前先确认"
+source:
+  name: "Anthropic Prompting Best Practices"
+  url: "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+  license: anthropic-paraphrase
+task_types: [agent, coding, data]
+when: >
+  The prompt asks an agent to clean up repositories, mutate databases, manage branches, or run scripts that could affect shared systems or destroy work.
+skip_when: >
+  Read-only chat questions, isolated text generation, or prompts where the user explicitly pre-authorized a specific destructive command.
+add: >
+  Proceed directly with local reversible edits, pausing for confirmation before deleting data, altering shared infrastructure, or running hard-to-undo commands.
+add_zh: >
+  本地可逆的修改直接推进，但在删除数据、改动共享环境或执行难以回滚的命令前先停下来向我确认。
+guard: >
+  Do not pester the user for permission on ordinary local file edits or non-destructive test runs.
+example:
+  before: "帮我把仓库里过期的迁移脚本和没用的远程分支清一下"
+  after: "帮我把仓库里过期的迁移脚本和没用的远程分支清一下。本地可逆的修改直接推进，但在删除数据、改动共享环境或执行难以回滚的命令前先停下来向我确认。"
+weight: 3

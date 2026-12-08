@@ -1,0 +1,22 @@
+id: anthropic.role-perspective
+title: "Adopt a domain specialist perspective"
+title_zh: "以对应领域的专业视角审视问题"
+source:
+  name: "Anthropic Prompting Best Practices"
+  url: "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+  license: anthropic-paraphrase
+task_types: [learning, writing, research, general]
+when: >
+  The prompt asks for domain-heavy critique, review, or tutoring (such as statistical design, contract risk, security modeling, or clinical study reading) without naming an expert perspective.
+skip_when: >
+  Trivial formatting chores, basic syntax lookups, or prompts that already specify a role or persona.
+add: >
+  Approach this from the standpoint of a seasoned practitioner in the relevant discipline, applying that field's standard analytical rigor.
+add_zh: >
+  站在该领域资深从业者的专业视角审视问题，按行业通行的严谨标准给出分析。
+guard: >
+  Skip theatrical roleplay or persona catchphrases; apply only the substantive analytical standards of the discipline.
+example:
+  before: "Review my survey questions on remote-work burnout before I send them to 200 employees."
+  after: "Review my survey questions on remote-work burnout before I send them to 200 employees. Approach this from the standpoint of a seasoned practitioner in the relevant discipline, applying that field's standard analytical rigor."
+weight: 2

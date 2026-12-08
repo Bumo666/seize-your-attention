@@ -1,0 +1,22 @@
+id: pstack.foundational-data-shape-first
+title: "Define core data shapes before writing logic"
+title_zh: "写业务分支前先定好核心数据结构与访问路径"
+source:
+  name: "pstack /principle-foundational-thinking"
+  url: "https://github.com/backnotprop/pstack/blob/main/skills/principle-foundational-thinking/SKILL.md"
+  license: MIT
+task_types: [coding, design, data]
+when: >
+  The prompt asks to build a new feature, stateful workflow, or data pipeline where jumping straight into control flow risks scattered conditionals and awkward state sync.
+skip_when: >
+  Minor local edits or prose tasks where data structures are fixed or irrelevant.
+add: >
+  Define the core data structures matched to the main access paths first so downstream logic follows directly from the data shape.
+add_zh: >
+  先根据主要读写路径设计好核心数据结构或表形态，让后续处理逻辑顺着数据形态自然展开。
+guard: >
+  Model only the domain requirements of the current task without inventing speculative schemas for unrequested future features.
+example:
+  before: "Implement a multi-step expense approval queue with delegation and recall."
+  after: "Implement a multi-step expense approval queue with delegation and recall. Define the core data structures matched to the main access paths first so downstream logic follows directly from the data shape."
+weight: 3

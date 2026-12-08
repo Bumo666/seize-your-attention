@@ -1,0 +1,22 @@
+id: pstack.subtract-before-you-add
+title: "Remove dead weight before adding new changes"
+title_zh: "扩写或演进前先清理废弃分支与冗余内容"
+source:
+  name: "pstack /principle-subtract-before-you-add"
+  url: "https://github.com/backnotprop/pstack/blob/main/skills/principle-subtract-before-you-add/SKILL.md"
+  license: MIT
+task_types: [refactor, coding, writing]
+when: >
+  The prompt asks to extend, reorganize, or revise an existing module, prompt, or document that carries dead branches, stale sections, or duplicate rules.
+skip_when: >
+  Fresh work starting from a blank slate, or public interfaces frozen by strict external backward-compatibility contracts.
+add: >
+  Strip dead code, obsolete branches, or redundant passages first so your additions build on a leaner base rather than piling onto existing clutter.
+add_zh: >
+  动手新增内容前先清理死代码、废弃分支或重复段落，在精简干净的基底上构建改动，而不是往旧包袱上继续堆叠。
+guard: >
+  Never remove active behavior or substantive user-written points that still carry distinct meaning.
+example:
+  before: "Update our onboarding guide and system prompt to support the new workspace roles."
+  after: "Update our onboarding guide and system prompt to support the new workspace roles. Strip dead code, obsolete branches, or redundant passages first so your additions build on a leaner base rather than piling onto existing clutter."
+weight: 2
