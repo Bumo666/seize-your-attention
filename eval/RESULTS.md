@@ -72,3 +72,29 @@ prompts where they can act. Second judge: owner's shawn relay.
 Note: the raw `results.jsonl` of `dev-v1-rerun` was lost when the temporary worktree was removed before copying
 (Claude's mistake). The numbers above were read from its `summary.md` before removal. To reproduce: check out
 `src/core/systemPrompt.ts` and the two cards from 61cd59a and run `--set dev`.
+
+## 2026-12-08 · elicit-v1 (dev, eval v3: hidden context, two judges)
+
+Elicitor/worker/person = Step-5 (effort low); judge 1 = Step-5 (self-grading), judge 2 = gpt-6.2-sol (relay).
+
+| Comparison | Judge 1 (Step-5) | Judge 2 (gpt-6.2-sol) |
+|---|---|---|
+| **B (ask) vs A (original)** | 16W/6T/7L, **65.5%** [50.0, 79.3] | 16W/3T/11L, **58.3%** [41.7, 75.0] |
+| B (with cards) vs C (no cards), non-identical | 42.9% [23.8, 61.9] | 40.5% [19.0, 61.9] |
+| D (random cards) vs B, non-identical | 50.0% | 50.0% |
+| O (all hidden facts) vs A | 100% | 100% |
+| Gap closed (B vs A over O vs A) | 31.0% | 16.7% |
+
+Judges agree on 72–79% of pairs. Questions: B 1.5/prompt, answerable 55.6%, key-fact hit 21.1% (C: 70.2%, 26.7%).
+Trivial: 8/10 asked nothing. Latency median 3.9 s.
+
+### Conclusion (Claude)
+
+1. **Direction confirmed.** Asking reverses the rewrite result (26.7% → 58–66% vs the original), with an independent
+   judge agreeing in direction. Not yet significant for judge 2 (CI includes 50%); holdout run needed before claims.
+2. **Big headroom.** Knowing everything wins 30/30; asking recovers only 17–31% of that gap. Questions find just 21%
+   of the key facts — they ask what an assistant could guess (database type) instead of what changes the answer
+   (cancelled orders excluded, use-after-free while erasing in a loop).
+3. **The cards do nothing here.** 0 of 45 questions carried a card id; no-card C is slightly better. The cards
+   describe how an expert *works*, not what an expert *asks*. Next: give cards an intake side (what an expert needs
+   to know for this kind of task), then re-run.
