@@ -87,6 +87,9 @@ id: sharpen.outside-check
 
 | 日期 | 角色 | 任务 ID | 结论 | 未决事项 |
 |---|---|---|---|---|
+| 2026-12-08 | MiniMax-M4（Qoder，按 beauty4ai） | P4 插件安全 + 美化 | 输入法组字保护、写回前复核草稿、写后核对失败转复制、撤销仅在未改动时生效、隐私提示、推理强度设置、面板在输入框上方、Flexoki 明暗配色。Claude 复跑：单测 153/153、真浏览器 e2e 23/23，看截图合格 | 中文面板里夹英文“Sent only to…”与缺密钥提示；设置页只有英文，需做中英界面 |
+| 2026-12-08 | Step-5（评测）+ Claude | dev-v1 首次评测 | 见 `eval/RESULTS.md`：改过的题 1胜6平9负（输给原话），对强通用改写 66.7%，随机卡≈精选卡。查出评测 4 个漏洞（相同提示也比胜负、意图判太严、占位符没人填、答题字数截断）和改写 2 个问题（“别过度设计”“先确认”卡让回答变窄/反问）。Claude 收窄两张卡、改系统提示；派 P2d 修评测 | P2d 完成后重跑 dev |
+| 2026-12-08 | DeepSeek-Flash | P2c 评测协议 v2 | 开发/留出拆分、强基线、随机卡消融、bootstrap 区间；Claude 复跑 48 项评测测试通过、核对拆分 | 无 |
 | 2026-12-08 | Claude | 调研验收 + Git | 主人用 ChatGPT 调研（`docs/research/`）；Claude 抽查 6 项事实全部属实，采纳 6 条（见 `docs/research/2026-12-08-review.md`）：卖点收紧为“可审计的最小改写”、先锁评测协议、写回安全为发布门槛、首发两站。发现 Step-5 是推理模型，小额度时全花在思考上导致空回答；加 `reasoning_effort=low` 后改写 5–7 s。首批 7 次提交（署名 Bumo666 + 隐私邮箱），已推到私有仓库 Bumo666/seize-your-attention | 只有 Step-5 一个接口，裁判=改写器有自评偏差，需主人决定是否再接一个模型；派出 P2c（DeepSeek-Flash）与 P4（MiniMax-M4）并行 |
 | 2026-12-07 | Claude | 版本管理 | 主人决定：GitHub 先私有、做好再公开；提交署名 Bumo666 + GitHub 隐私邮箱；LICENSE 版权人 Bumo666。已加 LICENSE、THIRD_PARTY_NOTICES.md，.gitignore 排除 sources/ 与构建产物 | 待 P2b 验收后做首批提交并建私有仓库；公开前 README 需改为英文主页 + 中文版，协作日志移到 docs/ |
 | 2026-12-07 | DeepSeek-Flash（Qoder） + Claude | P3 浏览器插件 | DeepSeek 交付 MV3 插件；Claude 改超时 45 s、默认用卡 3 张、加测试触发入口，并写真浏览器测试 `tests/e2e/extension.e2e.mjs`（Playwright Chromium + 假模型服务器）：9/9 通过——textarea 与 contenteditable 的改写/接受/撤销/Esc、闲聊不调模型、缺密钥提示 | 面板出现在输入框下方（任务书写的是上方）；右下角有个空白 toast 气泡；界面待 MiniMax-M4 美化；真实网站（ChatGPT/Claude）需主人手动试 |

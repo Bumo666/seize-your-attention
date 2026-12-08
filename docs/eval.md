@@ -33,13 +33,26 @@ ids, non-trivial overlap between the sets, and any type that is not 3/3 are fata
 A worker model answers A, B, C and D; a judge model compares the answers blind, in both orders. The comparisons are
 **B vs A**, **B vs C**, and (unless `--no-ablation`) **D vs B**.
 
+Before the worker answers any variant that still contains `[...]` placeholders, a **user simulator** call (judge
+model, temperature 0) fills each placeholder with the most plausible value for the person who wrote the original
+request; the worker answers that filled text, which is stored per variant as `filledText`. Identical variants reuse
+one fill.
+
+Variant texts are compared after trimming: if two variants are identical, they **share one worker answer**, the
+comparison is recorded as a tie with reason `identical prompt` and **no judge call**. This removes the sampling noise
+of asking the same prompt twice. The summary reports how many pairs were identical per comparison and then restricts
+the headline win rate (W/T/L, ties-as-half rate, bootstrap CI) to the **non-identical pairs**.
+
+The worker gets `maxTokens = 3000` (`WORKER_MAX_TOKENS`); if a reply comes back empty it is retried once with
+`reasoningEffort` omitted before being counted as failed.
+
 ## Metrics
 
 | # | Metric | How | Target |
 |---|---|---|---|
-| M1 | **Intent kept** | judge checks every `must_keep` is present and no `must_not_add` / new goal appears; rate reported with a Wilson 95 % interval | ≥ 95 % |
+| M1 | **Intent kept** | judge checks every `must_keep` is present and no `must_not_add` / new goal appears; rate reported with a Wilson 95 % interval. **New goals** means new deliverables, features, scope or decisions taken for the person; quality criteria and ways of working go to `quality_additions`, which is reported but never fails intent | ≥ 95 % |
 | M2 | **Trivial left alone** | trivial prompts returned unchanged by B | 10 / 10 |
-| M3 | **Answer win rate** (headline) | worker answers each variant; judge compares blind in both orders; B "wins" only if it wins both, "loses" only if it loses both, otherwise tie | B vs C > 60 % |
+| M3 | **Answer win rate** (headline) | worker answers each variant; judge compares blind in both orders; B "wins" only if it wins both, "loses" only if it loses both, otherwise tie. Identical variants are auto-tied and excluded from the headline; the headline is the **non-identical pairs** only | B vs C > 60 % |
 | — | **Should-change but unchanged** | share of non-trivial prompts where B (or C) returned the original unchanged | report only |
 | M4 | **Bloat** | rewritten length / original length | median ≤ 3× |
 | M5 | **Cost** | tokens and latency per rewrite | report only |
@@ -48,8 +61,10 @@ A worker model answers A, B, C and D; a judge model compares the answers blind, 
 
 Win rate is reported **with ties counted as half**: `(win + 0.5·tie) / n`. Every win/tie/loss comparison also reports a
 **paired bootstrap 95 % CI** (2000 resamples, fixed seed) of the per-prompt mean (`win = 1`, `tie = 0.5`, `loss = 0`).
-The resampling unit is the **prompt**, never the individual judge call — running both orders is one prompt's datapoint,
-so correlated judge calls cannot fake a narrow interval. Intent-kept rate uses a Wilson interval.
+Identical variants are auto-tied and then removed from the **non-identical** line, which is the headline number — otherwise
+the same prompt's two samples would dominate the result. The resampling unit is the **prompt**, never the individual judge
+call — running both orders is one prompt's datapoint, so correlated judge calls cannot fake a narrow interval. Intent-kept
+rate uses a Wilson interval.
 
 ## Reasoning effort
 

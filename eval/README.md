@@ -9,7 +9,10 @@ prompt from [`prompts.jsonl`](./prompts.jsonl):
 - **D (ablation)** — same constraints as B, but with a seeded random sample of the same number of cards (seed = prompt id).
 
 A worker model answers A, B, C (and D); a judge model checks that B and C kept the intent and compares the
-answers blind, in both orders (B vs A, B vs C, and D vs B).
+answers blind, in both orders (B vs A, B vs C, and D vs B). Before answering, a user-simulator call fills any
+`[...]` placeholders in a variant with plausible values, and the worker answers that filled text. Variants that are
+identical after trimming share one worker answer and are auto-tied (no judge call); the headline win rate is restricted
+to the non-identical pairs.
 
 Prompts are split by [`split.json`](./split.json) into `dev` (tune here) and `holdout` (final report only); trivial
 prompts are in both.
@@ -48,13 +51,14 @@ when the judge model equals the rewriter model (self-grading).
 
 `eval/runs/<date>-<label>/` contains:
 
-- `results.jsonl` — one line per prompt: variants, answers, judge verdicts, timings and failures.
+- `results.jsonl` — one line per prompt: variants, filled texts, answers, judge verdicts, timings and failures.
 - `summary.md` — models, reasoning effort, set, limitations, counts, failures and metrics M1–M5 (with 95 % CIs),
-  should-change-but-unchanged rates, plus most-used and never-used cards.
+  should-change-but-unchanged rates, identical auto-tie counts and the non-identical headline, plus most-used and
+  never-used cards.
 - `cache/` — one file per model call, so `--resume` does not pay for finished work twice.
 
 Every model call is retried up to two times on transport errors or invalid JSON, and failures are recorded
-in `results.jsonl` instead of aborting the run.
+in `results.jsonl` instead of aborting the run. An empty worker reply is retried once without `reasoningEffort`.
 
 ## Notes
 

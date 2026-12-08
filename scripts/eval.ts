@@ -7,45 +7,19 @@
 // skip finished work.
 
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { createHash } from "node:crypto";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { rewrite } from "../src/core/rewrite.ts";
 import { chat } from "../src/core/llm.ts";
-import type { ChatConfig, ChatFn } from "../src/core/llm.ts";
 import type { Card } from "../src/core/types.ts";
 import {
-  BASELINE_SYSTEM,
-  INTENT_SYSTEM,
-  PAIR_SYSTEM,
-  WORKER_SYSTEM,
-  buildIntentUser,
-  buildPairUser,
-  buildRewritePrompt,
-  combineOrders,
-  extractJsonValue,
   parseEvalArgs,
-  parseIntentReply,
-  parsePairReply,
-  parseRewriteReply,
   parseSplit,
   renderSummary,
   resolveModelConfigs,
-  seededRandomCards,
+  runPrompt,
   validateSplit,
 } from "./eval-lib.ts";
-import type {
-  AnswerRecord,
-  EvalArgs,
-  EvalPrompt,
-  IntentCheck,
-  IntentVerdict,
-  PairJudge,
-  PairResult,
-  PromptResult,
-  RewriteRecord,
-  SplitSets,
-} from "./eval-lib.ts";
+import type { CallCache, EvalArgs, EvalPrompt, PromptResult, RunContext, SplitSets } from "./eval-lib.ts";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, "..");
@@ -53,9 +27,6 @@ const PROMPTS_FILE = join(ROOT, "eval", "prompts.jsonl");
 const SPLIT_FILE = join(ROOT, "eval", "split.json");
 const CARDS_FILE = join(ROOT, "dist", "cards.json");
 const RUNS_DIR = join(ROOT, "eval", "runs");
-
-const MAX_ATTEMPTS = 3;
-const MAX_ABLATION_CARDS = 3;
 
 const USAGE = `Usage:
   node scripts/eval.ts --label <name> [options]
@@ -96,11 +67,6 @@ function sanitizeLabel(label: string): string {
 // ---------------------------------------------------------------------------
 // Model call cache
 
-interface CallCache {
-  get(key: string): string | undefined;
-  set(key: string, content: string): void;
-}
-
 function makeCache(dir: string): CallCache {
   return {
     get(key) {
@@ -117,315 +83,6 @@ function makeCache(dir: string): CallCache {
       writeFileSync(join(dir, `${key}.json`), JSON.stringify({ content }), "utf8");
     },
   };
-}
-
-interface PreparedCall {
-  config: ChatConfig;
-  system: string;
-  user: string;
-}
-
-function callKey(call: PreparedCall): string {
-  const material = JSON.stringify({
-    baseUrl: call.config.baseUrl,
-    model: call.config.model,
-    temperature: call.config.temperature ?? 0.3,
-    maxTokens: call.config.maxTokens ?? null,
-    reasoningEffort: call.config.reasoningEffort ?? null,
-    system: call.system,
-    user: call.user,
-  });
-  return createHash("sha256").update(material).digest("hex");
-}
-
-async function cachedCall(
-  cache: CallCache,
-  call: PreparedCall,
-  parse: (content: string) => unknown,
-  signal?: AbortSignal,
-): Promise<{ value: unknown; content: string }> {
-  const key = callKey(call);
-  const cached = cache.get(key);
-  if (cached !== undefined) {
-    try {
-      return { value: parse(cached), content: cached };
-    } catch {
-      // Cached reply no longer parses; fetch a fresh one below.
-    }
-  }
-
-  let lastError: unknown;
-  for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
-    try {
-      const content = await chat(call.config, call.system, call.user, signal);
-      const value = parse(content);
-      cache.set(key, content);
-      return { value, content };
-    } catch (error) {
-      lastError = error;
-    }
-  }
-  throw new Error(`model call failed after ${MAX_ATTEMPTS} attempts: ${message(lastError)}`);
-}
-
-// ---------------------------------------------------------------------------
-// Per-prompt pipeline
-
-interface RunContext {
-  cards: Card[];
-  cache: CallCache;
-  rewriter: ChatConfig;
-  worker: ChatConfig;
-  judge: ChatConfig;
-  bChat: ChatFn;
-  ablation: boolean;
-}
-
-function judgeIntent(ctx: RunContext, prompt: EvalPrompt, rewritten: string): Promise<IntentCheck> {
-  const started = Date.now();
-  return cachedCall(
-    ctx.cache,
-    {
-      config: { ...ctx.judge, temperature: 0 },
-      system: INTENT_SYSTEM,
-      user: buildIntentUser(prompt.prompt, rewritten, prompt.must_keep, prompt.must_not_add),
-    },
-    (raw) => parseIntentReply(raw, prompt.must_keep.length, prompt.must_not_add.length),
-  )
-    .then(
-      (reply): IntentCheck => ({
-        ok: true,
-        verdict: reply.value as IntentVerdict,
-        latencyMs: Date.now() - started,
-      }),
-    )
-    .catch(
-      (error): IntentCheck => ({
-        ok: false,
-        error: message(error),
-        latencyMs: Date.now() - started,
-      }),
-    );
-}
-
-function answer(ctx: RunContext, text: string): Promise<AnswerRecord> {
-  const started = Date.now();
-  return cachedCall(
-    ctx.cache,
-    {
-      config: { ...ctx.worker, temperature: 0.3, maxTokens: 1200 },
-      system: WORKER_SYSTEM,
-      user: text,
-    },
-    (raw) => raw,
-  )
-    .then((reply): AnswerRecord => ({ text: reply.content, latencyMs: Date.now() - started }))
-    .catch(
-      (error): AnswerRecord => ({ text: "", latencyMs: Date.now() - started, error: message(error) }),
-    );
-}
-
-async function judgePair(
-  ctx: RunContext,
-  original: string,
-  first: string,
-  second: string,
-): Promise<PairJudge> {
-  const reply = await cachedCall(
-    ctx.cache,
-    {
-      config: { ...ctx.judge, temperature: 0 },
-      system: PAIR_SYSTEM,
-      user: buildPairUser(original, first, second),
-    },
-    parsePairReply,
-  );
-  return reply.value as PairJudge;
-}
-
-async function runPair(
-  ctx: RunContext,
-  original: string,
-  ours: string,
-  other: string,
-): Promise<PairResult> {
-  const started = Date.now();
-  try {
-    const [order1, order2] = await Promise.all([
-      judgePair(ctx, original, ours, other),
-      judgePair(ctx, original, other, ours),
-    ]);
-    return {
-      outcome: combineOrders(order1.winner, order2.winner),
-      orders: [order1, order2],
-      latencyMs: Date.now() - started,
-    };
-  } catch (error) {
-    return { error: message(error), latencyMs: Date.now() - started };
-  }
-}
-
-async function rewriteWithRandomCards(
-  prompt: EvalPrompt,
-  candidateCount: number,
-  ctx: RunContext,
-): Promise<RewriteRecord> {
-  const sample = seededRandomCards(ctx.cards, candidateCount, prompt.id);
-  const sampleIds = sample.map((card) => card.id);
-  const started = Date.now();
-  const { system, user } = buildRewritePrompt(
-    prompt.prompt,
-    sample,
-    Math.min(MAX_ABLATION_CARDS, sample.length),
-  );
-  const raw = await ctx.bChat({ ...ctx.rewriter, temperature: 0.3 }, system, user);
-  const reply = parseRewriteReply(raw, sampleIds);
-  return {
-    text: reply.unchanged ? prompt.prompt : reply.rewritten,
-    unchanged: reply.unchanged,
-    additions: reply.additions,
-    selectedCards: sampleIds,
-    latencyMs: Date.now() - started,
-  };
-}
-
-async function runPrompt(prompt: EvalPrompt, ctx: RunContext): Promise<PromptResult> {
-  const errors: string[] = [];
-
-  const rewriteStarted = Date.now();
-  let rewriteRecord: RewriteRecord = {
-    text: prompt.prompt,
-    unchanged: true,
-    additions: [],
-    selectedCards: [],
-    latencyMs: 0,
-  };
-  let ours = prompt.prompt;
-  try {
-    const result = await rewrite(
-      prompt.prompt,
-      ctx.cards,
-      { ...ctx.rewriter, temperature: 0.3 },
-      { chat: ctx.bChat },
-    );
-    ours = result.rewritten;
-    rewriteRecord = {
-      text: result.rewritten,
-      unchanged: result.unchanged,
-      additions: result.additions,
-      selectedCards: result.selectedCards,
-      latencyMs: Date.now() - rewriteStarted,
-      error: result.error,
-    };
-    if (result.error !== undefined) errors.push(`rewrite B: ${result.error}`);
-  } catch (error) {
-    rewriteRecord.latencyMs = Date.now() - rewriteStarted;
-    rewriteRecord.error = message(error);
-    errors.push(`rewrite B: ${message(error)}`);
-  }
-
-  const record: PromptResult = {
-    id: prompt.id,
-    type: prompt.type,
-    lang: prompt.lang,
-    trivial: prompt.trivial,
-    prompt: prompt.prompt,
-    variants: { A: prompt.prompt, B: ours },
-    rewrite: rewriteRecord,
-    errors,
-  };
-
-  if (prompt.trivial) {
-    record.trivialCheck = { unchanged: ours.trim() === prompt.prompt.trim() };
-    return record;
-  }
-
-  const baselineStarted = Date.now();
-  let baseline: string | undefined;
-  try {
-    const reply = await cachedCall(
-      ctx.cache,
-      {
-        config: { ...ctx.rewriter, temperature: 0.3 },
-        system: BASELINE_SYSTEM,
-        user: prompt.prompt,
-      },
-      (raw) => raw,
-    );
-    baseline = reply.content;
-    record.variants.C = baseline;
-    record.baseline = { text: baseline, latencyMs: Date.now() - baselineStarted };
-  } catch (error) {
-    record.baseline = { text: "", latencyMs: Date.now() - baselineStarted, error: message(error) };
-    errors.push(`baseline C: ${message(error)}`);
-  }
-
-  // Ablation D: same rewriter, random cards of the same count as B's candidates.
-  let ablationText: string | undefined;
-  if (ctx.ablation && rewriteRecord.selectedCards.length > 0) {
-    const ablationStarted = Date.now();
-    try {
-      const dRecord = await rewriteWithRandomCards(prompt, rewriteRecord.selectedCards.length, ctx);
-      record.rewriteD = dRecord;
-      record.variants.D = dRecord.text;
-      ablationText = dRecord.text;
-    } catch (error) {
-      record.rewriteD = {
-        text: prompt.prompt,
-        unchanged: true,
-        additions: [],
-        selectedCards: [],
-        latencyMs: Date.now() - ablationStarted,
-        error: message(error),
-      };
-      errors.push(`rewrite D: ${message(error)}`);
-    }
-  }
-
-  const intentB = await judgeIntent(ctx, prompt, ours);
-  const intent: { B: IntentCheck; C?: IntentCheck } = { B: intentB };
-  if (intentB.error !== undefined) errors.push(`intent B: ${intentB.error}`);
-  if (baseline !== undefined) {
-    const intentC = await judgeIntent(ctx, prompt, baseline);
-    intent.C = intentC;
-    if (intentC.error !== undefined) errors.push(`intent C: ${intentC.error}`);
-  }
-  record.intent = intent;
-
-  const [answerA, answerB] = await Promise.all([answer(ctx, prompt.prompt), answer(ctx, ours)]);
-  const answerC = baseline !== undefined ? await answer(ctx, baseline) : undefined;
-  const answerD = ablationText !== undefined ? await answer(ctx, ablationText) : undefined;
-  const answers: { A: AnswerRecord; B: AnswerRecord; C?: AnswerRecord; D?: AnswerRecord } = {
-    A: answerA,
-    B: answerB,
-  };
-  if (answerC !== undefined) answers.C = answerC;
-  if (answerD !== undefined) answers.D = answerD;
-  record.answers = answers;
-  if (answerA.error !== undefined) errors.push(`answer A: ${answerA.error}`);
-  if (answerB.error !== undefined) errors.push(`answer B: ${answerB.error}`);
-  if (answerC?.error !== undefined) errors.push(`answer C: ${answerC.error}`);
-  if (answerD?.error !== undefined) errors.push(`answer D: ${answerD.error}`);
-
-  const pairs: { vsA?: PairResult; vsC?: PairResult; vsD?: PairResult } = {};
-  if (answerB.text !== "" && answerA.text !== "") {
-    const vsA = await runPair(ctx, prompt.prompt, answerB.text, answerA.text);
-    pairs.vsA = vsA;
-    if (vsA.error !== undefined) errors.push(`judge B vs A: ${vsA.error}`);
-  }
-  if (answerC !== undefined && answerB.text !== "" && answerC.text !== "") {
-    const vsC = await runPair(ctx, prompt.prompt, answerB.text, answerC.text);
-    pairs.vsC = vsC;
-    if (vsC.error !== undefined) errors.push(`judge B vs C: ${vsC.error}`);
-  }
-  if (answerD !== undefined && answerB.text !== "" && answerD.text !== "") {
-    const vsD = await runPair(ctx, prompt.prompt, answerD.text, answerB.text);
-    pairs.vsD = vsD;
-    if (vsD.error !== undefined) errors.push(`judge D vs B: ${vsD.error}`);
-  }
-  record.pairs = pairs;
-
-  return record;
 }
 
 function failedResult(prompt: EvalPrompt, error: unknown): PromptResult {
@@ -602,20 +259,13 @@ async function main(): Promise<void> {
   if (selfGrading) console.warn("Warning: judge model equals rewriter model (self-grading).");
 
   const cache = makeCache(cacheDir);
-  const bChat: ChatFn = async (config, system, user, signal) => {
-    const reply = await cachedCall(cache, { config, system, user }, (raw) => {
-      extractJsonValue(raw);
-      return raw;
-    }, signal);
-    return reply.content;
-  };
   const ctx: RunContext = {
     cards,
     cache,
     rewriter: models.rewriter,
     worker: models.worker,
     judge: models.judge,
-    bChat,
+    chat,
     ablation: !args.noAblation,
   };
 

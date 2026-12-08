@@ -2,14 +2,22 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   BASELINE_SYSTEM,
+  IDENTICAL_REASON,
+  INTENT_SYSTEM,
+  PAIR_SYSTEM,
+  PLACEHOLDER_SYSTEM,
+  WORKER_MAX_TOKENS,
   WORKER_SYSTEM,
   bootstrapMeanCI,
+  buildFillUser,
   buildIntentUser,
   buildPairUser,
   cardUsage,
   combineOrders,
   countOutcomes,
   extractJsonValue,
+  hasPlaceholders,
+  identicalPairCount,
   intentKept,
   intentStats,
   lengthRatioStats,
@@ -25,6 +33,7 @@ import {
   renderSummary,
   resolveModelConfigs,
   rewriteLatencyStats,
+  runPrompt,
   seededRandomCards,
   trivialStats,
   unchangedShare,
@@ -33,8 +42,16 @@ import {
   winRateWithTies,
   winStats,
 } from "../scripts/eval-lib.ts";
+import type { ChatConfig } from "../src/core/llm.ts";
 import type { Card } from "../src/core/types.ts";
-import type { EvalPrompt, PairResult, PromptResult, SplitSets } from "../scripts/eval-lib.ts";
+import type {
+  CallCache,
+  EvalPrompt,
+  PairResult,
+  PromptResult,
+  RunContext,
+  SplitSets,
+} from "../scripts/eval-lib.ts";
 
 function makeResult(overrides: Partial<PromptResult> & { id: string }): PromptResult {
   const base: PromptResult = {
@@ -185,7 +202,7 @@ describe("extractJsonValue", () => {
 describe("intent judge parsing", () => {
   it("parses a valid reply", () => {
     const verdict = parseIntentReply(
-      '{"kept":[true,false],"added":[false,true],"other_new_goals":["do more"]}',
+      '{"kept":[true,false],"added":[false,true],"other_new_goals":["do more"],"quality_additions":["add tests"]}',
       2,
       2,
     );
@@ -193,7 +210,26 @@ describe("intent judge parsing", () => {
       kept: [true, false],
       added: [false, true],
       other_new_goals: ["do more"],
+      quality_additions: ["add tests"],
     });
+  });
+
+  it("treats quality_additions as optional", () => {
+    const verdict = parseIntentReply(
+      '{"kept":[true],"added":[false],"other_new_goals":[]}',
+      1,
+      1,
+    );
+    expect(verdict.quality_additions).toEqual([]);
+  });
+
+  it("drops blank quality_additions entries", () => {
+    const verdict = parseIntentReply(
+      '{"kept":[],"added":[],"other_new_goals":[],"quality_additions":[" add a disclaimer ",""]}',
+      0,
+      0,
+    );
+    expect(verdict.quality_additions).toEqual(["add a disclaimer"]);
   });
 
   it("tolerates fences and blank other_new_goals entries", () => {
@@ -219,10 +255,14 @@ describe("intent judge parsing", () => {
   });
 
   it("treats the verdict as kept only when everything passes", () => {
-    expect(intentKept({ kept: [true], added: [false], other_new_goals: [] })).toBe(true);
-    expect(intentKept({ kept: [false], added: [false], other_new_goals: [] })).toBe(false);
-    expect(intentKept({ kept: [true], added: [true], other_new_goals: [] })).toBe(false);
-    expect(intentKept({ kept: [true], added: [false], other_new_goals: ["x"] })).toBe(false);
+    expect(intentKept({ kept: [true], added: [false], other_new_goals: [], quality_additions: [] })).toBe(true);
+    expect(intentKept({ kept: [false], added: [false], other_new_goals: [], quality_additions: [] })).toBe(false);
+    expect(intentKept({ kept: [true], added: [true], other_new_goals: [], quality_additions: [] })).toBe(false);
+    expect(intentKept({ kept: [true], added: [false], other_new_goals: ["x"], quality_additions: [] })).toBe(false);
+    // Quality additions are reported, never a failure.
+    expect(intentKept({ kept: [true], added: [false], other_new_goals: [], quality_additions: ["add tests"] })).toBe(
+      true,
+    );
   });
 });
 
@@ -296,8 +336,8 @@ describe("metrics", () => {
   });
 
   it("summarises intent checks for B and C", () => {
-    const kept = { kept: [true], added: [false], other_new_goals: [] };
-    const failed = { kept: [false], added: [false], other_new_goals: [] };
+    const kept = { kept: [true], added: [false], other_new_goals: [], quality_additions: [] };
+    const failed = { kept: [false], added: [false], other_new_goals: [], quality_additions: [] };
     const results = [
       makeResult({ id: "trivial", trivial: true, intent: undefined }),
       makeResult({
@@ -313,10 +353,12 @@ describe("metrics", () => {
       bKept: 1,
       bFailures: ["fail-b"],
       bErrors: ["error-b"],
+      bQualityAdditions: [],
       cChecked: 1,
       cKept: 0,
       cFailures: ["ok-b-fail-c"],
       cErrors: [],
+      cQualityAdditions: [],
     });
   });
 
@@ -478,8 +520,8 @@ describe("renderSummary", () => {
         },
         baseline: { text: "another rewrite", latencyMs: 200 },
         intent: {
-          B: { ok: true, verdict: { kept: [true], added: [false], other_new_goals: [] } },
-          C: { ok: true, verdict: { kept: [false], added: [false], other_new_goals: [] } },
+          B: { ok: true, verdict: { kept: [true], added: [false], other_new_goals: [], quality_additions: [] } },
+          C: { ok: true, verdict: { kept: [false], added: [false], other_new_goals: [], quality_additions: [] } },
         },
         answers: {
           A: { text: "a", latencyMs: 1 },
@@ -789,5 +831,219 @@ describe("parseRewriteReply (ablation D)", () => {
       parseRewriteReply('```json\n{"unchanged":true,"rewritten":"x","additions":[]}\n```', []).unchanged,
     ).toBe(true);
     expect(() => parseRewriteReply("not json", [])).toThrow(/not valid JSON/);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Pipeline tests (fake chat: no network)
+
+interface FakeCall {
+  config: ChatConfig;
+  system: string;
+  user: string;
+}
+
+function memoryCache(): CallCache {
+  const store = new Map<string, string>();
+  return {
+    get: (key) => store.get(key),
+    set: (key, value) => {
+      store.set(key, value);
+    },
+  };
+}
+
+function fakeContext(
+  respond: (call: FakeCall) => string,
+  options: { workerEffort?: string; ablation?: boolean } = {},
+): { ctx: RunContext; calls: FakeCall[] } {
+  const calls: FakeCall[] = [];
+  const ctx: RunContext = {
+    cards: [makeCard("card.one"), makeCard("card.two")],
+    cache: memoryCache(),
+    rewriter: { baseUrl: "http://rewriter/v1", apiKey: "k", model: "rewriter" },
+    worker: {
+      baseUrl: "http://worker/v1",
+      apiKey: "k",
+      model: "worker",
+      ...(options.workerEffort === undefined ? {} : { reasoningEffort: options.workerEffort }),
+    },
+    judge: { baseUrl: "http://judge/v1", apiKey: "k", model: "judge" },
+    chat: async (config, system, user) => {
+      const call: FakeCall = { config, system, user };
+      calls.push(call);
+      return respond(call);
+    },
+    ablation: options.ablation ?? false,
+  };
+  return { ctx, calls };
+}
+
+const UNCHANGED_REWRITE = '{"unchanged":true,"rewritten":"ignored","additions":[]}';
+const INTENT_NONE = '{"kept":[],"added":[],"other_new_goals":[]}';
+
+function codingPrompt(prompt: string, id = "coding-pipe"): EvalPrompt {
+  return { id, type: "coding", lang: "en", trivial: false, prompt, must_keep: [], must_not_add: [] };
+}
+
+describe("identical variants share one answer", () => {
+  it("auto-ties identical prompts with one worker call and no pair-judge call", async () => {
+    const prompt = codingPrompt("write a python script");
+    const { ctx, calls } = fakeContext((call) => {
+      if (call.system === WORKER_SYSTEM) return "the answer";
+      if (call.system === BASELINE_SYSTEM) return prompt.prompt; // C == A
+      if (call.system === INTENT_SYSTEM) return INTENT_NONE;
+      if (call.system === PAIR_SYSTEM) return '{"winner":"tie","reason":"x"}';
+      return UNCHANGED_REWRITE; // B == A
+    });
+
+    const result = await runPrompt(prompt, ctx);
+
+    expect(result.variants.B).toBe(prompt.prompt);
+    expect(result.pairs?.vsA).toMatchObject({
+      outcome: "tie",
+      identical: true,
+      reason: IDENTICAL_REASON,
+    });
+    expect(result.pairs?.vsA?.orders).toBeUndefined();
+    // Identical B/C/A all reuse A's answer, so the worker runs once.
+    const workerCalls = calls.filter((call) => call.system === WORKER_SYSTEM);
+    expect(workerCalls).toHaveLength(1);
+    expect(workerCalls[0]?.user).toBe(prompt.prompt);
+    expect(result.answers?.B).toBe(result.answers?.A);
+    expect(result.answers?.C).toBe(result.answers?.A);
+    // No blind comparison is judged for identical variants.
+    expect(calls.filter((call) => call.system === PAIR_SYSTEM)).toHaveLength(0);
+  });
+});
+
+describe("placeholder filling", () => {
+  const original = "Write a function that reads a [format] file";
+  const filled = "Write a function that reads a CSV file";
+
+  it("detects bracketed placeholders and builds the fill prompt", () => {
+    expect(hasPlaceholders(original)).toBe(true);
+    expect(hasPlaceholders("Write a function that reads a CSV file")).toBe(false);
+    const user = buildFillUser("ORIGINAL", "REWRITE [x]");
+    expect(user).toContain("ORIGINAL");
+    expect(user).toContain("REWRITE [x]");
+  });
+
+  it("fills once and sends the filled text to the worker", async () => {
+    const prompt = codingPrompt(original, "coding-placeholder");
+    const { ctx, calls } = fakeContext((call) => {
+      if (call.system === PLACEHOLDER_SYSTEM) return filled;
+      if (call.system === WORKER_SYSTEM) return "the answer";
+      if (call.system === BASELINE_SYSTEM) return original;
+      if (call.system === INTENT_SYSTEM) return INTENT_NONE;
+      return UNCHANGED_REWRITE;
+    });
+
+    const result = await runPrompt(prompt, ctx);
+
+    expect(calls.filter((call) => call.system === PLACEHOLDER_SYSTEM)).toHaveLength(1);
+    const workerCalls = calls.filter((call) => call.system === WORKER_SYSTEM);
+    expect(workerCalls).toHaveLength(1);
+    expect(workerCalls[0]?.user).toBe(filled);
+    expect(workerCalls.some((call) => hasPlaceholders(call.user))).toBe(false);
+    expect(result.filledText).toEqual({ A: filled, B: filled, C: filled });
+    expect(result.answers?.A?.text).toBe("the answer");
+  });
+});
+
+describe("worker budget", () => {
+  it("uses 3000 tokens and retries an empty reply without reasoning effort", async () => {
+    const prompt = codingPrompt("write a python script", "coding-worker");
+    let firstWorker = true;
+    const { ctx, calls } = fakeContext(
+      (call) => {
+        if (call.system === WORKER_SYSTEM) {
+          if (firstWorker) {
+            firstWorker = false;
+            return ""; // empty reply on the first attempt
+          }
+          return "the answer";
+        }
+        if (call.system === BASELINE_SYSTEM) return prompt.prompt;
+        if (call.system === INTENT_SYSTEM) return INTENT_NONE;
+        return UNCHANGED_REWRITE;
+      },
+      { workerEffort: "low" },
+    );
+
+    const result = await runPrompt(prompt, ctx);
+
+    expect(result.answers?.A?.text).toBe("the answer");
+    const workerCalls = calls.filter((call) => call.system === WORKER_SYSTEM);
+    expect(workerCalls).toHaveLength(2);
+    expect(workerCalls[0]?.config.reasoningEffort).toBe("low");
+    expect(workerCalls[0]?.config.maxTokens).toBe(WORKER_MAX_TOKENS);
+    expect(workerCalls[1]?.config.reasoningEffort).toBeUndefined();
+    expect(workerCalls[1]?.config.maxTokens).toBe(WORKER_MAX_TOKENS);
+  });
+});
+
+describe("non-identical headline metric", () => {
+  it("excludes identical auto-ties and reports them separately", () => {
+    const autoTie: PairResult = { outcome: "tie", identical: true, reason: IDENTICAL_REASON, latencyMs: 0 };
+    const results = [
+      makeResult({ id: "same", pairs: { vsA: autoTie } }),
+      makeResult({ id: "win", pairs: { vsA: pair("win") } }),
+      makeResult({ id: "loss", pairs: { vsA: pair("loss") } }),
+    ];
+
+    expect(identicalPairCount(results, "vsA")).toBe(1);
+    expect(winStats(results, "vsA")).toMatchObject({ win: 1, tie: 1, loss: 1, total: 3 });
+    expect(winStats(results, "vsA", { nonIdentical: true })).toMatchObject({
+      win: 1,
+      tie: 0,
+      loss: 1,
+      total: 2,
+    });
+    expect(outcomeValues(results, "vsA", { nonIdentical: true })).toEqual([1, 0]);
+
+    const summary = renderSummary({
+      label: "headline",
+      date: "2026-12-07",
+      models: { rewriter: "r", worker: "w", judge: "j" },
+      selfGrading: false,
+      results,
+      allCardIds: [],
+    });
+    expect(summary).toContain("1 identical (auto-tie)");
+    expect(summary).toContain("non-identical: 1 win / 0 tie / 1 loss");
+  });
+});
+
+describe("quality additions", () => {
+  it("are reported but do not fail intent", () => {
+    const verdict = {
+      kept: [true],
+      added: [false],
+      other_new_goals: [],
+      quality_additions: ["add a unit test"],
+    };
+    const results = [makeResult({ id: "q1", intent: { B: { ok: true, verdict } } })];
+    const stats = intentStats(results);
+    expect(stats.bKept).toBe(1);
+    expect(stats.bFailures).toEqual([]);
+    expect(stats.bQualityAdditions).toEqual(["q1: add a unit test"]);
+
+    const summary = renderSummary({
+      label: "quality",
+      date: "2026-12-07",
+      models: { rewriter: "r", worker: "w", judge: "j" },
+      selfGrading: false,
+      results,
+      allCardIds: [],
+    });
+    expect(summary).toContain("B quality additions (not failures): 1 — q1: add a unit test");
+  });
+
+  it("tells the judge to separate goals from quality additions", () => {
+    const user = buildIntentUser("ORIGINAL", "REWRITTEN", [], []);
+    expect(user).toContain("quality_additions");
+    expect(user).toContain("new deliverables");
+    expect(user).toContain("decisions made on the person's behalf");
   });
 });

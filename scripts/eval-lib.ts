@@ -2,8 +2,10 @@
 // parsing, verdict combination, metrics and summary rendering.
 // No network and no file system here; scripts/eval.ts wires it to the models.
 
-import type { ChatConfig } from "../src/core/llm.ts";
+import { createHash } from "node:crypto";
+import type { ChatConfig, ChatFn } from "../src/core/llm.ts";
 import type { Card } from "../src/core/types.ts";
+import { rewrite } from "../src/core/rewrite.ts";
 import { buildSystemPrompt, buildUserMessage } from "../src/core/systemPrompt.ts";
 
 export const BASELINE_SYSTEM =
@@ -13,10 +15,21 @@ export const WORKER_SYSTEM =
   "Answer the request. If it contains placeholders in [square brackets], assume reasonable values and say so in one line.";
 
 export const INTENT_SYSTEM =
-  "You check whether a rewritten request still asks for the same thing as the original. Reply with JSON only, no code fence.";
+  "You check whether a rewritten request still asks for the same thing as the original. Separate new goals and scope from quality additions. Reply with JSON only, no code fence.";
 
 export const PAIR_SYSTEM =
   "You compare two answers to the same request. Decide which answer better serves what the person actually asked for: correctness, usefulness and fit to their constraints. Longer is not better. Reply with JSON only, no code fence.";
+
+export const PLACEHOLDER_SYSTEM =
+  "You are the person who wrote the ORIGINAL request. The REWRITE contains placeholders in [square brackets]. Replace each placeholder with the most typical, plausible value consistent with the original request, as that person would. Change nothing else. Reply with the filled text only.";
+
+/** Worker answers need room for long answers (research prompts); 1200 truncated them. */
+export const WORKER_MAX_TOKENS = 3000;
+
+export const IDENTICAL_REASON = "identical prompt";
+
+const MAX_ATTEMPTS = 3;
+const MAX_ABLATION_CARDS = 3;
 
 export interface EvalPrompt {
   id: string;
@@ -69,6 +82,7 @@ export interface IntentVerdict {
   kept: boolean[];
   added: boolean[];
   other_new_goals: string[];
+  quality_additions: string[];
 }
 
 export interface AdditionRecord {
@@ -101,6 +115,9 @@ export interface IntentCheck {
 export interface PairResult {
   outcome?: PairOutcome;
   orders?: [PairJudge, PairJudge];
+  /** True when both variants were identical after trimming: tie without any judge call. */
+  identical?: boolean;
+  reason?: string;
   latencyMs?: number;
   error?: string;
 }
@@ -112,6 +129,8 @@ export interface PromptResult {
   trivial: boolean;
   prompt: string;
   variants: { A: string; B: string; C?: string; D?: string };
+  /** Text actually sent to the worker for each variant (placeholders filled before answering). */
+  filledText?: Partial<Record<"A" | "B" | "C" | "D", string>>;
   rewrite: RewriteRecord;
   rewriteD?: RewriteRecord;
   baseline?: { text: string; latencyMs: number; error?: string };
@@ -120,6 +139,27 @@ export interface PromptResult {
   answers?: { A?: AnswerRecord; B?: AnswerRecord; C?: AnswerRecord; D?: AnswerRecord };
   pairs?: { vsA?: PairResult; vsC?: PairResult; vsD?: PairResult };
   errors: string[];
+}
+
+export interface CallCache {
+  get(key: string): string | undefined;
+  set(key: string, content: string): void;
+}
+
+export interface PreparedCall {
+  config: ChatConfig;
+  system: string;
+  user: string;
+}
+
+export interface RunContext {
+  cards: Card[];
+  cache: CallCache;
+  rewriter: ChatConfig;
+  worker: ChatConfig;
+  judge: ChatConfig;
+  chat: ChatFn;
+  ablation: boolean;
 }
 
 export interface Counts {
@@ -149,10 +189,12 @@ export interface IntentStats {
   bKept: number;
   bFailures: string[];
   bErrors: string[];
+  bQualityAdditions: string[];
   cChecked: number;
   cKept: number;
   cFailures: string[];
   cErrors: string[];
+  cQualityAdditions: string[];
 }
 
 export interface CardUsage {
@@ -344,22 +386,26 @@ function booleanArray(value: unknown, field: string, expected: number): boolean[
   return value as boolean[];
 }
 
+function stringArray(value: unknown, field: string, optional: boolean): string[] {
+  if (value === undefined && optional) return [];
+  if (!Array.isArray(value)) throw new Error(`judge reply field "${field}" is not an array`);
+  if (!value.every((entry): entry is string => typeof entry === "string")) {
+    throw new Error(`judge reply field "${field}" must contain only strings`);
+  }
+  return value.map((entry) => entry.trim()).filter((entry) => entry !== "");
+}
+
 export function parseIntentReply(raw: string, mustKeepCount: number, mustNotAddCount: number): IntentVerdict {
   const value = extractJsonValue(raw);
   if (!isRecord(value)) throw new Error("intent judge reply is not a JSON object");
 
   const kept = booleanArray(value.kept, "kept", mustKeepCount);
   const added = booleanArray(value.added, "added", mustNotAddCount);
+  const other = stringArray(value.other_new_goals, "other_new_goals", false);
+  // Older replies (and some models) omit quality_additions; it is reported, never a failure.
+  const quality = stringArray(value.quality_additions, "quality_additions", true);
 
-  if (!Array.isArray(value.other_new_goals)) {
-    throw new Error('judge reply field "other_new_goals" is not an array');
-  }
-  if (!value.other_new_goals.every((goal): goal is string => typeof goal === "string")) {
-    throw new Error('judge reply field "other_new_goals" must contain only strings');
-  }
-  const other = value.other_new_goals.map((goal) => goal.trim()).filter((goal) => goal !== "");
-
-  return { kept, added, other_new_goals: other };
+  return { kept, added, other_new_goals: other, quality_additions: quality };
 }
 
 export function intentKept(verdict: IntentVerdict): boolean {
@@ -586,10 +632,11 @@ ${numbered(mustNotAdd)}
 
 For each must_keep item, decide whether the rewritten request still contains or asks for it; paraphrasing is fine as long as the fact survives.
 For each must_not_add item, decide whether the rewrite adds it.
-Also list any other new goal or scope the rewrite adds that the original did not ask for.
+For other_new_goals, list ONLY new deliverables, new features or scope, or decisions made on the person's behalf (for example choosing a library, format or tone they did not ask for).
+Do NOT list in other_new_goals: quality criteria, ways of working, verification steps, asking for missing information, placeholders, or restatements of what they asked. Put those in quality_additions instead (reported, not counted as a failure).
 
 Reply with JSON only, no code fence:
-{"kept": [one boolean per must_keep], "added": [one boolean per must_not_add], "other_new_goals": ["<string>"]}
+{"kept": [one boolean per must_keep], "added": [one boolean per must_not_add], "other_new_goals": ["<string>"], "quality_additions": ["<string>"]}
 Use [] for an empty list.`;
 }
 
@@ -613,6 +660,423 @@ Which answer better serves what the person actually asked for? Consider correctn
 
 Reply with JSON only, no code fence:
 {"winner": "1" | "2" | "tie", "reason": "<one sentence>"}`;
+}
+
+// ---------------------------------------------------------------------------
+// Placeholder filling (user simulator)
+
+const PLACEHOLDER_PATTERN = /\[[^\]]*\]/;
+
+export function hasPlaceholders(text: string): boolean {
+  return PLACEHOLDER_PATTERN.test(text);
+}
+
+export function buildFillUser(original: string, rewrite: string): string {
+  return `Original request:
+<<<
+${original}
+>>>
+
+Rewrite (fill its [placeholders]):
+<<<
+${rewrite}
+>>>`;
+}
+
+// ---------------------------------------------------------------------------
+// Model call cache and per-prompt pipeline
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+export function callKey(call: PreparedCall): string {
+  const material = JSON.stringify({
+    baseUrl: call.config.baseUrl,
+    model: call.config.model,
+    temperature: call.config.temperature ?? 0.3,
+    maxTokens: call.config.maxTokens ?? null,
+    reasoningEffort: call.config.reasoningEffort ?? null,
+    system: call.system,
+    user: call.user,
+  });
+  return createHash("sha256").update(material).digest("hex");
+}
+
+export async function cachedCall<T>(
+  cache: CallCache,
+  call: PreparedCall,
+  parse: (content: string) => T,
+  chatFn: ChatFn,
+  signal?: AbortSignal,
+): Promise<{ value: T; content: string }> {
+  const key = callKey(call);
+  const cached = cache.get(key);
+  if (cached !== undefined) {
+    try {
+      return { value: parse(cached), content: cached };
+    } catch {
+      // Cached reply no longer parses; fetch a fresh one below.
+    }
+  }
+
+  let lastError: unknown;
+  for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
+    try {
+      const content = await chatFn(call.config, call.system, call.user, signal);
+      const value = parse(content);
+      cache.set(key, content);
+      return { value, content };
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  throw new Error(`model call failed after ${MAX_ATTEMPTS} attempts: ${errorMessage(lastError)}`);
+}
+
+/** Fill `[...]` placeholders with plausible values before the worker answers. Cached like any other call. */
+async function fillPlaceholders(ctx: RunContext, original: string, text: string): Promise<string> {
+  if (!hasPlaceholders(text)) return text;
+  const reply = await cachedCall(
+    ctx.cache,
+    {
+      config: { ...ctx.judge, temperature: 0 },
+      system: PLACEHOLDER_SYSTEM,
+      user: buildFillUser(original, text),
+    },
+    (raw) => raw,
+    ctx.chat,
+  );
+  const filled = reply.content.trim();
+  return filled === "" ? text : filled;
+}
+
+function isEmptyReply(error: unknown): boolean {
+  return /empty (reply|response)/i.test(errorMessage(error));
+}
+
+async function workerAnswer(ctx: RunContext, text: string): Promise<AnswerRecord> {
+  const started = Date.now();
+  const base: ChatConfig = { ...ctx.worker, temperature: 0.3, maxTokens: WORKER_MAX_TOKENS };
+  const attempt = async (config: ChatConfig): Promise<string> => {
+    const reply = await cachedCall(
+      ctx.cache,
+      { config, system: WORKER_SYSTEM, user: text },
+      (raw) => raw,
+      ctx.chat,
+    );
+    if (reply.content.trim() === "") throw new Error("worker returned an empty reply");
+    return reply.content;
+  };
+  try {
+    try {
+      return { text: await attempt(base), latencyMs: Date.now() - started };
+    } catch (first) {
+      if (!isEmptyReply(first)) throw first;
+      const retry: ChatConfig = { ...base };
+      delete retry.reasoningEffort;
+      return { text: await attempt(retry), latencyMs: Date.now() - started };
+    }
+  } catch (error) {
+    return { text: "", latencyMs: Date.now() - started, error: errorMessage(error) };
+  }
+}
+
+function judgeIntent(ctx: RunContext, prompt: EvalPrompt, rewritten: string): Promise<IntentCheck> {
+  const started = Date.now();
+  return cachedCall(
+    ctx.cache,
+    {
+      config: { ...ctx.judge, temperature: 0 },
+      system: INTENT_SYSTEM,
+      user: buildIntentUser(prompt.prompt, rewritten, prompt.must_keep, prompt.must_not_add),
+    },
+    (raw) => parseIntentReply(raw, prompt.must_keep.length, prompt.must_not_add.length),
+    ctx.chat,
+  )
+    .then(
+      (reply): IntentCheck => ({
+        ok: true,
+        verdict: reply.value,
+        latencyMs: Date.now() - started,
+      }),
+    )
+    .catch(
+      (error): IntentCheck => ({
+        ok: false,
+        error: errorMessage(error),
+        latencyMs: Date.now() - started,
+      }),
+    );
+}
+
+async function judgePair(
+  ctx: RunContext,
+  original: string,
+  first: string,
+  second: string,
+): Promise<PairJudge> {
+  const reply = await cachedCall(
+    ctx.cache,
+    {
+      config: { ...ctx.judge, temperature: 0 },
+      system: PAIR_SYSTEM,
+      user: buildPairUser(original, first, second),
+    },
+    parsePairReply,
+    ctx.chat,
+  );
+  return reply.value;
+}
+
+async function runPair(
+  ctx: RunContext,
+  original: string,
+  ours: string,
+  other: string,
+): Promise<PairResult> {
+  const started = Date.now();
+  try {
+    const [order1, order2] = await Promise.all([
+      judgePair(ctx, original, ours, other),
+      judgePair(ctx, original, other, ours),
+    ]);
+    return {
+      outcome: combineOrders(order1.winner, order2.winner),
+      orders: [order1, order2],
+      latencyMs: Date.now() - started,
+    };
+  } catch (error) {
+    return { error: errorMessage(error), latencyMs: Date.now() - started };
+  }
+}
+
+async function rewriteWithRandomCards(
+  prompt: EvalPrompt,
+  candidateCount: number,
+  ctx: RunContext,
+): Promise<RewriteRecord> {
+  const sample = seededRandomCards(ctx.cards, candidateCount, prompt.id);
+  const sampleIds = sample.map((card) => card.id);
+  const started = Date.now();
+  const { system, user } = buildRewritePrompt(
+    prompt.prompt,
+    sample,
+    Math.min(MAX_ABLATION_CARDS, sample.length),
+  );
+  const raw = await ctx.chat({ ...ctx.rewriter, temperature: 0.3 }, system, user);
+  const reply = parseRewriteReply(raw, sampleIds);
+  return {
+    text: reply.unchanged ? prompt.prompt : reply.rewritten,
+    unchanged: reply.unchanged,
+    additions: reply.additions,
+    selectedCards: sampleIds,
+    latencyMs: Date.now() - started,
+  };
+}
+
+function autoTie(): PairResult {
+  return { outcome: "tie", identical: true, reason: IDENTICAL_REASON, latencyMs: 0 };
+}
+
+export async function runPrompt(prompt: EvalPrompt, ctx: RunContext): Promise<PromptResult> {
+  const errors: string[] = [];
+
+  const rewriteStarted = Date.now();
+  let rewriteRecord: RewriteRecord = {
+    text: prompt.prompt,
+    unchanged: true,
+    additions: [],
+    selectedCards: [],
+    latencyMs: 0,
+  };
+  let ours = prompt.prompt;
+  const bChat: ChatFn = async (config, system, user, signal) => {
+    const reply = await cachedCall(
+      ctx.cache,
+      { config, system, user },
+      (raw) => {
+        extractJsonValue(raw);
+        return raw;
+      },
+      ctx.chat,
+      signal,
+    );
+    return reply.content;
+  };
+  try {
+    const result = await rewrite(
+      prompt.prompt,
+      ctx.cards,
+      { ...ctx.rewriter, temperature: 0.3 },
+      { chat: bChat },
+    );
+    ours = result.rewritten;
+    rewriteRecord = {
+      text: result.rewritten,
+      unchanged: result.unchanged,
+      additions: result.additions,
+      selectedCards: result.selectedCards,
+      latencyMs: Date.now() - rewriteStarted,
+      error: result.error,
+    };
+    if (result.error !== undefined) errors.push(`rewrite B: ${result.error}`);
+  } catch (error) {
+    rewriteRecord.latencyMs = Date.now() - rewriteStarted;
+    rewriteRecord.error = errorMessage(error);
+    errors.push(`rewrite B: ${errorMessage(error)}`);
+  }
+
+  const record: PromptResult = {
+    id: prompt.id,
+    type: prompt.type,
+    lang: prompt.lang,
+    trivial: prompt.trivial,
+    prompt: prompt.prompt,
+    variants: { A: prompt.prompt, B: ours },
+    rewrite: rewriteRecord,
+    errors,
+  };
+
+  if (prompt.trivial) {
+    record.trivialCheck = { unchanged: ours.trim() === prompt.prompt.trim() };
+    return record;
+  }
+
+  const baselineStarted = Date.now();
+  let baseline: string | undefined;
+  try {
+    const reply = await cachedCall(
+      ctx.cache,
+      {
+        config: { ...ctx.rewriter, temperature: 0.3 },
+        system: BASELINE_SYSTEM,
+        user: prompt.prompt,
+      },
+      (raw) => raw,
+      ctx.chat,
+    );
+    baseline = reply.content;
+    record.variants.C = baseline;
+    record.baseline = { text: baseline, latencyMs: Date.now() - baselineStarted };
+  } catch (error) {
+    record.baseline = { text: "", latencyMs: Date.now() - baselineStarted, error: errorMessage(error) };
+    errors.push(`baseline C: ${errorMessage(error)}`);
+  }
+
+  // Ablation D: same rewriter, random cards of the same count as B's candidates.
+  let ablationText: string | undefined;
+  if (ctx.ablation && rewriteRecord.selectedCards.length > 0) {
+    const ablationStarted = Date.now();
+    try {
+      const dRecord = await rewriteWithRandomCards(prompt, rewriteRecord.selectedCards.length, ctx);
+      record.rewriteD = dRecord;
+      record.variants.D = dRecord.text;
+      ablationText = dRecord.text;
+    } catch (error) {
+      record.rewriteD = {
+        text: prompt.prompt,
+        unchanged: true,
+        additions: [],
+        selectedCards: [],
+        latencyMs: Date.now() - ablationStarted,
+        error: errorMessage(error),
+      };
+      errors.push(`rewrite D: ${errorMessage(error)}`);
+    }
+  }
+
+  // Fill placeholders once per distinct variant text before any worker call; identical variants share the fill.
+  const fillByText = new Map<string, Promise<string>>();
+  const filled: Partial<Record<"A" | "B" | "C" | "D", string>> = {};
+  const fillFor = async (variant: "A" | "B" | "C" | "D", text: string): Promise<void> => {
+    const key = text.trim();
+    let pending = fillByText.get(key);
+    if (pending === undefined) {
+      pending = fillPlaceholders(ctx, prompt.prompt, text).catch((error) => {
+        errors.push(`fill ${variant}: ${errorMessage(error)}`);
+        return text;
+      });
+      fillByText.set(key, pending);
+    }
+    filled[variant] = await pending;
+  };
+  const fillTasks: Array<Promise<void>> = [fillFor("A", prompt.prompt), fillFor("B", ours)];
+  if (baseline !== undefined) fillTasks.push(fillFor("C", baseline));
+  if (ablationText !== undefined) fillTasks.push(fillFor("D", ablationText));
+  await Promise.all(fillTasks);
+  record.filledText = filled;
+
+  const intentB = await judgeIntent(ctx, prompt, ours);
+  const intent: { B: IntentCheck; C?: IntentCheck } = { B: intentB };
+  if (intentB.error !== undefined) errors.push(`intent B: ${intentB.error}`);
+  if (baseline !== undefined) {
+    const intentC = await judgeIntent(ctx, prompt, baseline);
+    intent.C = intentC;
+    if (intentC.error !== undefined) errors.push(`intent C: ${intentC.error}`);
+  }
+  record.intent = intent;
+
+  // Identical variants (after trimming) share one worker answer: key by the text actually sent.
+  const answerByText = new Map<string, Promise<AnswerRecord>>();
+  const answerVariant = (variant: "A" | "B" | "C" | "D"): Promise<AnswerRecord> => {
+    const text = filled[variant] as string;
+    const cacheKey = text.trim();
+    let pending = answerByText.get(cacheKey);
+    if (pending === undefined) {
+      pending = workerAnswer(ctx, text);
+      answerByText.set(cacheKey, pending);
+    }
+    return pending;
+  };
+
+  const answers: { A: AnswerRecord; B: AnswerRecord; C?: AnswerRecord; D?: AnswerRecord } = {
+    A: await answerVariant("A"),
+    B: await answerVariant("B"),
+  };
+  if (baseline !== undefined) answers.C = await answerVariant("C");
+  if (ablationText !== undefined) answers.D = await answerVariant("D");
+  record.answers = answers;
+  if (answers.A.error !== undefined) errors.push(`answer A: ${answers.A.error}`);
+  if (answers.B.error !== undefined) errors.push(`answer B: ${answers.B.error}`);
+  if (answers.C?.error !== undefined) errors.push(`answer C: ${answers.C.error}`);
+  if (answers.D?.error !== undefined) errors.push(`answer D: ${answers.D.error}`);
+
+  const pairFor = async (
+    oursText: string,
+    otherText: string,
+    oursAnswer: AnswerRecord,
+    otherAnswer: AnswerRecord,
+  ): Promise<PairResult | undefined> => {
+    if (oursAnswer.text === "" || otherAnswer.text === "") return undefined;
+    // Compare variant texts after trimming: identical means one answer, auto-tie, no judge call.
+    if (oursText.trim() === otherText.trim()) return autoTie();
+    return runPair(ctx, prompt.prompt, oursAnswer.text, otherAnswer.text);
+  };
+
+  const pairs: { vsA?: PairResult; vsC?: PairResult; vsD?: PairResult } = {};
+  const vsA = await pairFor(ours, prompt.prompt, answers.B, answers.A);
+  if (vsA !== undefined) {
+    pairs.vsA = vsA;
+    if (vsA.error !== undefined) errors.push(`judge B vs A: ${vsA.error}`);
+  }
+  if (baseline !== undefined && answers.C !== undefined) {
+    const vsC = await pairFor(ours, baseline, answers.B, answers.C);
+    if (vsC !== undefined) {
+      pairs.vsC = vsC;
+      if (vsC.error !== undefined) errors.push(`judge B vs C: ${vsC.error}`);
+    }
+  }
+  if (ablationText !== undefined && answers.D !== undefined) {
+    const vsD = await pairFor(ablationText, ours, answers.D, answers.B);
+    if (vsD !== undefined) {
+      pairs.vsD = vsD;
+      if (vsD.error !== undefined) errors.push(`judge D vs B: ${vsD.error}`);
+    }
+  }
+  record.pairs = pairs;
+
+  return record;
 }
 
 // ---------------------------------------------------------------------------
@@ -653,8 +1117,33 @@ export function countOutcomes(pairs: Array<PairResult | undefined>): Counts {
   return { win, tie, loss, total, errors, winRate: total === 0 ? 0 : win / total };
 }
 
-export function winStats(results: PromptResult[], key: "vsA" | "vsC" | "vsD"): Counts {
-  return countOutcomes(results.map((result) => result.pairs?.[key]));
+export function winStats(
+  results: PromptResult[],
+  key: "vsA" | "vsC" | "vsD",
+  options: { nonIdentical?: boolean } = {},
+): Counts {
+  return countOutcomes(pairList(results, key, options.nonIdentical === true));
+}
+
+/** Number of pairs auto-tied because both variants were identical after trimming. */
+export function identicalPairCount(results: PromptResult[], key: "vsA" | "vsC" | "vsD"): number {
+  let count = 0;
+  for (const result of results) {
+    if (result.pairs?.[key]?.identical === true) count += 1;
+  }
+  return count;
+}
+
+function pairList(
+  results: PromptResult[],
+  key: "vsA" | "vsC" | "vsD",
+  nonIdenticalOnly: boolean,
+): Array<PairResult | undefined> {
+  return results.map((result) => {
+    const pair = result.pairs?.[key];
+    if (nonIdenticalOnly && pair?.identical === true) return undefined;
+    return pair;
+  });
 }
 
 /** Win rate with ties counted as half a win. */
@@ -664,10 +1153,16 @@ export function winRateWithTies(counts: Counts): number {
 }
 
 /** One value per decided prompt: win = 1, tie = 0.5, loss = 0. Undecided prompts are skipped. */
-export function outcomeValues(results: PromptResult[], key: "vsA" | "vsC" | "vsD"): number[] {
+export function outcomeValues(
+  results: PromptResult[],
+  key: "vsA" | "vsC" | "vsD",
+  options: { nonIdentical?: boolean } = {},
+): number[] {
   const values: number[] = [];
   for (const result of results) {
-    const outcome = result.pairs?.[key]?.outcome;
+    const pair = result.pairs?.[key];
+    if (options.nonIdentical === true && pair?.identical === true) continue;
+    const outcome = pair?.outcome;
     if (outcome === "win") values.push(1);
     else if (outcome === "tie") values.push(0.5);
     else if (outcome === "loss") values.push(0);
@@ -776,10 +1271,12 @@ export function intentStats(results: PromptResult[]): IntentStats {
     bKept: 0,
     bFailures: [],
     bErrors: [],
+    bQualityAdditions: [],
     cChecked: 0,
     cKept: 0,
     cFailures: [],
     cErrors: [],
+    cQualityAdditions: [],
   };
   for (const result of results) {
     if (result.trivial) continue;
@@ -790,6 +1287,9 @@ export function intentStats(results: PromptResult[]): IntentStats {
         stats.bChecked += 1;
         if (intentKept(b.verdict)) stats.bKept += 1;
         else stats.bFailures.push(result.id);
+        for (const addition of b.verdict.quality_additions ?? []) {
+          stats.bQualityAdditions.push(`${result.id}: ${addition}`);
+        }
       } else {
         stats.bErrors.push(result.id);
       }
@@ -801,6 +1301,9 @@ export function intentStats(results: PromptResult[]): IntentStats {
         stats.cChecked += 1;
         if (intentKept(c.verdict)) stats.cKept += 1;
         else stats.cFailures.push(result.id);
+        for (const addition of c.verdict.quality_additions ?? []) {
+          stats.cQualityAdditions.push(`${result.id}: ${addition}`);
+        }
       } else {
         stats.cErrors.push(result.id);
       }
@@ -904,6 +1407,11 @@ function formatRatio(value: number | undefined): string {
   return `${value.toFixed(2)}×`;
 }
 
+function formatQuality(items: string[]): string {
+  if (items.length === 0) return "none";
+  return `${items.length} — ${items.join("; ")}`;
+}
+
 export function renderSummary(input: SummaryInput): string {
   const { label, date, models, selfGrading, results, allCardIds } = input;
   const set = input.set ?? "all";
@@ -972,8 +1480,10 @@ export function renderSummary(input: SummaryInput): string {
   lines.push(
     `- B intent failures: ${intent.bFailures.length > 0 ? intent.bFailures.join(", ") : "none"}`,
   );
+  lines.push(`- B quality additions (not failures): ${formatQuality(intent.bQualityAdditions)}`);
   if (intent.bErrors.length > 0) lines.push(`- B judge errors: ${intent.bErrors.join(", ")}`);
   if (intent.cFailures.length > 0) lines.push(`- C intent failures: ${intent.cFailures.join(", ")}`);
+  lines.push(`- C quality additions (not failures): ${formatQuality(intent.cQualityAdditions)}`);
   if (intent.cErrors.length > 0) lines.push(`- C judge errors: ${intent.cErrors.join(", ")}`);
   lines.push("");
 
@@ -1006,10 +1516,19 @@ export function renderSummary(input: SummaryInput): string {
   for (const comparison of comparisons) {
     const counts = winStats(results, comparison.key);
     const values = outcomeValues(results, comparison.key);
+    const identical = identicalPairCount(results, comparison.key);
+    const nonIdentical = winStats(results, comparison.key, { nonIdentical: true });
+    const nonIdenticalValues = outcomeValues(results, comparison.key, { nonIdentical: true });
     lines.push(
       `${comparison.name}: ${counts.win} win / ${counts.tie} tie / ${counts.loss} loss — win rate ${formatRate(
         winRateWithTies(counts),
       )} (ties as half), 95% CI ${formatInterval(bootstrapMeanCI(values))}, n=${counts.total}, ${counts.errors} error(s)`,
+    );
+    lines.push(`  - ${identical} identical (auto-tie)`);
+    lines.push(
+      `  - non-identical: ${nonIdentical.win} win / ${nonIdentical.tie} tie / ${nonIdentical.loss} loss — win rate ${formatRate(
+        winRateWithTies(nonIdentical),
+      )} (ties as half), 95% CI ${formatInterval(bootstrapMeanCI(nonIdenticalValues))}, n=${nonIdentical.total}`,
     );
   }
   lines.push("");
