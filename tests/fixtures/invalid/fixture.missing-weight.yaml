@@ -1,0 +1,16 @@
+id: fixture.missing-weight
+title: Missing weight field
+title_zh: 缺少权重
+source:
+  name: "fixture"
+  url: "https://example.com/fixture"
+  license: MIT
+task_types: [coding]
+when: "A request exists."
+skip_when: "Never."
+add: "Do the thing."
+add_zh: "做这件事。"
+guard: "Do not overreach."
+example:
+  before: "写点代码"
+  after: "写点代码，并验证。"

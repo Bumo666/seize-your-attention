@@ -1,0 +1,22 @@
+id: fixture.refactor-safety
+title: Keep the public behavior stable
+title_zh: 重构保持外部行为不变
+source:
+  name: "pstack /blast-radius (fixture)"
+  url: "https://github.com/backnotprop/pstack/blob/main/skills/blast-radius/SKILL.md"
+  license: MIT
+task_types: [refactor, coding]
+when: >
+  The prompt asks to restructure existing code that other code already depends on.
+skip_when: >
+  The code is a throwaway draft or the user explicitly allows breaking changes.
+add: >
+  Keep the public interfaces and observable behavior unchanged, and list what could break.
+add_zh: >
+  保持公开接口和可观察行为不变，并列出可能受影响的地方。
+guard: >
+  Do not quietly change behavior, naming, or public APIs beyond the requested refactor.
+example:
+  before: "帮我把这个模块重构一下"
+  after: "帮我把这个模块重构一下。保持公开接口和行为不变，并列出可能受影响、需要回归验证的地方。"
+weight: 3

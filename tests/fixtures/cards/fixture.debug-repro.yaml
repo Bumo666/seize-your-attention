@@ -1,0 +1,22 @@
+id: fixture.debug-repro
+title: Reproduce the failure first
+title_zh: 先稳定复现问题
+source:
+  name: "pstack /reproduce-and-fix-issues (fixture)"
+  url: "https://github.com/backnotprop/pstack/blob/main/automations/benny/skills/reproduce-and-fix-issues/SKILL.md"
+  license: MIT
+task_types: [debugging]
+when: >
+  The prompt reports an error or crash without a reliable way to reproduce it.
+skip_when: >
+  The user already provided a failing command, test case, or stack trace.
+add: >
+  First give the smallest command or test that reproduces the failure reliably, then fix it.
+add_zh: >
+  先给出能稳定复现失败的最小命令或测试，再动手修复。
+guard: >
+  Do not guess at a fix before the failure can be reproduced.
+example:
+  before: "程序跑不起来，帮我看看"
+  after: "程序跑不起来，帮我看看。先给一个能稳定复现错误的最小命令，再定位原因并修复。"
+weight: 3

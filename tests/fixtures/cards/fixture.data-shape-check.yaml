@@ -1,0 +1,22 @@
+id: fixture.data-shape-check
+title: Check the data shape first
+title_zh: 先核对数据结构
+source:
+  name: "pstack /sharpen (fixture)"
+  url: "https://github.com/backnotprop/pstack/blob/main/skills/sharpen/SKILL.md"
+  license: MIT
+task_types: [data]
+when: >
+  The prompt asks to clean, merge, or analyze tabular data.
+skip_when: >
+  The request already includes sample rows or a schema.
+add: >
+  Before transforming anything, print the column names, row count, and a couple of sample rows.
+add_zh: >
+  动手处理前，先打印列名、行数和两三行样例数据。
+guard: >
+  Do not silently drop rows or columns; report anything excluded.
+example:
+  before: "帮我把这几个 CSV 合在一起"
+  after: "帮我把这几个 CSV 合在一起。先打印各文件的列名、行数和样例行，合并后报告有没有丢行。"
+weight: 2

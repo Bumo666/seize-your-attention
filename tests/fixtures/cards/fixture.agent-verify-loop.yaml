@@ -1,0 +1,22 @@
+id: fixture.agent-verify-loop
+title: Let the agent verify its own work
+title_zh: 让代理自己验证结果
+source:
+  name: "pstack /architect (fixture)"
+  url: "https://github.com/backnotprop/pstack/blob/main/skills/architect/SKILL.md"
+  license: MIT
+task_types: [agent, coding]
+when: >
+  The user asks an agent, workflow, or automation to make changes on their behalf.
+skip_when: >
+  The task is a one-off question with no changes to make.
+add: >
+  After each change, verify the result with a command or check before reporting back.
+add_zh: >
+  每次改动后用命令或检查验证结果，再汇报完成情况。
+guard: >
+  Do not let the agent push, merge, or deploy anything without the user asking.
+example:
+  before: "帮我搭一个自动修 CI 的 agent 工作流"
+  after: "帮我搭一个自动修 CI 的 agent 工作流，每一步改完后先跑验证再汇报，不要自己合并或发布。"
+weight: 2

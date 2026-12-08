@@ -1,0 +1,22 @@
+id: fixture.refactor-tests-first
+title: Check the safety net first
+title_zh: 先确认测试网兜底
+source:
+  name: "pstack /tdd (fixture)"
+  url: "https://github.com/backnotprop/pstack/blob/main/skills/tdd/SKILL.md"
+  license: MIT
+task_types: [refactor]
+when: >
+  A refactor is requested for code that may be covered by tests.
+skip_when: >
+  The project has no tests, or the user says not to touch test setup.
+add: >
+  State which existing tests cover the code before changing it, and run them afterwards.
+add_zh: >
+  改动前说明哪些现有测试覆盖这段代码，改完后再运行它们。
+guard: >
+  Do not delete or weaken tests to make a refactor pass.
+example:
+  before: "重构这个函数，逻辑太乱了"
+  after: "重构这个函数，逻辑太乱了。先指出覆盖它的现有测试，改完后运行这些测试确认通过。"
+weight: 2

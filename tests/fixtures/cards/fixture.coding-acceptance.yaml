@@ -1,0 +1,22 @@
+id: fixture.coding-acceptance
+title: Ask for a concrete acceptance check
+title_zh: 要求具体验收方式
+source:
+  name: "pstack /sharpen (fixture)"
+  url: "https://github.com/backnotprop/pstack/blob/main/skills/sharpen/SKILL.md"
+  license: MIT
+task_types: [coding]
+when: >
+  A coding request asks for working code but never states how the result will be checked.
+skip_when: >
+  The request already names a test, a demo, or another concrete check.
+add: >
+  Before finishing, run one small example and show the output that proves the code works.
+add_zh: >
+  完成前跑一个小样例，并展示能证明代码可用的输出。
+guard: >
+  Do not add features or change the goal just to make it easier to demonstrate.
+example:
+  before: "帮我写个脚本把这些 CSV 合并"
+  after: "帮我写个脚本把这些 CSV 合并。完成前用两个小样例文件跑一遍，贴出合并后的行数核对。"
+weight: 3

@@ -1,0 +1,22 @@
+id: fixture.general-ask-goal
+title: Name the goal and audience
+title_zh: 先说清目标和读者
+source:
+  name: "pstack /sharpen (fixture)"
+  url: "https://github.com/backnotprop/pstack/blob/main/skills/sharpen/SKILL.md"
+  license: MIT
+task_types: [general]
+when: >
+  A vague request never says who will read or use the result.
+skip_when: >
+  The request already states the audience, format, or success criteria.
+add: >
+  Ask who the result is for and what good looks like before starting.
+add_zh: >
+  动手前先问清结果给谁用、做到什么程度算好。
+guard: >
+  Do not invent an audience or pick a direction for the user.
+example:
+  before: "帮我弄个方案"
+  after: "帮我弄个方案。动手前先跟我确认这份方案给谁看、要解决到什么程度。"
+weight: 1

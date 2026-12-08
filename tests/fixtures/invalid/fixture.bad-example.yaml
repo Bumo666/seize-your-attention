@@ -1,0 +1,15 @@
+id: fixture.bad-example
+title: Example is not a mapping
+title_zh: 示例格式错误
+source:
+  name: "fixture"
+  url: "https://example.com/fixture"
+  license: MIT
+task_types: [coding]
+when: "A request exists."
+skip_when: "Never."
+add: "Do the thing."
+add_zh: "做这件事。"
+guard: "Do not overreach."
+example: "just a string"
+weight: 2

@@ -1,0 +1,22 @@
+id: fixture.research-sources
+title: Attach a source to each claim
+title_zh: 每个结论都附来源
+source:
+  name: "pstack /technical-writing (fixture)"
+  url: "https://github.com/backnotprop/pstack/blob/main/skills/technical-writing/SKILL.md"
+  license: MIT
+task_types: [research]
+when: >
+  The prompt asks for a summary, literature review, or research plan.
+skip_when: >
+  The user explicitly wants an opinion piece without citations.
+add: >
+  Attach a source link to every factual claim and mark anything you could not verify.
+add_zh: >
+  每个事实性结论都附来源链接，无法核实的部分明确标注。
+guard: >
+  Do not invent citations or present guesses as established findings.
+example:
+  before: "帮我总结一下这个方向的研究现状"
+  after: "帮我总结一下这个方向的研究现状。每个结论附来源链接，没有把握的地方注明存疑。"
+weight: 2

@@ -1,0 +1,44 @@
+// Shared card shape. Mirrors docs/card-spec.md. Keep this folder free of Node APIs.
+
+export const TASK_TYPES = [
+  "coding",
+  "debugging",
+  "refactor",
+  "research",
+  "data",
+  "writing",
+  "design",
+  "learning",
+  "agent",
+  "general",
+] as const;
+
+export type TaskType = (typeof TASK_TYPES)[number];
+
+export type CardLicense = "MIT" | "anthropic-paraphrase";
+
+export interface CardSource {
+  name: string;
+  url: string;
+  license: CardLicense;
+}
+
+export interface CardExample {
+  before: string;
+  after: string;
+}
+
+export interface Card {
+  id: string;
+  title: string;
+  title_zh: string;
+  source: CardSource;
+  task_types: TaskType[];
+  when: string;
+  skip_when: string;
+  add: string;
+  add_zh: string;
+  guard: string;
+  example: CardExample;
+  weight: 1 | 2 | 3;
+}
