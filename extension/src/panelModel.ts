@@ -23,6 +23,10 @@ export interface PanelModel {
   additions: PanelAddition[];
   message: string;
   showSettingsLink: boolean;
+  /** Set when the result came from demo mode; the panel shows a "mock" badge. */
+  mock?: boolean;
+  /** Offer the "Try mock mode" button (shown when no API key is set). */
+  offerMock?: boolean;
 }
 
 export interface FriendlyError {

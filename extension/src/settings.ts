@@ -16,6 +16,8 @@ export interface Settings {
   maxCards: number;
   reasoningEffort: ReasoningEffort;
   mode: Mode;
+  /** Demo mode: answer from local cards only — no network, no key, no AI call. */
+  mock: boolean;
 }
 
 export const SETTINGS_STORAGE_KEY = "sya.settings";
@@ -29,6 +31,7 @@ export const DEFAULT_SETTINGS: Settings = {
   maxCards: 3,
   reasoningEffort: "low",
   mode: "ask",
+  mock: false,
 };
 
 export function sanitizeSettings(raw: unknown): Settings {
@@ -57,7 +60,9 @@ export function sanitizeSettings(raw: unknown): Settings {
   const rawMode = data.mode;
   const mode = MODES.includes(rawMode as Mode) ? (rawMode as Mode) : DEFAULT_SETTINGS.mode;
 
-  return { baseUrl, apiKey, model, maxCards, reasoningEffort, mode };
+  const mock = typeof data.mock === "boolean" ? data.mock : DEFAULT_SETTINGS.mock;
+
+  return { baseUrl, apiKey, model, maxCards, reasoningEffort, mode, mock };
 }
 
 export async function loadSettings(): Promise<Settings> {

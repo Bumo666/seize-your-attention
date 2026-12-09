@@ -71,6 +71,21 @@
         font-size: 12px;
         font-weight: 400;
       }
+      label.check {
+        display: flex;
+        align-items: flex-start;
+        gap: 8px;
+      }
+      label.check input[type="checkbox"] {
+        width: auto;
+        margin: 3px 0 0;
+      }
+      .check-note {
+        margin: -8px 0 14px;
+        padding-left: 24px;
+        color: var(--muted);
+        font-size: 12px;
+      }
       input,
       select {
         display: block;
@@ -185,6 +200,11 @@
           </select>
           <span class="field-note" data-i18n="modeNote"></span>
         </label>
+        <label class="check">
+          <input id="mock" type="checkbox" />
+          <span data-i18n="mockMode"></span>
+        </label>
+        <p class="check-note" data-i18n="mockNote"></p>
         <label>
           <span data-i18n="maxCards"></span>
           <select id="maxCards"></select>

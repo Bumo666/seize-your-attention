@@ -24,6 +24,8 @@ export interface ElicitPanelModel {
   questions: ElicitQuestionView[];
   message: string;
   showSettingsLink: boolean;
+  /** Set when the result came from demo mode; the panel shows a "mock" badge. */
+  mock?: boolean;
 }
 
 export const ELICIT_LOADING_MESSAGE = "Asking…";

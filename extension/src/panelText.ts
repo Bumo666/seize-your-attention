@@ -53,6 +53,8 @@ export interface Labels {
   askDraftChanged: string;
   askBlocked: string;
   askBoxGone: string;
+  mockBadge: string;
+  tryMock: string;
 }
 
 const CJK = /[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]/;
@@ -111,6 +113,8 @@ const EN: Labels = {
   askDraftChanged: "Your draft changed — copy the composed prompt instead",
   askBlocked: "This site blocked the edit — copy the composed prompt instead",
   askBoxGone: "The text box is gone — copy the composed prompt instead",
+  mockBadge: "Mock · no AI call",
+  tryMock: "Try mock mode",
 };
 
 const ZH: Labels = {
@@ -163,6 +167,8 @@ const ZH: Labels = {
   askDraftChanged: "草稿已更改，请复制补充后的提示词",
   askBlocked: "这个网站挡住了写入，请复制补充后的提示词",
   askBoxGone: "输入框已经不在页面上了，请复制补充后的提示词",
+  mockBadge: "模拟模式 · 未调用 AI",
+  tryMock: "用模拟模式试试",
 };
 
 export function labelsFor(lang: Lang): Labels {
@@ -180,7 +186,8 @@ export function additionTag(addition: TagSource, lang: Lang): string {
   return addition.titleZh !== "" ? addition.titleZh : addition.title;
 }
 
-export function privacyLine(host: string, lang: Lang = "en"): string {
+export function privacyLine(host: string, lang: Lang = "en", mock = false): string {
+  if (mock) return lang === "zh" ? "模拟模式：不发送任何内容" : "Mock mode: nothing is sent";
   if (host === "") return "";
   return lang === "zh" ? `只发送到 ${host}` : `Sent only to ${host}`;
 }

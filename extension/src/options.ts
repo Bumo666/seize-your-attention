@@ -26,6 +26,8 @@ interface OptionsText {
   modeAsk: string;
   modeRewrite: string;
   modeNote: string;
+  mockMode: string;
+  mockNote: string;
   maxCards: string;
   reasoningEffort: string;
   effortAuto: string;
@@ -62,6 +64,8 @@ const EN: OptionsText = {
   modeAsk: "Ask — questions for the facts only you know (default)",
   modeRewrite: "Rewrite — classic one-shot rewrite",
   modeNote: "Ask keeps your words untouched and only appends your own answers.",
+  mockMode: "Mock mode (demo, no key, no AI call)",
+  mockNote: "When on, the shortcut only shows local sample questions and additions — no network, no key needed.",
   maxCards: "Max cards",
   reasoningEffort: "Reasoning effort",
   effortAuto: "Auto — let the model decide",
@@ -99,6 +103,8 @@ const ZH: OptionsText = {
   modeAsk: "提问 — 只问只有你知道的信息（默认）",
   modeRewrite: "改写 — 经典的一次性改写",
   modeNote: "提问模式不会改动你的原话，只在后面追加你自己的回答。",
+  mockMode: "使用模拟模式（演示用，无需密钥，不调用 AI）",
+  mockNote: "打开后，按快捷键只显示本地的示例问题和补充：不联网，也不需要密钥。",
   maxCards: "最多使用的卡片数",
   reasoningEffort: "推理强度（自动 / 低 / 中 / 高）",
   effortAuto: "自动 — 让模型决定",
@@ -161,6 +167,14 @@ function button(id: string): HTMLButtonElement {
   return element;
 }
 
+function checkbox(id: string): HTMLInputElement {
+  const element = byId(id);
+  if (!(element instanceof HTMLInputElement) || element.type !== "checkbox") {
+    throw new Error(`#${id} is not a checkbox`);
+  }
+  return element;
+}
+
 function setStatus(message: string, isError: boolean): void {
   const status = byId("status");
   status.textContent = message;
@@ -175,6 +189,7 @@ function readForm(): Settings {
     maxCards: Number(select("maxCards").value),
     reasoningEffort: select("reasoningEffort").value,
     mode: select("mode").value,
+    mock: checkbox("mock").checked,
   });
 }
 
@@ -201,7 +216,8 @@ async function save(event: SubmitEvent): Promise<void> {
     setStatus(text.required, true);
     return;
   }
-  if (!(await ensurePermission(settings.baseUrl))) return;
+  // Demo mode never talks to the endpoint, so it must not ask for host permission.
+  if (!settings.mock && !(await ensurePermission(settings.baseUrl))) return;
 
   await saveSettings(settings);
   setStatus(text.saved, false);
@@ -279,6 +295,7 @@ async function populate(): Promise<void> {
   maxCards.value = String(settings.maxCards);
   select("reasoningEffort").value = settings.reasoningEffort;
   select("mode").value = settings.mode;
+  checkbox("mock").checked = settings.mock;
   disarmClear();
 }
 

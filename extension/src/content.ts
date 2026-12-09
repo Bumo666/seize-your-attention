@@ -89,6 +89,7 @@ let undo: UndoState | null = null;
 let toastTimer: number | null = null;
 let apiHost = "";
 let privacyEl: HTMLElement | null = null;
+let mockOn = false;
 
 const loadWindow = window as Window & { [LOADED_FLAG]?: boolean };
 if (loadWindow[LOADED_FLAG] !== true) {
@@ -593,10 +594,12 @@ function refreshSettings(): void {
     .then((settings) => {
       mode = settings.mode;
       const host = hostFromBaseUrl(settings.baseUrl);
-      if (host === apiHost) return;
+      const mock = settings.mock === true;
+      if (host === apiHost && mock === mockOn) return;
       apiHost = host;
+      mockOn = mock;
       if (privacyEl !== null && privacyEl.isConnected) {
-        privacyEl.textContent = privacyLine(apiHost, lang);
+        privacyEl.textContent = privacyLine(apiHost, lang, mockOn);
       }
     })
     .catch(() => undefined);
@@ -615,6 +618,7 @@ function render(root: Ui, model: ShowModel, reason: FallbackReason | null): void
   brand.className = "sya-brand";
   brand.textContent = labels.productName;
   header.appendChild(brand);
+  if (model.mock === true) header.appendChild(mockBadge(labels));
   root.panel.appendChild(header);
 
   if (isElicit(model)) {
@@ -862,6 +866,9 @@ function renderError(root: Ui, model: ShowModel, labels: Labels): void {
   root.panel.appendChild(error);
 
   const buttons: HTMLElement[] = [];
+  if (!isElicit(model) && model.offerMock === true) {
+    buttons.push(button(labels.tryMock, "sya-btn sya-btn-primary", enableMockMode));
+  }
   if (model.showSettingsLink) {
     buttons.push(
       button(labels.openSettings, "sya-btn sya-btn-primary", () => {
@@ -871,6 +878,17 @@ function renderError(root: Ui, model: ShowModel, labels: Labels): void {
   }
   buttons.push(dismissButton(labels));
   root.panel.appendChild(footer(buttons, labels.dismissHint));
+}
+
+function mockBadge(labels: Labels): HTMLElement {
+  const badge = document.createElement("span");
+  badge.className = "sya-mock-badge";
+  badge.textContent = labels.mockBadge;
+  return badge;
+}
+
+function enableMockMode(): void {
+  void chrome.runtime.sendMessage({ type: "sya:enable-mock" }).catch(() => undefined);
 }
 
 function notice(reason: FallbackReason, labels: Labels, asked: boolean): HTMLElement {
@@ -930,7 +948,7 @@ function footer(buttons: HTMLElement[], hint: string): HTMLElement {
 
   const privacy = document.createElement("div");
   privacy.className = "sya-privacy";
-  privacy.textContent = privacyLine(apiHost, lang);
+  privacy.textContent = privacyLine(apiHost, lang, mockOn);
   privacyEl = privacy;
   container.appendChild(privacy);
 

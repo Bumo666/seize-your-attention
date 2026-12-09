@@ -12,6 +12,7 @@
     "test": "vitest run",
     "typecheck": "tsc",
     "sya": "node src/cli/sya.ts",
+    "demo": "node scripts/demo-server.ts",
     "test:e2e": "npm run build:ext && node tests/e2e/extension.e2e.mjs"
   },
   "keywords": [],

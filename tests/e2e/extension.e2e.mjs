@@ -11,6 +11,7 @@ import path from "node:path";
 const root = path.resolve(import.meta.dirname, "../..");
 const shotDir = process.argv[2] ?? fs.mkdtempSync(path.join(os.tmpdir(), "sya-e2e-shots-"));
 fs.mkdirSync(shotDir, { recursive: true });
+const DEMO_HTML = fs.readFileSync(path.join(root, "demo", "index.html"), "utf8");
 
 // ---- fake model server + test page ----
 let modelCalls = 0;
@@ -64,6 +65,11 @@ const server = http.createServer((req, res) => {
     });
     return;
   }
+  if (req.method === "GET" && (req.url === "/demo" || req.url === "/demo/")) {
+    res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+    res.end(DEMO_HTML);
+    return;
+  }
   res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
   res.end(PAGE);
 });
@@ -94,13 +100,13 @@ const check = (name, ok, detail = "") => {
 
 try {
   const sw = context.serviceWorkers()[0] ?? (await context.waitForEvent("serviceworker"));
-  const setSettings = (apiKey, mode = "rewrite") =>
+  const setSettings = (apiKey, mode = "rewrite", mock = false) =>
     sw.evaluate(
-      ([b, k, m]) =>
+      ([b, k, m, demo]) =>
         chrome.storage.local.set({
-          "sya.settings": { baseUrl: b, apiKey: k, model: "fake", maxCards: 3, mode: m },
+          "sya.settings": { baseUrl: b, apiKey: k, model: "fake", maxCards: 3, mode: m, mock: demo },
         }),
-      [`${base}/v1`, apiKey, mode],
+      [`${base}/v1`, apiKey, mode, mock],
     );
   await setSettings("test-key");
 
@@ -460,10 +466,86 @@ try {
     "options page has the ask / rewrite mode",
     (await options.locator("#mode option").count()) === 2 && (await options.inputValue("#mode")) === "ask",
   );
+  check("options page has the mock toggle, off by default", (await options.locator("#mock").count()) === 1 && !(await options.isChecked("#mock")));
   await options.screenshot({ path: path.join(shotDir, "14-options-light.png") });
   await options.emulateMedia({ colorScheme: "dark" });
   await options.screenshot({ path: path.join(shotDir, "15-options-dark.png") });
   await options.close();
+
+  // ---- mock mode: no key, no AI call ----
+  const beforeMock = modelCalls;
+  const mockRough = "帮我写一个 Python 脚本，把文件夹里的图片批量压缩一下";
+
+  // (d) no key + mock off: the panel offers "Try mock mode"
+  await setSettings("", "ask", false);
+  await page.goto(base);
+  await page.bringToFront();
+  await page.fill("#ta", mockRough);
+  await page.click("#ta");
+  await trigger();
+  await waitPanel("用模拟模式试试");
+  check("no-key panel offers Try mock mode", (await panelText()).includes("用模拟模式试试"), (await panelText()).slice(0, 160));
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: path.join(shotDir, "23-no-key-try-mock.png") });
+
+  // clicking the button switches mock on and runs the ask flow with no key
+  await page.locator("button", { hasText: "用模拟模式试试" }).click();
+  await waitPanel("模拟模式 · 未调用 AI");
+  check("mock ask shows the badge", (await panelText()).includes("模拟模式 · 未调用 AI"));
+  const mockQuestionCount = await page.locator(".sya-question").count();
+  check("mock ask shows 2 questions", mockQuestionCount === 2, String(mockQuestionCount));
+
+  // (a) type an answer, then Ctrl+Enter inserts the original + "补充：…。"
+  await page.locator("input.sya-input").first().fill("压缩到 500KB 以内");
+  await page.keyboard.press("Control+Enter");
+  await page.waitForTimeout(300);
+  const mockInserted = await page.inputValue("#ta");
+  check(
+    "mock ask inserts original + 补充：…。",
+    mockInserted.startsWith(mockRough) && mockInserted.includes("补充：压缩到 500KB 以内。"),
+    mockInserted,
+  );
+  await page.screenshot({ path: path.join(shotDir, "24-mock-ask-inserted.png") });
+  await page.keyboard.press("Control+z");
+  await page.waitForTimeout(300);
+  check("Ctrl+Z restores the original after a mock insert", (await page.inputValue("#ta")) === mockRough, await page.inputValue("#ta"));
+
+  // (b) rewrite mock: accept appends card advice, undo restores the original
+  await setSettings("", "rewrite", true);
+  const mockRewriteRough = "帮我重构这个 C++ 项目";
+  await page.fill("#ta", mockRewriteRough);
+  await page.click("#ta");
+  await trigger();
+  await waitPanel("模拟模式 · 未调用 AI");
+  await page.keyboard.press("Enter");
+  await page.waitForTimeout(300);
+  const mockAccepted = await page.inputValue("#ta");
+  check(
+    "mock rewrite accept appends card advice",
+    mockAccepted.startsWith(mockRewriteRough) && mockAccepted !== mockRewriteRough,
+    mockAccepted,
+  );
+  await page.screenshot({ path: path.join(shotDir, "25-mock-rewrite-accepted.png") });
+  await page.keyboard.press("Control+z");
+  await page.waitForTimeout(300);
+  check("Ctrl+Z restores the original after a mock rewrite", (await page.inputValue("#ta")) === mockRewriteRough, await page.inputValue("#ta"));
+
+  // (c) mock mode never reaches the fake model server
+  check("mock mode sends no model request", modelCalls === beforeMock, `calls ${modelCalls - beforeMock}`);
+
+  // demo page with the mock ask panel (screenshot for the docs)
+  await setSettings("", "ask", true);
+  await page.goto(`${base}/demo`);
+  await page.bringToFront();
+  await page.click("#prompt");
+  await page.keyboard.insertText(mockRough);
+  await trigger();
+  await waitPanel("模拟模式 · 未调用 AI");
+  const demoQuestions = await page.locator(".sya-question").count();
+  check("demo page mock ask shows 2 questions", demoQuestions === 2, String(demoQuestions));
+  check("demo page shows the instruction text", (await page.textContent("body")).includes("Alt"));
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: path.join(shotDir, "26-demo-mock-ask.png") });
 } catch (error) {
   check("no unexpected error", false, String(error));
 } finally {

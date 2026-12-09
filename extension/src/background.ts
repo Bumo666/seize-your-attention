@@ -8,9 +8,11 @@ import type { ChatConfig } from "../../src/core/llm.ts";
 import type { Card, IntakeCard } from "../../src/core/types.ts";
 import { buildElicitModel } from "./elicitPanel.ts";
 import type { ElicitPanelModel } from "./elicitPanel.ts";
+import { mockElicit, mockRewrite } from "./mock.ts";
 import { buildPanelModel, errorPanelModel } from "./panelModel.ts";
 import type { PanelModel } from "./panelModel.ts";
-import { loadSettings } from "./settings.ts";
+import { loadSettings, saveSettings } from "./settings.ts";
+import type { Settings } from "./settings.ts";
 
 const COMMAND_NAME = "rewrite-prompt";
 const BLOCKED_URL = /^(chrome|edge|about|devtools|chrome-extension|moz-extension|view-source):/i;
@@ -89,8 +91,17 @@ async function runRewrite(): Promise<void> {
   if (response === null || !response.ok || response.text === undefined) return;
 
   const settings = await loadSettings();
+
+  if (settings.mock) {
+    await runMock(tab.id, requestId, response.text, settings);
+    return;
+  }
+
   if (settings.apiKey === "" || settings.baseUrl === "" || settings.model === "") {
-    await showInTab(tab.id, requestId, errorPanelModel("No API key yet — add one in Settings."));
+    await showInTab(tab.id, requestId, {
+      ...errorPanelModel("No API key yet — add one in Settings."),
+      offerMock: true,
+    });
     return;
   }
 
@@ -152,6 +163,45 @@ async function runRewrite(): Promise<void> {
   }
 }
 
+// Demo mode: build the result from the local cards. No fetch, no key, no host permission.
+async function runMock(
+  tabId: number,
+  requestId: string,
+  text: string,
+  settings: Settings,
+): Promise<void> {
+  if (settings.mode === "rewrite") {
+    let cards: Card[];
+    try {
+      cards = await loadCards();
+    } catch {
+      await showInTab(
+        tabId,
+        requestId,
+        errorPanelModel("The card library could not be loaded. Reload the extension and try again."),
+      );
+      return;
+    }
+    const model: PanelModel = { ...buildPanelModel(mockRewrite(text, cards), cards), mock: true };
+    await showInTab(tabId, requestId, model);
+    return;
+  }
+
+  let intake: IntakeCard[];
+  try {
+    intake = await loadIntake();
+  } catch {
+    await showInTab(
+      tabId,
+      requestId,
+      errorPanelModel("The card library could not be loaded. Reload the extension and try again."),
+    );
+    return;
+  }
+  const model: ElicitPanelModel = { ...buildElicitModel(mockElicit(text, intake), intake, text), mock: true };
+  await showInTab(tabId, requestId, model);
+}
+
 // Test hook for the end-to-end browser test (tests/e2e). Only reachable from this service worker's own context.
 (globalThis as { __syaRunRewrite?: () => Promise<void> }).__syaRunRewrite = runRewrite;
 
@@ -161,12 +211,23 @@ chrome.commands.onCommand.addListener((command) => {
 
 chrome.runtime.onMessage.addListener(
   (message: unknown, _sender, sendResponse: (response?: unknown) => void) => {
-    if (
-      typeof message === "object" &&
-      message !== null &&
-      (message as { type?: unknown }).type === "sya:open-options"
-    ) {
+    const type =
+      typeof message === "object" && message !== null
+        ? (message as { type?: unknown }).type
+        : undefined;
+
+    if (type === "sya:open-options") {
       void chrome.runtime.openOptionsPage().catch(() => undefined);
+      sendResponse({ ok: true });
+      return;
+    }
+
+    if (type === "sya:enable-mock") {
+      void (async () => {
+        const settings = await loadSettings();
+        await saveSettings({ ...settings, mock: true });
+        await runRewrite();
+      })();
       sendResponse({ ok: true });
     }
   },

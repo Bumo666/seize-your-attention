@@ -426,8 +426,8 @@ describe("panel wording", () => {
 
   it("uses no ASCII letters in Chinese labels except the product name and key names", () => {
     for (const [key, value] of Object.entries(labelsFor("zh"))) {
-      // Chinese users call these keys by their English names; everything else must be Chinese.
-      const withoutProductName = key === "productName" ? "" : value.replace(/(Tab|Esc|Ctrl)/g, "");
+      // Chinese users call these keys and "AI" by their English names; everything else must be Chinese.
+      const withoutProductName = key === "productName" ? "" : value.replace(/(Tab|Esc|Ctrl|AI)/g, "");
       expect(withoutProductName, key).not.toMatch(/[A-Za-z]/);
     }
   });
