@@ -51,8 +51,8 @@ describe("compose", () => {
 
   it("leaves the original alone when every answer is empty", () => {
     const questions = [q("q1", "数据库是 {answer}。")];
-    expect(compose("  keep   this  ", questions, {})).toBe("  keep   this.");
-    expect(compose("  keep   this  ", questions, { q1: "" })).toBe("  keep   this.");
+    expect(compose("  keep   this  ", questions, {})).toBe("  keep   this  ");
+    expect(compose("  keep   this  ", questions, { q1: "" })).toBe("  keep   this  ");
   });
 
   it("outputs only the answered sentences when the original is empty", () => {

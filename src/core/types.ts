@@ -15,7 +15,7 @@ export const TASK_TYPES = [
 
 export type TaskType = (typeof TASK_TYPES)[number];
 
-export type CardLicense = "MIT" | "anthropic-paraphrase";
+export type CardLicense = "MIT" | "anthropic-paraphrase" | "original";
 
 export interface CardSource {
   name: string;
@@ -50,5 +50,19 @@ export interface Card {
   add_zh: string;
   guard: string;
   example: CardExample;
+  weight: 1 | 2 | 3;
+}
+
+// Intake card (elicit mode): one fact an expert asks for before starting. See docs/card-spec.md.
+export interface IntakeCard {
+  id: string;
+  title: string;
+  title_zh: string;
+  source: CardSource;
+  task_types: TaskType[];
+  ask: string;
+  ask_zh: string;
+  why: string;
+  skip_when: string;
   weight: 1 | 2 | 3;
 }

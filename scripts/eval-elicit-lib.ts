@@ -313,8 +313,9 @@ export interface HiddenFacts {
   key: number[];
 }
 
-export type Variant = "A" | "B" | "C" | "D" | "O";
-export type ComparisonKey = "vsA" | "vsC" | "vsD" | "vsO";
+/** N = a second, independent worker sample of A (noise floor). */
+export type Variant = "A" | "B" | "C" | "D" | "O" | "N";
+export type ComparisonKey = "vsA" | "vsC" | "vsD" | "vsO" | "vsN";
 export type AskedVariant = "B" | "C" | "D";
 
 export interface QuestionRecord {
@@ -485,11 +486,12 @@ async function answerQuestions(
   return { records, composed: compose(original, questions, answers), errors };
 }
 
-async function workerAnswer(ctx: ElicitRunContext, text: string): Promise<AnswerRecord> {
+async function workerAnswer(ctx: ElicitRunContext, text: string, salt?: string): Promise<AnswerRecord> {
   const started = Date.now();
   const base: ChatConfig = { ...ctx.models.worker, temperature: 0.3, maxTokens: WORKER_MAX_TOKENS };
   const attempt = async (config: ChatConfig): Promise<string> => {
-    const reply = await cachedCall(ctx.cache, { config, system: WORKER_SYSTEM, user: text }, (raw) => raw, ctx.chat);
+    const call = { config, system: WORKER_SYSTEM, user: text, ...(salt === undefined ? {} : { salt }) };
+    const reply = await cachedCall(ctx.cache, call, (raw) => raw, ctx.chat);
     if (reply.content.trim() === "") throw new Error("worker returned an empty reply");
     return reply.content;
   };
@@ -556,10 +558,11 @@ async function compare(
   otherText: string,
   oursAnswer: AnswerRecord | undefined,
   otherAnswer: AnswerRecord | undefined,
+  forceJudge = false,
 ): Promise<ComparisonResult | undefined> {
   if (oursAnswer === undefined || otherAnswer === undefined) return undefined;
   if (oursAnswer.text === "" || otherAnswer.text === "") return undefined;
-  if (oursText.trim() === otherText.trim()) {
+  if (!forceJudge && oursText.trim() === otherText.trim()) {
     return {
       identical: true,
       reason: IDENTICAL_REASON,
@@ -721,6 +724,17 @@ export async function runElicitPrompt(
     comparisons.vsO = vsO;
     if (vsO.judges[0]?.error !== undefined) errors.push(`judge 1 O vs A: ${vsO.judges[0].error}`);
     if (vsO.judges[1]?.error !== undefined) errors.push(`judge 2 O vs A: ${vsO.judges[1].error}`);
+  }
+  // Noise floor: the same original answered twice, judged like any other pair.
+  const second = await workerAnswer(ctx, prompt.prompt, "resample-1");
+  result.variants.N = prompt.prompt;
+  answers.N = second;
+  if (second.error !== undefined) errors.push(`answer N: ${second.error}`);
+  const vsN = await compare(ctx, prompt.prompt, hidden.hidden, prompt.prompt, prompt.prompt, answers.N, answers.A, true);
+  if (vsN !== undefined) {
+    comparisons.vsN = vsN;
+    if (vsN.judges[0]?.error !== undefined) errors.push(`judge 1 A' vs A: ${vsN.judges[0].error}`);
+    if (vsN.judges[1]?.error !== undefined) errors.push(`judge 2 A' vs A: ${vsN.judges[1].error}`);
   }
   result.comparisons = comparisons;
 
@@ -957,6 +971,7 @@ const COMPARISON_LABELS: Record<ComparisonKey, string> = {
   vsC: "B vs C",
   vsD: "D vs B",
   vsO: "O vs A",
+  vsN: "A' vs A (noise: same prompt answered twice)",
 };
 
 export function renderSummary(input: ElicitSummaryInput): string {
@@ -972,6 +987,7 @@ export function renderSummary(input: ElicitSummaryInput): string {
   const comparisons: ComparisonKey[] = ["vsA", "vsC"];
   if (ablation) comparisons.push("vsD");
   comparisons.push("vsO");
+  if (results.some((result) => result.comparisons?.vsN !== undefined)) comparisons.push("vsN");
 
   const lines: string[] = [];
   lines.push(`# Eval run (v3 elicit): ${label}`, "");

@@ -392,3 +392,12 @@ describe("person answer clean-up", () => {
     expect(parsePersonAnswer('{"answer": "3.11", "fact": 0}').answer).toBe("3.11");
   });
 });
+
+describe("noise-floor sampling", () => {
+  it("a salted call gets its own cache key; unsalted keys are unchanged", async () => {
+    const { callKey } = await import("../scripts/eval-lib.ts");
+    const base = { config: { baseUrl: "http://x", apiKey: "k", model: "m" }, system: "s", user: "u" };
+    expect(callKey({ ...base, salt: "resample-1" })).not.toBe(callKey(base));
+    expect(callKey({ ...base, salt: undefined })).toBe(callKey(base));
+  });
+});

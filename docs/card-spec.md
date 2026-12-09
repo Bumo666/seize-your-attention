@@ -46,3 +46,40 @@ weight: 2                           # 1 = nice to have, 2 = usually helps, 3 = h
 4. **One idea per card.** If you need "and" to describe `add`, split it.
 5. `example.before` is a realistic rough prompt (mix Chinese and English across cards); `example.after` keeps the
    user's wording and only weaves in the card's `add`.
+
+---
+
+# Intake cards (v0.2, elicit mode)
+
+Work cards above describe how an expert **works**. Intake cards describe what an expert **asks first**: one fact that
+only the person knows and that changes what a correct answer looks like. Elicit mode uses only intake cards.
+Research behind them: `docs/research/2026-12-09-intake-research.md`.
+
+One card = one YAML file in `cards/intake/<id-without-prefix>.yaml`.
+
+```yaml
+id: intake.debugging.moment-of-failure   # intake.<task_type>.<kebab-name>, unique, = "intake." + file name
+title: What it is doing when it fails     # <= 8 words, English
+title_zh: 出错那一刻在做什么
+source:
+  name: "pstack bug-fix playbook, step 2"  # file/section it is distilled from
+  url: "https://github.com/backnotprop/pstack/blob/main/skills/poteto-mode/playbooks/bug-fix.md"
+  license: MIT                             # MIT | anthropic-paraphrase | original
+task_types: [debugging]                    # 1-3 from the fixed list
+ask: >                                     # English. The question as an expert would ask it, <= 15 words.
+  What is the program doing at the moment it fails?
+ask_zh: >                                  # 中文，<= 20 字
+  出错那一刻程序正在做什么？
+why: >                                     # English. What changes in a correct answer, one line.
+  Narrows the cause to one mechanism (erasing inside a loop vs reading past the end).
+skip_when: >                               # English. When the prompt already settles it or it doesn't matter.
+  A stack trace or the prompt already names the failing operation.
+weight: 3                                  # 3 = usually changes correctness, 2 = often, 1 = sometimes
+```
+
+Rules:
+1. Ask for **facts and observations**, never for the material itself ("paste your code") and never for the method.
+2. **The less-likely-answer test**: if the person gave the less likely answer, a correct answer must look different.
+   Otherwise it is a safe default the assistant states itself — no card.
+3. `license: original` only for items from our own eval analysis (keep them a minority); Anthropic sources are
+   paraphrased (no run of 8+ words copied).

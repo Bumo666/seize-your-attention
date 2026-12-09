@@ -150,6 +150,8 @@ export interface PreparedCall {
   config: ChatConfig;
   system: string;
   user: string;
+  /** Optional cache salt: a second independent sample of the same call (noise-floor runs). */
+  salt?: string;
 }
 
 export interface RunContext {
@@ -699,6 +701,7 @@ export function callKey(call: PreparedCall): string {
     reasoningEffort: call.config.reasoningEffort ?? null,
     system: call.system,
     user: call.user,
+    ...(call.salt === undefined ? {} : { salt: call.salt }),
   });
   return createHash("sha256").update(material).digest("hex");
 }

@@ -4,10 +4,9 @@ const CJK = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hang
 const TERMINAL = /[。！？.!?…]$/;
 
 // Pure and instant: the original text, untouched, plus one sentence per answered question.
+// Nothing answered → the original comes back byte-for-byte (no added full stop).
 export function compose(original: string, questions: Question[], answers: Record<string, string>): string {
   const cjk = CJK.test(original);
-  let base = original.replace(/\s+$/, "");
-  if (base !== "" && !TERMINAL.test(base)) base += cjk ? "。" : ".";
 
   const added: string[] = [];
   for (const question of questions) {
@@ -15,6 +14,10 @@ export function compose(original: string, questions: Question[], answers: Record
     if (answer === "") continue;
     added.push(fillSentence(question.sentence, answer));
   }
+  if (added.length === 0) return original;
+
+  let base = original.replace(/\s+$/, "");
+  if (base !== "" && !TERMINAL.test(base)) base += cjk ? "。" : ".";
 
   return [base, ...added].filter((part) => part !== "").join(cjk ? "" : " ");
 }

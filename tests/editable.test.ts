@@ -491,7 +491,7 @@ describe("preview", () => {
   });
 
   it("shows the untouched original while nothing is answered", () => {
-    expect(preview("帮我写个爬虫", questions, emptyAnswers(questions))).toBe("帮我写个爬虫。");
+    expect(preview("帮我写个爬虫", questions, emptyAnswers(questions))).toBe("帮我写个爬虫");
   });
 });
 
