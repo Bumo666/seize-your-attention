@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "26"
+          cache: npm
+      - run: npm ci
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Unit tests
+        run: npm test
+      - name: Build cards and extension
+        run: npm run build:ext
+      - name: End-to-end (real Chromium, fake model server, no API key)
+        run: |
+          npx playwright install --with-deps chromium
+          xvfb-run -a node tests/e2e/extension.e2e.mjs test-results/e2e
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: e2e-screenshots
+          path: test-results/e2e
+          if-no-files-found: ignore
