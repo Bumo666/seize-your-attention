@@ -4,13 +4,15 @@
 
 import { rewrite } from "../../src/core/rewrite.ts";
 import { elicit } from "../../src/core/elicit.ts";
-import type { ChatConfig } from "../../src/core/llm.ts";
 import type { Card, IntakeCard } from "../../src/core/types.ts";
+import { buildChatConfig } from "./chatConfig.ts";
 import { buildElicitModel } from "./elicitPanel.ts";
 import type { ElicitPanelModel } from "./elicitPanel.ts";
 import { mockElicit, mockRewrite } from "./mock.ts";
 import { buildPanelModel, errorPanelModel } from "./panelModel.ts";
 import type { PanelModel } from "./panelModel.ts";
+import { readPayloadFor } from "./readPayload.ts";
+import type { ReadPayload } from "./readPayload.ts";
 import { loadSettings, saveSettings } from "./settings.ts";
 import type { Settings } from "./settings.ts";
 
@@ -27,6 +29,38 @@ interface ReadResponse {
 
 let cardsPromise: Promise<Card[]> | null = null;
 let intakePromise: Promise<IntakeCard[]> | null = null;
+
+// One AbortController per tab: a new press (or an Esc) cancels the request still in flight,
+// so the person is never billed for a call they moved on from.
+const controllers = new Map<number, AbortController>();
+
+function beginRequest(tabId: number): AbortController {
+  controllers.get(tabId)?.abort();
+  const controller = new AbortController();
+  controllers.set(tabId, controller);
+  return controller;
+}
+
+function endRequest(tabId: number, controller: AbortController): void {
+  if (controllers.get(tabId) === controller) controllers.delete(tabId);
+}
+
+function cancelTab(tabId: number): void {
+  const controller = controllers.get(tabId);
+  if (controller === undefined) return;
+  controller.abort();
+  controllers.delete(tabId);
+}
+
+// The API key never needs to leave the trusted extension contexts.
+try {
+  const storage = chrome.storage.local as unknown as {
+    setAccessLevel?: (options: { accessLevel: string }) => Promise<void>;
+  };
+  void storage.setAccessLevel?.({ accessLevel: "TRUSTED_CONTEXTS" })?.catch(() => undefined);
+} catch {
+  // Older browsers without setAccessLevel: the content script no longer reads storage anyway.
+}
 
 function loadCards(): Promise<Card[]> {
   if (cardsPromise === null) {
@@ -58,8 +92,12 @@ function loadIntake(): Promise<IntakeCard[]> {
   return intakePromise;
 }
 
-async function readFromTab(tabId: number, requestId: string): Promise<ReadResponse | null> {
-  const message = { type: "sya:read", requestId };
+async function readFromTab(
+  tabId: number,
+  requestId: string,
+  settings: ReadPayload,
+): Promise<ReadResponse | null> {
+  const message = { type: "sya:read", requestId, settings };
   try {
     return (await chrome.tabs.sendMessage(tabId, message)) as ReadResponse;
   } catch {
@@ -81,45 +119,81 @@ async function showInTab(tabId: number, requestId: string, model: ShowModel): Pr
   }
 }
 
+function isAbort(error: unknown, controller: AbortController): boolean {
+  return (
+    controller.signal.aborted ||
+    (error instanceof Error && /aborted/i.test(error.message))
+  );
+}
+
 async function runRewrite(): Promise<void> {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   if (tab === undefined || tab.id === undefined) return;
   if (tab.url !== undefined && BLOCKED_URL.test(tab.url)) return;
 
-  const requestId = crypto.randomUUID();
-  const response = await readFromTab(tab.id, requestId);
-  if (response === null || !response.ok || response.text === undefined) return;
+  const tabId = tab.id;
+  const controller = beginRequest(tabId);
+  try {
+    const settings = await loadSettings();
+    if (controller.signal.aborted) return;
 
-  const settings = await loadSettings();
+    const requestId = crypto.randomUUID();
+    const response = await readFromTab(tabId, requestId, readPayloadFor(settings));
+    if (controller.signal.aborted) return;
+    if (response === null || !response.ok || response.text === undefined) return;
 
-  if (settings.mock) {
-    await runMock(tab.id, requestId, response.text, settings);
-    return;
-  }
+    if (settings.mock) {
+      await runMock(tabId, requestId, response.text, settings);
+      return;
+    }
 
-  if (settings.apiKey === "" || settings.baseUrl === "" || settings.model === "") {
-    await showInTab(tab.id, requestId, {
-      ...errorPanelModel("No API key yet — add one in Settings."),
-      offerMock: true,
-    });
-    return;
-  }
+    if (settings.apiKey === "" || settings.baseUrl === "" || settings.model === "") {
+      await showInTab(tabId, requestId, {
+        ...errorPanelModel("No API key yet — add one in Settings."),
+        offerMock: true,
+      });
+      return;
+    }
 
-  const config: ChatConfig = {
-    baseUrl: settings.baseUrl,
-    apiKey: settings.apiKey,
-    model: settings.model,
-    timeoutMs: 45000,
-    ...(settings.reasoningEffort === "auto" ? {} : { reasoningEffort: settings.reasoningEffort }),
-  };
+    const config = buildChatConfig(settings);
 
-  if (settings.mode === "rewrite") {
-    let cards: Card[];
+    if (settings.mode === "rewrite") {
+      let cards: Card[];
+      try {
+        cards = await loadCards();
+      } catch {
+        await showInTab(
+          tabId,
+          requestId,
+          errorPanelModel("The card library could not be loaded. Reload the extension and try again."),
+        );
+        return;
+      }
+
+      try {
+        const result = await rewrite(response.text, cards, config, {
+          maxCards: settings.maxCards,
+          signal: controller.signal,
+        });
+        if (controller.signal.aborted) return;
+        await showInTab(tabId, requestId, buildPanelModel(result, cards));
+      } catch (error) {
+        if (isAbort(error, controller)) return;
+        await showInTab(
+          tabId,
+          requestId,
+          errorPanelModel(error instanceof Error ? error.message : String(error)),
+        );
+      }
+      return;
+    }
+
+    let intake: IntakeCard[];
     try {
-      cards = await loadCards();
+      intake = await loadIntake();
     } catch {
       await showInTab(
-        tab.id,
+        tabId,
         requestId,
         errorPanelModel("The card library could not be loaded. Reload the extension and try again."),
       );
@@ -127,39 +201,22 @@ async function runRewrite(): Promise<void> {
     }
 
     try {
-      const result = await rewrite(response.text, cards, config, { maxCards: settings.maxCards });
-      await showInTab(tab.id, requestId, buildPanelModel(result, cards));
+      const result = await elicit(response.text, intake, config, {
+        maxQuestions: MAX_QUESTIONS,
+        signal: controller.signal,
+      });
+      if (controller.signal.aborted) return;
+      await showInTab(tabId, requestId, buildElicitModel(result, intake, response.text));
     } catch (error) {
+      if (isAbort(error, controller)) return;
       await showInTab(
-        tab.id,
+        tabId,
         requestId,
         errorPanelModel(error instanceof Error ? error.message : String(error)),
       );
     }
-    return;
-  }
-
-  let intake: IntakeCard[];
-  try {
-    intake = await loadIntake();
-  } catch {
-    await showInTab(
-      tab.id,
-      requestId,
-      errorPanelModel("The card library could not be loaded. Reload the extension and try again."),
-    );
-    return;
-  }
-
-  try {
-    const result = await elicit(response.text, intake, config, { maxQuestions: MAX_QUESTIONS });
-    await showInTab(tab.id, requestId, buildElicitModel(result, intake, response.text));
-  } catch (error) {
-    await showInTab(
-      tab.id,
-      requestId,
-      errorPanelModel(error instanceof Error ? error.message : String(error)),
-    );
+  } finally {
+    endRequest(tabId, controller);
   }
 }
 
@@ -210,7 +267,7 @@ chrome.commands.onCommand.addListener((command) => {
 });
 
 chrome.runtime.onMessage.addListener(
-  (message: unknown, _sender, sendResponse: (response?: unknown) => void) => {
+  (message: unknown, sender, sendResponse: (response?: unknown) => void) => {
     const type =
       typeof message === "object" && message !== null
         ? (message as { type?: unknown }).type
@@ -218,6 +275,13 @@ chrome.runtime.onMessage.addListener(
 
     if (type === "sya:open-options") {
       void chrome.runtime.openOptionsPage().catch(() => undefined);
+      sendResponse({ ok: true });
+      return;
+    }
+
+    if (type === "sya:cancel") {
+      const tabId = sender.tab?.id;
+      if (tabId !== undefined) cancelTab(tabId);
       sendResponse({ ok: true });
       return;
     }

@@ -10,6 +10,7 @@ export type EditableKind = "textarea" | "input" | "contenteditable";
 export interface EditableCandidate {
   tagName?: string | undefined;
   type?: string | undefined;
+  autocomplete?: string | null | undefined;
   isContentEditable?: boolean | undefined;
   parentElement?: EditableCandidate | null | undefined;
 }
@@ -20,10 +21,37 @@ export interface EditableTextSource extends EditableCandidate {
   textContent?: string | null | undefined;
 }
 
-const TEXT_INPUT_TYPES = new Set(["", "text", "search", "email", "url", "tel", "password"]);
+// Only free prose boxes. Passwords, email addresses, phone numbers, URLs and numbers are
+// personal data the person did not offer to the model, so they are never read or written.
+const TEXT_INPUT_TYPES = new Set(["", "text", "search"]);
+const SENSITIVE_INPUT_TYPES = new Set(["password", "email", "tel", "url", "number", "hidden"]);
+
+/** Password-manager and card fields, whatever the input type claims. */
+export function isSensitiveAutocomplete(autocomplete: string | null | undefined): boolean {
+  if (typeof autocomplete !== "string") return false;
+  const value = autocomplete.toLowerCase();
+  return value.includes("password") || value.includes("cc-") || value.includes("one-time-code");
+}
+
+/** True when the node or one of its ancestors is a password / payment / contact field. */
+export function isSensitiveTarget(node: EditableCandidate | null | undefined): boolean {
+  let current = node ?? null;
+  while (current !== null) {
+    const tag = (current.tagName ?? "").toUpperCase();
+    if (tag === "INPUT" && SENSITIVE_INPUT_TYPES.has((current.type ?? "text").toLowerCase())) {
+      return true;
+    }
+    if ((tag === "INPUT" || tag === "TEXTAREA") && isSensitiveAutocomplete(current.autocomplete)) {
+      return true;
+    }
+    current = current.parentElement ?? null;
+  }
+  return false;
+}
 
 export function kindOf(node: EditableCandidate | null | undefined): EditableKind | null {
   if (node === null || node === undefined) return null;
+  if (isSensitiveTarget(node)) return null;
   const tag = (node.tagName ?? "").toUpperCase();
   if (tag === "TEXTAREA") return "textarea";
   if (tag === "INPUT") {
@@ -64,6 +92,18 @@ export function readEditableText(element: EditableTextSource): string {
   return text.replace(/\u00a0/g, " ").trim();
 }
 
+/**
+ * The part of `composed` that follows the untouched `original`, or "" when nothing was
+ * added, or null when `composed` does not extend `original` (so appending is unsafe).
+ */
+export function appendedSuffix(composed: string, original: string): string | null {
+  if (composed === original) return "";
+  const base = original.replace(/\s+$/, "");
+  if (base !== "" && composed.startsWith(base)) return composed.slice(base.length);
+  return null;
+}
+
+/** Replace the whole box (rewrite mode). */
 export function replaceEditableText(element: HTMLElement, text: string): boolean {
   const kind = kindOf(element);
   if (kind === null) return false;
@@ -72,18 +112,24 @@ export function replaceEditableText(element: HTMLElement, text: string): boolean
   return replaceFormField(element as HTMLTextAreaElement | HTMLInputElement, kind, text);
 }
 
+/**
+ * Append `text` at the end without touching what is already there (ask mode). The existing
+ * nodes keep their formatting, links and code; the new text only grows the end of the box.
+ */
+export function insertEditableText(element: HTMLElement, text: string): boolean {
+  const kind = kindOf(element);
+  if (kind === null) return false;
+  element.focus();
+  if (kind === "contenteditable") return appendContentEditable(element, text);
+  return appendFormField(element as HTMLTextAreaElement | HTMLInputElement, kind, text);
+}
+
 // Selecting the element's contents and inserting replaces the text through the browser's
 // own editing pipeline, so ProseMirror / React see a normal input event and update their
 // state. execCommand is deprecated but is the only cross-editor API that does this.
 function replaceContentEditable(element: HTMLElement, text: string): boolean {
   const doc = element.ownerDocument;
-  const range = doc.createRange();
-  range.selectNodeContents(element);
-  const selection = doc.defaultView?.getSelection() ?? null;
-  if (selection !== null) {
-    selection.removeAllRanges();
-    selection.addRange(range);
-  }
+  selectContents(element);
   if (doc.execCommand("insertText", false, text)) return true;
 
   // Fallback for editors that block execCommand: overwrite and announce an input event.
@@ -94,21 +140,98 @@ function replaceContentEditable(element: HTMLElement, text: string): boolean {
   return true;
 }
 
+function appendContentEditable(element: HTMLElement, text: string): boolean {
+  const doc = element.ownerDocument;
+  const run = doc.createTextNode(text);
+  const range = doc.createRange();
+  range.setStart(element, element.childNodes.length);
+  range.collapse(true);
+  const selection = doc.defaultView?.getSelection() ?? null;
+  if (selection !== null) {
+    selection.removeAllRanges();
+    selection.addRange(range);
+  }
+  // A new text run after the last block. Appending the node (rather than driving the caret
+  // with execCommand) is what guarantees the existing nodes stay byte-identical.
+  element.appendChild(run);
+  range.setStart(run, run.length);
+  range.collapse(true);
+  if (selection !== null) {
+    selection.removeAllRanges();
+    selection.addRange(range);
+  }
+  element.dispatchEvent(
+    new InputEvent("input", { bubbles: true, inputType: "insertText", data: text }),
+  );
+  return true;
+}
+
+/**
+ * Undo our own append by removing the exact text run we added. Native undo does not track
+ * DOM mutations, and replacing the whole content would flatten the editor, so the run is
+ * removed directly — only while it is still the last child and still holds our text.
+ */
+export function removeAppendedRun(element: HTMLElement, text: string): boolean {
+  const last = element.lastChild;
+  if (last === null || last.nodeType !== Node.TEXT_NODE || last.textContent !== text) return false;
+  element.removeChild(last);
+  element.dispatchEvent(
+    new InputEvent("input", { bubbles: true, inputType: "deleteContentBackward" }),
+  );
+  return true;
+}
+
+function selectContents(element: HTMLElement): void {
+  const doc = element.ownerDocument;
+  const range = doc.createRange();
+  range.selectNodeContents(element);
+  const selection = doc.defaultView?.getSelection() ?? null;
+  if (selection !== null) {
+    selection.removeAllRanges();
+    selection.addRange(range);
+  }
+}
+
 function replaceFormField(
   element: HTMLTextAreaElement | HTMLInputElement,
   kind: "textarea" | "input",
   text: string,
 ): boolean {
   element.select();
-  if (element.ownerDocument.execCommand("insertText", false, text)) return true;
+  // A single-line input drops newlines, which would make the write-back verification fail
+  // after the box was already changed. Fold them to spaces first instead.
+  const value = kind === "input" ? text.replace(/\s*\n\s*/g, " ") : text;
+  if (element.ownerDocument.execCommand("insertText", false, value)) return true;
 
   // Fallback: use the native value setter so a React controlled input notices the change.
-  const proto = kind === "textarea" ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
-  const setter = Object.getOwnPropertyDescriptor(proto, "value")?.set;
-  if (setter !== undefined) setter.call(element, text);
-  else element.value = text;
+  const setter = Object.getOwnPropertyDescriptor(valuePrototype(kind), "value")?.set;
+  if (setter !== undefined) setter.call(element, value);
+  else element.value = value;
   element.dispatchEvent(
-    new InputEvent("input", { bubbles: true, inputType: "insertText", data: text }),
+    new InputEvent("input", { bubbles: true, inputType: "insertText", data: value }),
   );
   return true;
+}
+
+function appendFormField(
+  element: HTMLTextAreaElement | HTMLInputElement,
+  kind: "textarea" | "input",
+  text: string,
+): boolean {
+  const value = kind === "input" ? text.replace(/\s*\n\s*/g, " ") : text;
+  const end = element.value.length;
+  element.setSelectionRange(end, end);
+  if (element.ownerDocument.execCommand("insertText", false, value)) return true;
+
+  const setter = Object.getOwnPropertyDescriptor(valuePrototype(kind), "value")?.set;
+  if (setter !== undefined) setter.call(element, element.value + value);
+  else element.value += value;
+  element.dispatchEvent(
+    new InputEvent("input", { bubbles: true, inputType: "insertText", data: value }),
+  );
+  return true;
+}
+
+function valuePrototype(kind: "textarea" | "input"): object {
+  return kind === "textarea" ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
 }

@@ -17,6 +17,13 @@ const DEMO_HTML = fs.readFileSync(path.join(root, "demo", "index.html"), "utf8")
 let modelCalls = 0;
 // null = the default two questions; [] = "already clear"; set per test.
 let elicitQuestions = null;
+// Per-test server controls: slow replies (L1 loading label), a request that never answers
+// (L5 abort), and the bodies received (M3 request-shape comparison).
+let responseDelayMs = 0;
+let hangNext = false;
+let hangSeen = 0;
+let hangAborted = 0;
+const requestBodies = [];
 const PAGE = `<!doctype html><meta charset="utf-8"><title>SYA test</title>
 <body style="font-family:sans-serif;padding:40px;max-width:720px">
 <p>textarea</p><textarea id="ta" rows="4" style="width:100%"></textarea>
@@ -24,6 +31,12 @@ const PAGE = `<!doctype html><meta charset="utf-8"><title>SYA test</title>
 <div id="ce" contenteditable="true" style="border:1px solid #999;min-height:60px;padding:8px"></div>
 <p style="margin-top:24px">guarded</p><textarea id="guarded" rows="2" style="width:100%"></textarea>
 <textarea id="bottom" style="position:fixed;left:20px;bottom:20px;width:420px;height:56px"></textarea>
+<p>password</p><input id="pw" type="password" value="hunter2" style="width:100%">
+<p>card autocomplete</p><input id="cc" type="text" autocomplete="cc-number" value="4111 1111" style="width:100%">
+<p>short box (maxlength 8)</p><textarea id="short" maxlength="8" rows="2" style="width:100%"></textarea>
+<p>single-line input</p><input id="inp" type="text" style="width:100%">
+<p>rich editor</p>
+<div id="rich" contenteditable="true" style="border:1px solid #999;padding:8px"><p>Please <b>fix</b> the <a href="https://example.com/parser">parser</a> and keep <code>API</code> stable</p><ul><li>first item</li></ul></div>
 </body>`;
 const server = http.createServer((req, res) => {
   if (req.method === "POST" && req.url?.endsWith("/chat/completions")) {
@@ -31,10 +44,13 @@ const server = http.createServer((req, res) => {
     req.on("data", (c) => (body += c));
     req.on("end", () => {
       modelCalls++;
-      const { messages } = JSON.parse(body);
+      const parsedBody = JSON.parse(body);
+      requestBodies.push(parsedBody);
+      const { messages } = parsedBody;
       const system = messages[0].content;
       const user = messages[1].content;
-      const original = user.split("<<<\n")[1].split("\n>>>")[0];
+      const originalMatch = /<<<\n([\s\S]*?)\n>>>/.exec(user);
+      const original = originalMatch === null ? user : originalMatch[1];
       const cardId = /- id: (\S+)/.exec(user)?.[1] ?? null;
 
       // Ask mode: the elicit prompt. Everything else is the classic rewrite prompt.
@@ -57,11 +73,27 @@ const server = http.createServer((req, res) => {
           }
         : {
             unchanged: false,
-            rewritten: `${original}。完成前给出可复现的验证步骤。`,
+            rewritten: original.includes("MULTILINE")
+              ? `${original}\n完成前给出可复现的验证步骤。`
+              : `${original}。完成前给出可复现的验证步骤。`,
             additions: [{ card_id: cardId, text: "完成前给出可复现的验证步骤。" }],
           };
-      res.writeHead(200, { "Content-Type": "application/json" });
-      res.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify(reply) } }] }));
+
+      if (hangNext) {
+        hangNext = false;
+        hangSeen++;
+        res.on("close", () => {
+          if (!res.writableEnded) hangAborted++;
+        });
+        return;
+      }
+
+      const send = () => {
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify(reply) } }] }));
+      };
+      if (responseDelayMs > 0) setTimeout(send, responseDelayMs);
+      else send();
     });
     return;
   }
@@ -100,6 +132,17 @@ const check = (name, ok, detail = "") => {
 
 try {
   const sw = context.serviceWorkers()[0] ?? (await context.waitForEvent("serviceworker"));
+  // Record every message the service worker sends into a tab: M6 requires that the API key
+  // never appears in any of them.
+  await sw.evaluate(() => {
+    const g = globalThis;
+    g.__syaMessages = [];
+    const original = chrome.tabs.sendMessage.bind(chrome.tabs);
+    chrome.tabs.sendMessage = (tabId, message, ...rest) => {
+      g.__syaMessages.push(message);
+      return original(tabId, message, ...rest);
+    };
+  });
   const setSettings = (apiKey, mode = "rewrite", mock = false) =>
     sw.evaluate(
       ([b, k, m, demo]) =>
@@ -116,6 +159,18 @@ try {
   const panelText = () =>
     page.evaluate(() => document.getElementById("seize-your-attention-root")?.shadowRoot?.textContent ?? "");
   const trigger = () => sw.evaluate(() => globalThis.__syaRunRewrite());
+  const waitFor = async (condition, timeout = 6000) => {
+    const started = Date.now();
+    while (Date.now() - started < timeout) {
+      if (await condition()) return true;
+      await page.waitForTimeout(50);
+    }
+    return false;
+  };
+  const panelHidden = () =>
+    page.evaluate(
+      () => document.getElementById("seize-your-attention-root")?.shadowRoot?.querySelector(".sya-panel")?.hidden ?? true,
+    );
   const waitPanel = (needle) =>
     page.waitForFunction(
       (n) => (document.getElementById("seize-your-attention-root")?.shadowRoot?.textContent ?? "").includes(n),
@@ -461,7 +516,7 @@ try {
     (await options.locator("#reasoningEffort option").count()) === 4 &&
       (await options.locator("#clear").count()) === 1,
   );
-  check("reasoning effort defaults to low", (await options.inputValue("#reasoningEffort")) === "low");
+  check("reasoning effort defaults to auto", (await options.inputValue("#reasoningEffort")) === "auto");
   check(
     "options page has the ask / rewrite mode",
     (await options.locator("#mode option").count()) === 2 && (await options.inputValue("#mode")) === "ask",
@@ -546,6 +601,346 @@ try {
   check("demo page shows the instruction text", (await page.textContent("body")).includes("Alt"));
   await page.waitForTimeout(300);
   await page.screenshot({ path: path.join(shotDir, "26-demo-mock-ask.png") });
+
+  // ================= P9 review findings =================
+  const roughZh = "帮我重构这个 C++ 项目";
+  const field = "#ta";
+
+  // H1: password and payment/contact fields are never read, sent, or written.
+  await setSettings("test-key", "rewrite");
+  await page.goto(base);
+  await page.bringToFront();
+  await page.click("#pw");
+  const pwCalls = modelCalls;
+  await trigger();
+  await page.waitForTimeout(600);
+  check("H1 password field is not read (no model call)", modelCalls === pwCalls, `calls ${modelCalls - pwCalls}`);
+  check("H1 password value untouched", (await page.inputValue("#pw")) === "hunter2");
+  check("H1 panel asks for a text box", /text box|文本框/.test(await panelText()), (await panelText()).slice(0, 120));
+  await page.keyboard.press("Escape");
+
+  await page.click("#cc");
+  const ccCalls = modelCalls;
+  await trigger();
+  await page.waitForTimeout(600);
+  check("H1 autocomplete=cc-number field is not read", modelCalls === ccCalls, `calls ${modelCalls - ccCalls}`);
+  check("H1 cc-number value untouched", (await page.inputValue("#cc")) === "4111 1111");
+  await page.keyboard.press("Escape");
+
+  // H2: ask mode appends to a rich editor and leaves every existing node byte-identical.
+  await setSettings("test-key", "ask");
+  await page.goto(base);
+  await page.bringToFront();
+  const richBefore = await page.evaluate(() => document.getElementById("rich").innerHTML);
+  await page.click("#rich");
+  await trigger();
+  await waitPanel("用什么数据库？");
+  check(
+    "H2 rich editor is untouched while answering",
+    (await page.evaluate(() => document.getElementById("rich").innerHTML)) === richBefore,
+  );
+  await page.locator(".sya-chip", { hasText: "MySQL" }).click();
+  await page.keyboard.press("Control+Enter");
+  await page.waitForTimeout(500);
+  const richAfter = await page.evaluate(() => document.getElementById("rich").innerHTML);
+  check("H2 rich editor keeps its exact innerHTML prefix", richAfter.startsWith(richBefore), richAfter.slice(0, 160));
+  check(
+    "H2 bold, link and code survive",
+    richAfter.includes("<b>fix</b>") &&
+      richAfter.includes('<a href="https://example.com/parser">parser</a>') &&
+      richAfter.includes("<code>API</code>"),
+    richAfter.slice(0, 200),
+  );
+  check("H2 the answered sentence is appended", richAfter.includes("数据库是 MySQL"), richAfter.slice(-80));
+  await page.screenshot({ path: path.join(shotDir, "27-rich-append.png") });
+
+  // H2: nothing answered means the composed prompt equals the original, so nothing is written.
+  await page.goto(base);
+  await page.bringToFront();
+  await page.fill(field, roughZh);
+  await page.click(field);
+  await trigger();
+  await waitPanel("用什么数据库？");
+  await page.keyboard.press("Control+Enter");
+  await page.waitForTimeout(400);
+  check("H2 nothing answered writes nothing", (await page.inputValue(field)) === roughZh);
+  check("H2 nothing answered closes the panel", await panelHidden());
+
+  // M1: a write that lands wrong (maxlength truncation) is restored before the fallback.
+  await setSettings("test-key", "rewrite");
+  await page.goto(base);
+  await page.bringToFront();
+  await page.fill("#short", "帮我重构");
+  await page.click("#short");
+  await trigger();
+  await waitPanel("可复现的验证步骤");
+  await page.keyboard.press("Enter");
+  await page.waitForTimeout(600);
+  check("M1 truncated write is restored to the draft", (await page.inputValue("#short")) === "帮我重构", await page.inputValue("#short"));
+  check("M1 the panel offers the copy fallback", /挡住/.test(await panelText()), (await panelText()).slice(0, 120));
+  await page.keyboard.press("Escape");
+
+  // M1: a multi-line rewrite into a single-line input is folded, so verification passes.
+  await page.fill("#inp", "please refactor the MULTILINE parser");
+  await page.click("#inp");
+  await trigger();
+  await waitPanel("可复现的验证步骤");
+  await page.keyboard.press("Enter");
+  await page.waitForTimeout(500);
+  const inpValue = await page.inputValue("#inp");
+  check("M1 input write has no newline", !inpValue.includes("\n"), JSON.stringify(inpValue));
+  check("M1 input write landed", inpValue.includes("完成前给出可复现的验证步骤"), inpValue);
+  check("M1 the panel closes after a successful input write", await panelHidden());
+
+  // M2: a second hotkey press while the questions are open is a no-op.
+  await setSettings("test-key", "ask");
+  await page.goto(base);
+  await page.bringToFront();
+  await page.fill(field, roughZh);
+  await page.click(field);
+  await trigger();
+  await waitPanel("用什么数据库？");
+  await page.locator("input.sya-input").first().fill("半截答案");
+  const m2Calls = modelCalls;
+  await trigger();
+  await page.waitForTimeout(600);
+  check("M2 second press keeps the questions panel", /用什么数据库？/.test(await panelText()), (await panelText()).slice(0, 120));
+  check("M2 second press keeps the typed answer", (await page.locator("input.sya-input").first().inputValue()) === "半截答案");
+  check("M2 second press sends no model request", modelCalls === m2Calls, `calls ${modelCalls - m2Calls}`);
+  check("M2 second press does not touch the box", (await page.inputValue(field)) === roughZh);
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(200);
+
+  // M3: "Test connection" sends exactly the request body a real call sends.
+  await setSettings("test-key", "rewrite");
+  await page.goto(base);
+  await page.bringToFront();
+  await page.fill(field, roughZh);
+  await page.click(field);
+  await trigger();
+  await waitPanel("可复现的验证步骤");
+  const realBody = requestBodies[requestBodies.length - 1];
+  const optionsPage = await context.newPage();
+  await optionsPage.goto(`chrome-extension://${extensionId}/options.html`);
+  await optionsPage.waitForFunction((b) => (document.getElementById("baseUrl")?.value ?? "").startsWith(b), base);
+  await optionsPage.click("#test");
+  await optionsPage.waitForFunction(
+    () => /Connection works|连接成功/.test(document.getElementById("status")?.textContent ?? ""),
+    null,
+    { timeout: 8000 },
+  );
+  const testBody = requestBodies[requestBodies.length - 1];
+  const shape = (b) => ({
+    model: b.model,
+    temperature: b.temperature,
+    reasoning_effort: b.reasoning_effort ?? null,
+    max_tokens: b.max_tokens ?? null,
+  });
+  check(
+    "M3 Test connection sends the real request shape",
+    JSON.stringify(shape(testBody)) === JSON.stringify(shape(realBody)),
+    `test=${JSON.stringify(shape(testBody))} real=${JSON.stringify(shape(realBody))}`,
+  );
+  await optionsPage.close();
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(200);
+
+  // M4: Ctrl+Z is left to the browser; a second Ctrl+Z cannot bring the rewrite back.
+  await page.goto(base);
+  await page.bringToFront();
+  await page.fill(field, roughZh);
+  await page.click(field);
+  await trigger();
+  await waitPanel("可复现的验证步骤");
+  await page.keyboard.press("Enter");
+  await page.waitForTimeout(300);
+  check("M4 the accept wrote the rewrite", (await page.inputValue(field)).startsWith(`${roughZh}。完成前`), await page.inputValue(field));
+  await page.keyboard.press("Control+z");
+  await page.waitForTimeout(300);
+  check("M4 Ctrl+Z restores the exact original", (await page.inputValue(field)) === roughZh, await page.inputValue(field));
+  await page.keyboard.press("Control+z");
+  await page.waitForTimeout(300);
+  check("M4 a second Ctrl+Z does not bring the rewrite back", !(await page.inputValue(field)).includes("完成前给出可复现"), await page.inputValue(field));
+
+  // M4: the toast's Undo button restores the exact pre-insert content too.
+  await page.fill(field, roughZh);
+  await page.click(field);
+  await trigger();
+  await waitPanel("可复现的验证步骤");
+  await page.keyboard.press("Enter");
+  await page.waitForTimeout(300);
+  check("M4 the toast offers Undo", (await page.locator(".sya-toast-undo").count()) === 1);
+  await page.locator(".sya-toast-undo").click();
+  await page.waitForTimeout(300);
+  check("M4 toast Undo restores the original", (await page.inputValue(field)) === roughZh, await page.inputValue(field));
+
+  // M5: Esc during an input-method composition keeps the panel and its answers.
+  await setSettings("test-key", "ask");
+  await page.goto(base);
+  await page.bringToFront();
+  await page.fill(field, roughZh);
+  await page.click(field);
+  await trigger();
+  await waitPanel("用什么数据库？");
+  await page.locator("input.sya-input").first().click();
+  await page.evaluate(() => document.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true, data: "ni" })));
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(250);
+  check("M5 Esc during a composition keeps the panel open", !(await panelHidden()) && /用什么数据库？/.test(await panelText()));
+  await page.evaluate(() => document.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true, data: "你" })));
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(250);
+  check("M5 Esc after the composition closes the panel", await panelHidden());
+
+  // M6: the API key never appears in a message sent to a content script.
+  await sw.evaluate(() => {
+    globalThis.__syaMessages.length = 0;
+  });
+  await setSettings("sk-SECRET-KEY-123", "ask");
+  await page.goto(base);
+  await page.bringToFront();
+  await page.fill(field, roughZh);
+  await page.click(field);
+  await trigger();
+  await waitPanel("用什么数据库？");
+  const sentMessages = await sw.evaluate(() => globalThis.__syaMessages);
+  const readMessages = sentMessages.filter((m) => m !== null && typeof m === "object" && m.type === "sya:read");
+  check(
+    "M6 sya:read carries mode, host and mock",
+    readMessages.length > 0 &&
+      readMessages.every(
+        (m) =>
+          m.settings !== null &&
+          m.settings.mode === "ask" &&
+          typeof m.settings.apiHost === "string" &&
+          m.settings.apiHost.includes("localhost") &&
+          m.settings.mock === false,
+      ),
+    JSON.stringify(readMessages[0] ?? null).slice(0, 200),
+  );
+  check(
+    "M6 the API key never reaches a content-script message",
+    !JSON.stringify(sentMessages).includes("SECRET-KEY-123"),
+    JSON.stringify(sentMessages).slice(0, 200),
+  );
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(200);
+
+  // L1: the very first press already uses the saved mode (no stale "Asking…").
+  await setSettings("test-key", "rewrite");
+  await page.goto(base);
+  await page.bringToFront();
+  await page.fill(field, roughZh);
+  await page.click(field);
+  responseDelayMs = 700;
+  const loadingRun = trigger();
+  await waitPanel("正在改写");
+  check("L1 the first press shows the rewrite loader", !(await panelText()).includes("正在提问"), (await panelText()).slice(0, 120));
+  check(
+    "L1 the privacy line arrives with the first press",
+    /只发送到 localhost:\d+/.test(await panelText()),
+    (await panelText()).slice(-80),
+  );
+  await page.screenshot({ path: path.join(shotDir, "28-first-press-loader.png") });
+  responseDelayMs = 0;
+  await waitPanel("可复现的验证步骤");
+  await loadingRun;
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(200);
+
+  // L2: every panel button is keyboard reachable, and Enter on a focused button activates
+  // that button instead of accepting the rewrite.
+  await page.fill(field, roughZh);
+  await page.click(field);
+  await trigger();
+  await waitPanel("可复现的验证步骤");
+  const focusableButtons = await page.evaluate(
+    () =>
+      document
+        .getElementById("seize-your-attention-root")
+        .shadowRoot.querySelectorAll("button[data-sya-focus]").length,
+  );
+  check("L2 panel buttons carry data-sya-focus", focusableButtons >= 2, String(focusableButtons));
+  await page.evaluate(() => {
+    const root = document.getElementById("seize-your-attention-root").shadowRoot;
+    const buttons = [...root.querySelectorAll("button.sya-btn")];
+    buttons[buttons.length - 1].focus();
+  });
+  await page.keyboard.press("Enter");
+  await page.waitForTimeout(300);
+  check("L2 Enter on a focused Dismiss does not accept", (await page.inputValue(field)) === roughZh, await page.inputValue(field));
+  check("L2 the focused button closed the panel", await panelHidden());
+
+  await page.fill(field, roughZh);
+  await page.click(field);
+  await trigger();
+  await waitPanel("可复现的验证步骤");
+  await page.keyboard.insertText(" 再补一句");
+  await page.keyboard.press("Enter");
+  await page.waitForTimeout(300);
+  const fallbackButtons = await page.evaluate(
+    () =>
+      document
+        .getElementById("seize-your-attention-root")
+        .shadowRoot.querySelectorAll("button[data-sya-focus]").length,
+  );
+  check("L2 fallback copy and dismiss are keyboard reachable", fallbackButtons >= 2, String(fallbackButtons));
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(200);
+
+  // L4: the page cannot drive the panel with synthetic (untrusted) clicks or keys.
+  await setSettings("", "ask", false);
+  await page.goto(base);
+  await page.bringToFront();
+  await page.fill(field, roughZh);
+  await page.click(field);
+  await trigger();
+  await waitPanel("用模拟模式试试");
+  const mockBefore = await sw.evaluate(
+    async () => (await chrome.storage.local.get("sya.settings"))["sya.settings"].mock,
+  );
+  await page.evaluate(() => {
+    const root = document.getElementById("seize-your-attention-root").shadowRoot;
+    const button = [...root.querySelectorAll("button")].find((b) => b.textContent.includes("模拟模式"));
+    button.click();
+  });
+  await page.waitForTimeout(600);
+  const mockAfter = await sw.evaluate(
+    async () => (await chrome.storage.local.get("sya.settings"))["sya.settings"].mock,
+  );
+  check("L4 an untrusted click cannot change settings", mockBefore === false && mockAfter === false, `${mockBefore} -> ${mockAfter}`);
+  check("L4 the panel still shows the no-key error", (await panelText()).includes("用模拟模式试试"));
+
+  await setSettings("test-key", "rewrite");
+  await page.goto(base);
+  await page.bringToFront();
+  await page.fill(field, roughZh);
+  await page.click(field);
+  await trigger();
+  await waitPanel("可复现的验证步骤");
+  await page.evaluate(() =>
+    document.getElementById("ta").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })),
+  );
+  await page.waitForTimeout(300);
+  check("L4 an untrusted Enter does not accept", (await page.inputValue(field)) === roughZh, await page.inputValue(field));
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(200);
+
+  // L5: Esc aborts the model request still in flight.
+  await page.goto(base);
+  await page.bringToFront();
+  await page.fill(field, roughZh);
+  await page.click(field);
+  const seenBefore = hangSeen;
+  const abortedBefore = hangAborted;
+  hangNext = true;
+  const hangingRun = trigger().catch(() => undefined);
+  check("L5 the slow request reached the server", await waitFor(() => hangSeen > seenBefore));
+  await page.keyboard.press("Escape");
+  check("L5 Esc aborts the in-flight request", await waitFor(() => hangAborted > abortedBefore), `aborted ${hangAborted - abortedBefore}`);
+  await hangingRun;
+  await page.waitForTimeout(200);
+  check("L5 the aborted request shows no error panel", await panelHidden());
 } catch (error) {
   check("no unexpected error", false, String(error));
 } finally {

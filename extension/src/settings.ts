@@ -29,7 +29,9 @@ export const DEFAULT_SETTINGS: Settings = {
   apiKey: "",
   model: "gpt-4o-mini",
   maxCards: 3,
-  reasoningEffort: "low",
+  // "auto" omits reasoning_effort entirely, which is what providers that reject the
+  // parameter (plain OpenAI chat models) need by default.
+  reasoningEffort: "auto",
   mode: "ask",
   mock: false,
 };

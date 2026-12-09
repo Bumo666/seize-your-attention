@@ -1,7 +1,16 @@
 // Content script: reads the focused prompt box, renders the result panel in a Shadow DOM
 // so site CSS cannot break it, and only touches the box when the person accepts.
 
-import { findEditableRoot, readEditableText, replaceEditableText } from "./editable.ts";
+import {
+  appendedSuffix,
+  findEditableRoot,
+  insertEditableText,
+  isSensitiveTarget,
+  kindOf,
+  readEditableText,
+  removeAppendedRun,
+  replaceEditableText,
+} from "./editable.ts";
 import {
   elicitKeyAction,
   emptyAnswers,
@@ -16,6 +25,8 @@ import type { PanelModel } from "./panelModel.ts";
 import { additionTag, detectLang, labelsFor, localizedError, privacyLine } from "./panelText.ts";
 import type { Lang, Labels } from "./panelText.ts";
 import { PANEL_MARGIN, panelWidthFor, placePanel } from "./placement.ts";
+import { isReadPayload } from "./readPayload.ts";
+import type { ReadPayload } from "./readPayload.ts";
 import {
   compositionEnded,
   compositionStarted,
@@ -26,7 +37,6 @@ import {
   isImeKey,
 } from "./safety.ts";
 import type { CompositionState } from "./safety.ts";
-import { hostFromBaseUrl, loadSettings } from "./settings.ts";
 import type { Mode } from "./settings.ts";
 
 const LOADED_FLAG = "__seizeYourAttentionLoaded";
@@ -34,6 +44,7 @@ const HOST_ID = "seize-your-attention-root";
 const UNDO_WINDOW_MS = 10000;
 const UNCHANGED_VISIBLE_MS = 2000;
 const TOAST_VISIBLE_MS = 3000;
+const LAST_EDITABLE_TTL_MS = 30000;
 
 /** Why the panel is offering the composed prompt for copying instead of writing it back. */
 type FallbackReason = "draft-changed" | "blocked" | "gone";
@@ -58,6 +69,8 @@ interface UndoState {
   target: HTMLElement;
   original: string;
   rewritten: string;
+  /** The text run we appended in ask mode, so undo can remove exactly that run. */
+  appendPayload: string | null;
   expiresAt: number;
   timer: number;
   lang: Lang;
@@ -73,8 +86,18 @@ interface ElicitRefs {
   preview: HTMLElement | null;
 }
 
+interface WriteBack {
+  /** replace = rewrite mode; append = ask mode (never touches the existing nodes). */
+  kind: "replace" | "append";
+  payload: string;
+  expected: string;
+  model: ShowModel;
+  asked: boolean;
+}
+
 let ui: Ui | null = null;
 let lastEditable: HTMLElement | null = null;
+let lastEditableAt = 0;
 let pending: PendingRead | null = null;
 let current: ShowModel | null = null;
 let fallbackReason: FallbackReason | null = null;
@@ -105,12 +128,14 @@ function start(): void {
   document.addEventListener("compositionstart", onCompositionStart, true);
   document.addEventListener("compositionend", onCompositionEnd, true);
   chrome.runtime.onMessage.addListener(onMessage);
-  refreshSettings();
 }
 
 function onFocusIn(event: FocusEvent): void {
   const root = findEditableRoot(event.target as Element | null) as HTMLElement | null;
-  if (root !== null) lastEditable = root;
+  if (root === null) return;
+  if (ui !== null && (root === ui.host || ui.host.contains(root))) return;
+  lastEditable = root;
+  lastEditableAt = Date.now();
 }
 
 function onCompositionStart(): void {
@@ -129,6 +154,7 @@ function onMessage(
   if (!isRecord(message)) return undefined;
 
   if (message.type === "sya:read") {
+    if (isReadPayload(message.settings)) applyReadPayload(message.settings);
     sendResponse(handleRead(typeof message.requestId === "string" ? message.requestId : ""));
     return undefined;
   }
@@ -137,6 +163,12 @@ function onMessage(
     handleShow(typeof message.requestId === "string" ? message.requestId : "", message.model);
   }
   return undefined;
+}
+
+function applyReadPayload(payload: ReadPayload): void {
+  mode = payload.mode;
+  apiHost = payload.apiHost;
+  mockOn = payload.mock;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -169,20 +201,47 @@ function deepActiveElement(): Element | null {
 }
 
 function handleRead(requestId: string): { ok: boolean; text?: string } {
-  const activeRoot = findEditableRoot(deepActiveElement() as Element | null) as HTMLElement | null;
-  const fallback = lastEditable !== null && lastEditable.isConnected ? lastEditable : null;
-  const target = activeRoot ?? fallback;
+  // A second press while the questions are open must never harvest the panel's own
+  // half-typed answer and wipe every answer already given.
+  if (pending !== null && current !== null && isElicit(current) && current.status === "questions") {
+    return { ok: false };
+  }
 
   composition = compositionEnded();
-  refreshSettings();
 
-  if (target === null) {
+  const active = deepActiveElement();
+  if (isSensitiveTarget(active as Element | null)) {
     pending = null;
     showPanel(null, errorPanelModel(labelsFor("en").noTextTarget));
     return { ok: false };
   }
 
+  const activeInPanel =
+    ui !== null && active !== null && (active === ui.host || ui.host.contains(active));
+  const activeRoot = activeInPanel
+    ? null
+    : (findEditableRoot(active as Element | null) as HTMLElement | null);
+
+  const previous = pending?.target ?? null;
+  const remembered = previous !== null && previous.isConnected && kindOf(previous) !== null
+    ? previous
+    : lastEditable !== null &&
+        lastEditable.isConnected &&
+        kindOf(lastEditable) !== null &&
+        Date.now() - lastEditableAt <= LAST_EDITABLE_TTL_MS
+      ? lastEditable
+      : null;
+  const target = activeRoot ?? remembered;
+
+  if (target === null) {
+    pending = null;
+    lastEditable = null;
+    showPanel(null, errorPanelModel(labelsFor("en").noTextTarget));
+    return { ok: false };
+  }
+
   lastEditable = target;
+  lastEditableAt = Date.now();
   const text = readEditableText(target);
   pending = { requestId, target, text, lang: detectLang(text) };
   lang = pending.lang;
@@ -215,11 +274,14 @@ function handleShow(requestId: string, model: ShowModel): void {
 function showPanel(target: HTMLElement | null, model: ShowModel, reason: FallbackReason | null = null): void {
   const root = ensureUi();
   cancelCloseTimer();
+  const hadFocus = root.panel.contains(deepActiveElement());
   current = model;
   fallbackReason = reason;
   render(root, model, reason);
   root.panel.hidden = false;
   trackPosition(target);
+  // Re-rendering removes the focused button; put focus back on the panel, never the page.
+  if (hadFocus && !root.panel.contains(deepActiveElement())) focusFirst();
 
   if (reason === null && (model.status === "unchanged" || model.status === "clear")) {
     closeTimer = window.setTimeout(() => closePanel(), UNCHANGED_VISIBLE_MS);
@@ -229,6 +291,7 @@ function showPanel(target: HTMLElement | null, model: ShowModel, reason: Fallbac
 function closePanel(): void {
   cancelCloseTimer();
   stopPositionTracking();
+  const wasLoading = current !== null && current.status === "loading";
   const returnTo = pending?.target ?? null;
   const hadFocus = ui !== null && ui.panel.contains(deepActiveElement());
   current = null;
@@ -240,7 +303,12 @@ function closePanel(): void {
     ui.panel.hidden = true;
     clear(ui.panel);
   }
+  if (wasLoading) cancelRequest();
   if (hadFocus && returnTo !== null && returnTo.isConnected) returnTo.focus();
+}
+
+function cancelRequest(): void {
+  void chrome.runtime.sendMessage({ type: "sya:cancel" }).catch(() => undefined);
 }
 
 function cancelCloseTimer(): void {
@@ -253,46 +321,122 @@ function cancelCloseTimer(): void {
 function acceptRewrite(): void {
   const model = current;
   if (model === null || isElicit(model) || model.status !== "ready") return;
-  writeBack(model.rewritten, model, false);
+  void writeBack({
+    kind: "replace",
+    payload: model.rewritten,
+    expected: model.rewritten,
+    model,
+    asked: false,
+  });
 }
 
 function insertComposed(): void {
   const model = current;
   if (model === null || !isElicit(model) || model.status !== "questions") return;
-  writeBack(composedText(model), model, true);
+  const draft = pending?.text ?? "";
+  const composed = composedText(model);
+  const suffix = appendedSuffix(composed, draft);
+  // Nothing answered: the composed prompt is the original. A changed draft still needs the
+  // copy fallback; an untouched draft is simply closed without writing anything.
+  if (suffix === "") {
+    const target = pending?.target ?? null;
+    if (target !== null && target.isConnected && hasDraftChanged(draft, readEditableText(target))) {
+      showPanel(target, model, "draft-changed");
+    } else {
+      closePanel();
+    }
+    return;
+  }
+  // Cannot prove the original is a prefix, so appending safely is impossible.
+  if (suffix === null) {
+    showPanel(pending?.target ?? null, model, "blocked");
+    return;
+  }
+  void writeBack({ kind: "append", payload: suffix, expected: composed, model, asked: true });
 }
 
 // One write-back path for both modes: the box is the person's, so re-check the draft, verify
-// what landed, and fall back to copying rather than half-writing.
-function writeBack(text: string, model: ShowModel, asked: boolean): void {
+// what landed (after the editor had a frame to apply it), and fall back to copying rather
+// than half-writing — restoring the draft first if the box was changed and left wrong.
+async function writeBack(write: WriteBack): Promise<void> {
   const target = pending?.target ?? null;
   const draft = pending?.text ?? "";
   if (target === null) return;
 
   if (!target.isConnected) {
-    showPanel(null, model, "gone");
+    showPanel(null, write.model, "gone");
     return;
   }
 
   if (hasDraftChanged(draft, readEditableText(target))) {
-    showPanel(target, model, "draft-changed");
+    showPanel(target, write.model, "draft-changed");
     return;
   }
 
-  const written = replaceEditableText(target, text) && holdsRewrite(readEditableText(target), text);
-  if (!written) {
-    showPanel(target, model, "blocked");
+  const appendRun = write.kind === "append" && kindOf(target) === "contenteditable";
+  const ok =
+    write.kind === "append"
+      ? insertEditableText(target, write.payload)
+      : replaceEditableText(target, write.payload);
+  const landed = await settle(target);
+
+  // A rich editor's innerText puts a line break (or nothing) between the last existing block
+  // and a new text run, so accept those renderings of the same appended text.
+  const expected = appendRun
+    ? [`${draft}${write.payload}`, `${draft}\n${write.payload}`]
+    : [write.expected];
+  if (!ok || !expected.some((text) => holdsRewrite(landed, text))) {
+    if (ok && hasDraftChanged(draft, landed) && !holdsExactly(landed, draft)) {
+      if (appendRun && removeAppendedRun(target, write.payload)) await settle(target);
+      else await restoreDraft(target, draft);
+    }
+    showPanel(target, write.model, "blocked");
     return;
   }
 
   closePanel();
-  startUndo(target, draft, text, asked);
+  startUndo(target, draft, landed, write.asked, appendRun ? write.payload : null);
 }
 
-function startUndo(target: HTMLElement, original: string, rewritten: string, asked: boolean): void {
+function settle(target: HTMLElement): Promise<string> {
+  return new Promise((resolve) => {
+    const read = (): void => resolve(readEditableText(target));
+    const view = target.ownerDocument.defaultView;
+    if (view !== null && typeof view.requestAnimationFrame === "function") {
+      view.requestAnimationFrame(() => read());
+    } else {
+      window.setTimeout(read, 0);
+    }
+  });
+}
+
+// Put the box back exactly where it was before our failed write. Native undo restores the
+// bytes and the formatting; the explicit replace is only the fallback.
+async function restoreDraft(target: HTMLElement, draft: string): Promise<void> {
+  target.focus();
+  target.ownerDocument.execCommand("undo");
+  await settle(target);
+  if (!holdsExactly(readEditableText(target), draft)) replaceEditableText(target, draft);
+}
+
+function startUndo(
+  target: HTMLElement,
+  original: string,
+  rewritten: string,
+  asked: boolean,
+  appendPayload: string | null,
+): void {
   clearUndo();
   const timer = window.setTimeout(() => clearUndo(), UNDO_WINDOW_MS);
-  undo = { target, original, rewritten, expiresAt: Date.now() + UNDO_WINDOW_MS, timer, lang };
+  undo = {
+    target,
+    original,
+    rewritten,
+    appendPayload,
+    expiresAt: Date.now() + UNDO_WINDOW_MS,
+    timer,
+    lang,
+  };
   const labels = labelsFor(lang);
   showToast(asked ? labels.askReplaced : labels.replaced, true);
 }
@@ -321,9 +465,18 @@ function performUndo(): void {
     return;
   }
 
-  replaceEditableText(active.target, active.original);
+  // The toast's Undo button: our append is a plain DOM run the browser's undo does not track,
+  // so remove that run; everything else goes through native undo (formatting included).
+  active.target.focus();
+  if (active.appendPayload === null || !removeAppendedRun(active.target, active.appendPayload)) {
+    active.target.ownerDocument.execCommand("undo");
+  }
+  if (!holdsExactly(readEditableText(active.target), active.original)) {
+    replaceEditableText(active.target, active.original);
+  }
   clearUndo();
-  showToast(labels.restored, false);
+  const restored = holdsExactly(readEditableText(active.target), active.original);
+  showToast(restored ? labels.restored : labels.keptEdits, false);
 }
 
 function isUndoKey(event: KeyboardEvent): boolean {
@@ -336,14 +489,23 @@ function isUndoKey(event: KeyboardEvent): boolean {
 }
 
 function onKeyDown(event: KeyboardEvent): void {
+  // The page owns its DOM, but it must not be able to drive our panel with synthetic events.
+  if (event.isTrusted === false) return;
+
   if (undo !== null && isUndoKey(event) && Date.now() <= undo.expiresAt && isInsideUndoTarget(event)) {
     const active = undo;
-    // Only take over Ctrl+Z while the box still holds our rewrite; otherwise the person has
-    // typed since, and their own undo history is what they meant.
-    if (active.target.isConnected && holdsExactly(readEditableText(active.target), active.rewritten)) {
-      event.preventDefault();
-      event.stopPropagation();
-      performUndo();
+    // While the box still holds exactly our text, revert it. A replace is already on the
+    // browser's undo stack, so Ctrl+Z is left to it (byte-exact, and a second press cannot
+    // redo the insert). Our ask-mode append is a plain DOM run native undo does not track,
+    // so that one is removed here instead.
+    const holds = active.target.isConnected && holdsExactly(readEditableText(active.target), active.rewritten);
+    if (holds && active.appendPayload !== null && removeAppendedRun(active.target, active.appendPayload)) {
+      swallow(event);
+      clearUndo();
+      return;
+    }
+    if (holds) {
+      clearUndo();
     } else {
       clearUndo();
       showToast(labelsFor(active.lang).keptEdits, false);
@@ -354,9 +516,26 @@ function onKeyDown(event: KeyboardEvent): void {
   const model = current;
   if (ui === null || ui.panel.hidden || model === null) return;
 
+  // Plain Enter/Space on a focused panel button or source link activates that button.
+  // Modified keys (Ctrl+Enter / Cmd+Enter) still reach the panel's insert action.
+  const plainActivation =
+    event.key === " " ||
+    (event.key === "Enter" && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey);
+  if (plainActivation && isPanelActivatable(event)) return;
+
+  // While an input method is composing, keys belong to the input method: never close on Esc,
+  // never move focus on Tab, never insert. A plain Enter stays swallowed inside the panel.
+  if (isImeKey(event, composition)) {
+    if (isElicit(model)) {
+      if (elicitKeyAction(event, keyContext())?.kind === "hold") swallow(event);
+    } else if (isAcceptKey(event)) {
+      swallow(event);
+    }
+    return;
+  }
+
   if (event.key === "Escape") {
-    event.preventDefault();
-    event.stopPropagation();
+    swallow(event);
     closePanel();
     return;
   }
@@ -368,37 +547,37 @@ function onKeyDown(event: KeyboardEvent): void {
 
   if (!isAcceptKey(event)) return;
 
-  // While an input method is composing, Enter and Tab are how the person picks a candidate.
-  // Never accept, and never let the key through as a send action on the site either.
-  if (isImeKey(event, composition)) {
-    event.preventDefault();
-    event.stopPropagation();
-    return;
-  }
-
   if (fallbackReason !== null) {
-    event.preventDefault();
-    event.stopPropagation();
+    swallow(event);
     return;
   }
 
   if (model.status === "ready") {
-    event.preventDefault();
-    event.stopPropagation();
+    swallow(event);
     acceptRewrite();
     return;
   }
 
   if (model.status === "loading") {
     // Swallow Enter/Tab so the rough prompt can never be sent mid-rewrite.
-    event.preventDefault();
-    event.stopPropagation();
+    swallow(event);
     return;
   }
 
+  swallow(event);
+  closePanel();
+}
+
+function swallow(event: KeyboardEvent): void {
   event.preventDefault();
   event.stopPropagation();
-  closePanel();
+}
+
+function isPanelActivatable(event: KeyboardEvent): boolean {
+  const target = event.composedPath()[0];
+  if (ui === null || !(target instanceof Element) || !ui.panel.contains(target)) return false;
+  const tag = target.tagName;
+  return tag === "BUTTON" || tag === "A";
 }
 
 function onElicitKey(event: KeyboardEvent, model: ElicitPanelModel): void {
@@ -589,22 +768,6 @@ function positionPanel(target: HTMLElement | null): void {
   ui.panel.dataset.placement = placement.above ? "above" : "below";
 }
 
-function refreshSettings(): void {
-  void loadSettings()
-    .then((settings) => {
-      mode = settings.mode;
-      const host = hostFromBaseUrl(settings.baseUrl);
-      const mock = settings.mock === true;
-      if (host === apiHost && mock === mockOn) return;
-      apiHost = host;
-      mockOn = mock;
-      if (privacyEl !== null && privacyEl.isConnected) {
-        privacyEl.textContent = privacyLine(apiHost, lang, mockOn);
-      }
-    })
-    .catch(() => undefined);
-}
-
 function render(root: Ui, model: ShowModel, reason: FallbackReason | null): void {
   clear(root.panel);
   privacyEl = null;
@@ -779,7 +942,14 @@ function renderElicit(root: Ui, model: ElicitPanelModel, reason: FallbackReason 
   dismiss.dataset.syaFocus = "1";
   root.panel.appendChild(footer([insert, dismiss], labels.insertHint));
 
-  focusFirst();
+  // Only take focus if the person has not kept typing in their box since the press; a
+  // stolen focus breaks an IME composition and misroutes the next keystroke.
+  if (draftUnchanged()) focusFirst();
+}
+
+function draftUnchanged(): boolean {
+  if (pending === null || !pending.target.isConnected) return false;
+  return !hasDraftChanged(pending.text, readEditableText(pending.target));
 }
 
 function questionBlock(question: ElicitQuestionView, labels: Labels): HTMLElement {
@@ -806,6 +976,7 @@ function questionBlock(question: ElicitQuestionView, labels: Labels): HTMLElemen
       chip.textContent = option;
       chip.setAttribute("aria-pressed", "false");
       chip.addEventListener("click", (event) => {
+        if (event.isTrusted === false) return;
         event.preventDefault();
         choose(question.id, option);
       });
@@ -960,7 +1131,10 @@ function button(label: string, className: string, onClick: () => void): HTMLButt
   element.type = "button";
   element.className = className;
   element.textContent = label;
+  element.dataset.syaFocus = "1";
   element.addEventListener("click", (event) => {
+    // Page scripts can reach the open shadow root; only a real click may act.
+    if (event.isTrusted === false) return;
     event.preventDefault();
     onClick();
   });

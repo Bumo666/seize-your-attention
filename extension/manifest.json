@@ -3,8 +3,21 @@
   "name": "Seize Your Attention",
   "version": "0.1.0",
   "description": "Press Alt+Shift+S in any prompt box: your rough prompt is rewritten, with a reason and source for every addition.",
-  "permissions": ["storage", "activeTab", "scripting"],
-  "optional_host_permissions": ["https://*/*", "http://localhost/*"],
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "permissions": [
+    "storage",
+    "activeTab",
+    "scripting"
+  ],
+  "optional_host_permissions": [
+    "https://*/*",
+    "http://localhost/*"
+  ],
   "background": {
     "service_worker": "background.js",
     "type": "module"
@@ -19,12 +32,20 @@
   },
   "options_page": "options.html",
   "action": {
-    "default_title": "Seize Your Attention"
+    "default_title": "Seize Your Attention",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png"
+    }
   },
   "web_accessible_resources": [
     {
-      "resources": ["panel.css"],
-      "matches": ["<all_urls>"]
+      "resources": [
+        "panel.css"
+      ],
+      "matches": [
+        "<all_urls>"
+      ]
     }
   ]
 }

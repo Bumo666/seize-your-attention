@@ -1,4 +1,5 @@
 import { chat } from "../../src/core/llm.ts";
+import { buildChatConfig } from "./chatConfig.ts";
 import { friendlyError } from "./panelModel.ts";
 import { localizedError } from "./panelText.ts";
 import type { Lang } from "./panelText.ts";
@@ -234,13 +235,7 @@ async function testConnection(): Promise<void> {
   setStatus(text.testing, false);
   try {
     const reply = await chat(
-      {
-        baseUrl: settings.baseUrl,
-        apiKey: settings.apiKey,
-        model: settings.model,
-        timeoutMs: 15000,
-        temperature: 0,
-      },
+      buildChatConfig(settings, 15000),
       "You are a connection test.",
       "Reply with the single word: ok",
     );
