@@ -117,3 +117,24 @@ Corrected reading: asking helps a little (both judges above 50%, neither CI clea
 the questions worse** (no-card C beats B with both judges) — they pull questions toward process, not facts. This is
 why elicit v2 replaces them with intake cards (`cards/intake/`, 53 cards distilled from pstack and Anthropic docs)
 and adds interpretation divergence + an impact check (`docs/research/2026-12-09-*`).
+
+## 2026-12-09 · elicit-v2 (dev) — intake cards + readings/impact prompt
+
+| Comparison | Judge 1 (Step-5) | Judge 2 (gpt-6.2-sol) |
+|---|---|---|
+| B vs A, all 30 | 14/15/0, 74.1% [65.5, 82.8] | 17/11/2, 75.0% [63.3, 86.7] |
+| B (intake cards) vs C (no cards) | 66.7% [51.7, 81.7] | 72.4% [56.9, 86.2] |
+| A′ vs A (noise floor) | 48.3% [34.5, 62.1] | 60.0% [43.3, 76.7] |
+| Gap closed | 70.0% | 71.4% |
+
+Questions: B 1.77/prompt, answerable 71.7%, key-fact hit 33.3% (v1: 21.1%). Every B question carries an intake card id.
+Latency median 6.6 s, p90 10.3 s (v1: 3.9 s).
+
+Two problems found after the run (so these numbers are **not** final):
+1. **Stale baseline.** A and O answers were reused from the 12-07 cache while B/C/A′ were generated on 12-09.
+   Judge 2 prefers the fresh A′ over the cached A 60% of the time, so part of "B vs A" may be model drift.
+2. **Dropped questions.** In 8 of 66 elicitor replies the model wrote final questions with the candidates' short
+   key `q`; the parser required `question`, so those questions were silently dropped (fixed in 36dd6aa, aliases
+   accepted). B was under-counted.
+
+→ `elicit-v2c`: fresh run, no cache reuse, all variants answered in the same run, plus B vs A′.

@@ -272,6 +272,10 @@ const THANKS =
 const ACK =
   /^(?:ok|okay|k|好的|好滴|好|收到|了解|明白|嗯+|行|可以|没问题)[\s,，!！。.~～]*$/i;
 
+// A follow-up inside an ongoing conversation ("go on", "继续", "再来一个"): nothing to ask about.
+const CONTINUE =
+  /^(?:(?:ok|okay|yes|yeah|sure|好的?|嗯|行)[\s,，.!！]*)?(?:(?:please\s+)?(?:go on|continue|keep going|carry on|next|more|go ahead)|继续|接着(?:说|写|来)?|请继续|再来一?个|下一个|往下(?:说|写))(?:\s+please)?[\s,，!！。.~～]*$/i;
+
 const FACTUAL_CN =
   /^(?:什么是|啥是|是什么|是谁|哪个|哪一个|哪里|哪儿|什么时候|多少|多大|为什么|为何|怎么读|什么意思|定义|请问)/;
 const FACTUAL_EN = /^(?:what|who|when|where|which|why|how (?:many|much|old|long|far|tall|big))\b/i;
@@ -325,6 +329,7 @@ export function classify(text: string): Classification {
     GREETING.test(value) ||
     THANKS.test(value) ||
     ACK.test(value) ||
+    CONTINUE.test(value) ||
     (short && !matched) ||
     (factualQuestion && !hasTaskVerb);
 

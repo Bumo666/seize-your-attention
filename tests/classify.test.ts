@@ -119,3 +119,12 @@ describe("classify — trivial inputs", () => {
     expect(result.types[0]).toBe("coding");
   });
 });
+
+describe("conversation follow-ups are trivial", () => {
+  it.each(["okay please go on", "go on", "继续", "好的，继续", "接着写", "再来一个", "continue please"])("%s", (text) => {
+    expect(classify(text).trivial).toBe(true);
+  });
+  it("a real task that starts with continue is not trivial", () => {
+    expect(classify("继续把这个 python 脚本的报错修好，KeyError 还在").trivial).toBe(false);
+  });
+});
