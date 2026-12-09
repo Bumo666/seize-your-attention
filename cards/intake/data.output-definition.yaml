@@ -1,0 +1,17 @@
+id: intake.data.output-definition
+title: The exact metric definition
+title_zh: 指标的精确定义
+source:
+  name: "pstack benchmark-checklist, Before you run anything"
+  url: "https://github.com/backnotprop/pstack/blob/main/skills/benchmark-checklist/SKILL.md"
+  license: MIT
+task_types: [data]
+ask: >
+  Is the unit user or order, and how are periods and summaries defined?
+ask_zh: >
+  按用户还是订单，周期和汇总方式怎么定？
+why: >
+  Reasonable choices such as time zone, period edges, mean, or median produce different valid-looking numbers.
+skip_when: >
+  The metric definition is already fully specified.
+weight: 3

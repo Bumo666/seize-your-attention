@@ -1,0 +1,17 @@
+id: intake.learning.math-display-format
+title: Where the mathematics will appear
+title_zh: 公式会显示在哪里
+source:
+  name: "Anthropic BP, output formatting guidance"
+  url: "https://docs.claude.com/en/docs/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+  license: anthropic-paraphrase
+task_types: [learning, data, writing]
+ask: >
+  Will the mathematics appear in chat, a LaTeX document, or a spreadsheet?
+ask_zh: >
+  公式要显示在聊天、LaTeX 还是表格里？
+why: >
+  The destination determines which mathematical notation renders correctly and remains usable.
+skip_when: >
+  The destination and its supported notation are already clear.
+weight: 2

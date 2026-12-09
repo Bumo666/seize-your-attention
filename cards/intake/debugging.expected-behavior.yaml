@@ -1,0 +1,17 @@
+id: intake.debugging.expected-behavior
+title: What should happen instead
+title_zh: 原本应该出现什么结果
+source:
+  name: "pstack /tdd, Workflow step 1"
+  url: "https://github.com/backnotprop/pstack/blob/main/skills/tdd/SKILL.md"
+  license: MIT
+task_types: [debugging]
+ask: >
+  What should have happened instead of the observed behavior?
+ask_zh: >
+  原本应该出现什么行为或结果？
+why: >
+  Suppressing a symptom is not a fix when the intended behavior remains unknown.
+skip_when: >
+  The expected result is unambiguous, such as an operation that should not throw.
+weight: 3

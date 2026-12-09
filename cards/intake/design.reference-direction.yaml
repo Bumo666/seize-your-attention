@@ -1,0 +1,17 @@
+id: intake.design.reference-direction
+title: References that set the direction
+title_zh: 决定风格的参考
+source:
+  name: "pstack prototype playbook, step 2"
+  url: "https://github.com/backnotprop/pstack/blob/main/skills/poteto-mode/playbooks/prototype.md"
+  license: MIT
+task_types: [design, writing]
+ask: >
+  Which existing designs or writing should this follow or avoid?
+ask_zh: >
+  有哪些现有设计或文稿应该参考或避开？
+why: >
+  Concrete examples communicate taste and structure more reliably than style adjectives.
+skip_when: >
+  The look is delegated, or no relevant reference exists for a generic style.
+weight: 2

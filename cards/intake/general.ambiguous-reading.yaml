@@ -1,0 +1,17 @@
+id: intake.general.ambiguous-reading
+title: The intended reading
+title_zh: 你指的是哪一种理解
+source:
+  name: "pstack reframe, disambiguate the problem"
+  url: "https://github.com/backnotprop/pstack/blob/main/skills/reframe/SKILL.md"
+  license: MIT
+task_types: [general]
+ask: >
+  Which of these two or three readings matches your situation, and what distinguishes it?
+ask_zh: >
+  哪种理解符合你的情况，判断依据是什么？
+why: >
+  A request answered under the wrong interpretation can miss the user's need entirely.
+skip_when: >
+  There is only one reasonable interpretation.
+weight: 3

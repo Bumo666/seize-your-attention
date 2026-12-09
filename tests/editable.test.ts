@@ -48,7 +48,7 @@ import { DEFAULT_SETTINGS, sanitizeSettings } from "../extension/src/settings.ts
 import { compose } from "../src/core/compose.ts";
 import type { ElicitResult } from "../src/core/elicit.ts";
 import type { RewriteResult } from "../src/core/rewrite.ts";
-import type { Card, Question, TaskType } from "../src/core/types.ts";
+import type { Card, IntakeCard, Question, TaskType } from "../src/core/types.ts";
 
 interface FakeNode {
   tagName: string;
@@ -86,7 +86,27 @@ function makeCard(id: string, task_types: TaskType[]): Card {
   };
 }
 
+function makeIntakeCard(id: string, task_types: TaskType[]): IntakeCard {
+  return {
+    id,
+    title: "Ask for an outside check",
+    title_zh: "要求外部验收方式",
+    source: {
+      name: "pstack /sharpen",
+      url: "https://github.com/backnotprop/pstack",
+      license: "MIT",
+    },
+    task_types,
+    ask: "What would prove it works?",
+    ask_zh: "什么能证明它可用？",
+    why: "It fixes the acceptance check.",
+    skip_when: "A check is already named.",
+    weight: 3,
+  };
+}
+
 const card = makeCard("sharpen.outside-check", ["coding"]);
+const intakeCard = makeIntakeCard("sharpen.outside-check", ["coding"]);
 
 describe("kindOf", () => {
   it("recognises textarea and text-like inputs", () => {
@@ -564,7 +584,7 @@ function elicitResult(overrides: Partial<ElicitResult> = {}): ElicitResult {
 
 describe("buildElicitModel", () => {
   it("carries each question with the card that motivated it", () => {
-    const model = buildElicitModel(elicitResult(), [card], "帮我写个爬虫");
+    const model = buildElicitModel(elicitResult(), [intakeCard], "帮我写个爬虫");
 
     expect(model.mode).toBe("elicit");
     expect(model.status).toBe("questions");
@@ -587,7 +607,7 @@ describe("buildElicitModel", () => {
   it("reports a clear result with the short message and no questions", () => {
     const model = buildElicitModel(
       elicitResult({ clear: true, questions: [], skipped: "trivial" }),
-      [card],
+      [intakeCard],
       "你好",
     );
     expect(model.status).toBe("clear");
@@ -598,7 +618,7 @@ describe("buildElicitModel", () => {
   it("turns an engine error into an error panel with a settings link", () => {
     const model = buildElicitModel(
       elicitResult({ clear: true, questions: [], error: "Model endpoint returned HTTP 401" }),
-      [card],
+      [intakeCard],
       "帮我写个爬虫",
     );
     expect(model.status).toBe("error");

@@ -1,0 +1,17 @@
+id: intake.refactor.refactor-goal
+title: The improvement being sought
+title_zh: 这次重构想改善什么
+source:
+  name: "pstack refactoring playbook, step 7"
+  url: "https://github.com/backnotprop/pstack/blob/main/skills/poteto-mode/playbooks/refactoring.md"
+  license: MIT
+task_types: [refactor]
+ask: >
+  Is the goal readability, testability, smaller files, or preparation for a feature?
+ask_zh: >
+  为可读性、测试、拆文件，还是支持新功能？
+why: >
+  Different goals imply different target structures and different measures of success.
+skip_when: >
+  The prompt already names the refactoring goal.
+weight: 2

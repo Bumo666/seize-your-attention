@@ -1,0 +1,17 @@
+id: intake.research.prior-knowledge
+title: What you already know
+title_zh: 你已经了解哪些内容
+source:
+  name: "pstack prompting.md, Put in"
+  url: "https://github.com/backnotprop/pstack/blob/main/skills/poteto-help/references/prompting.md"
+  license: MIT
+task_types: [research, learning]
+ask: >
+  What do you already know, and what have you already ruled out?
+ask_zh: >
+  你已经了解什么，排除了哪些可能？
+why: >
+  Existing knowledge sets the starting point and directs effort toward the actual gap.
+skip_when: >
+  The person is clearly starting from zero on the topic.
+weight: 2

@@ -1,0 +1,17 @@
+id: intake.debugging.moment-of-failure
+title: What it is doing when it fails
+title_zh: 出错那一刻在做什么
+source:
+  name: "pstack bug-fix playbook, step 2 (fixture)"
+  url: "https://github.com/backnotprop/pstack/blob/main/skills/poteto-mode/playbooks/bug-fix.md"
+  license: MIT
+task_types: [debugging]
+ask: >
+  What is the program doing at the moment it fails?
+ask_zh: >
+  出错那一刻程序正在做什么？
+why: >
+  Narrows the cause to one mechanism (erasing inside a loop vs reading past the end).
+skip_when: >
+  A stack trace or the prompt already names the failing operation.
+weight: 3

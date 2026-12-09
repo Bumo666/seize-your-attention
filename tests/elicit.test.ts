@@ -1,21 +1,19 @@
 import { describe, expect, it } from "vitest";
 import { elicit } from "../src/core/elicit.ts";
-import type { Card, TaskType } from "../src/core/types.ts";
+import type { IntakeCard, TaskType } from "../src/core/types.ts";
 import type { ChatConfig, ChatFn } from "../src/core/llm.ts";
 
-function makeCard(id: string, task_types: TaskType[], weight: 1 | 2 | 3): Card {
+function makeCard(id: string, task_types: TaskType[], weight: 1 | 2 | 3): IntakeCard {
   return {
     id,
     title: "title",
     title_zh: "标题",
-    source: { name: "test", url: "https://example.com", license: "MIT" },
+    source: { name: "test", url: "https://example.com", license: "original" },
     task_types,
-    when: "when",
-    skip_when: "skip",
-    add: "add",
-    add_zh: "加",
-    guard: "guard",
-    example: { before: "a", after: "b" },
+    ask: "What is the fact?",
+    ask_zh: "事实是什么？",
+    why: "It changes the answer.",
+    skip_when: "Never.",
     weight,
   };
 }
@@ -82,7 +80,7 @@ describe("elicit", () => {
     expect(result.clear).toBe(false);
     expect(result.error).toBeUndefined();
     expect(result.types[0]).toBe("coding");
-    expect(result.selectedCards).toEqual(["fixture.coding"]);
+    expect(result.selectedCards).toEqual(["fixture.coding", "fixture.research"]) // all cards, detected type first;
     expect(result.questions).toEqual([
       {
         id: "q1",
@@ -123,6 +121,41 @@ describe("elicit", () => {
     expect(result.questions[0]?.question).toBe("规模多大？");
   });
 
+  it("parses only questions and keeps readings and candidates as debug", async () => {
+    const readings = ["一位数据分析师", "一位写论文的学生", "一位工程师"];
+    const candidates = [
+      {
+        card_id: "fixture.coding",
+        question: "数据规模多大？",
+        options: ["小", "大"],
+        sentence: "规模是 {answer}。",
+        impact: 3,
+        default_likely: false,
+      },
+    ];
+    const { chat } = fakeChat(
+      JSON.stringify({
+        readings,
+        candidates,
+        questions: [
+          {
+            card_id: "fixture.coding",
+            question: "用什么数据库？",
+            options: ["MySQL", "PostgreSQL"],
+            sentence: "数据库是 {answer}。",
+          },
+        ],
+      }),
+    );
+
+    const result = await elicit(prompt, cards, config, { chat });
+
+    expect(result.error).toBeUndefined();
+    expect(result.questions).toHaveLength(1);
+    expect(result.questions[0]?.question).toBe("用什么数据库？");
+    expect(result.debug).toEqual({ readings, candidates });
+  });
+
   it("returns clear with an error when the reply is broken JSON", async () => {
     const { chat } = fakeChat("I would ask about the database and the data size.");
     const result = await elicit(prompt, cards, config, { chat });
@@ -130,7 +163,7 @@ describe("elicit", () => {
     expect(result.clear).toBe(true);
     expect(result.questions).toEqual([]);
     expect(result.error).toMatch(/not valid JSON/i);
-    expect(result.selectedCards).toEqual(["fixture.coding"]);
+    expect(result.selectedCards).toEqual(["fixture.coding", "fixture.research"]);
   });
 
   it("reports an error when the reply is JSON but not an object or lacks questions", async () => {

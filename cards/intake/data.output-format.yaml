@@ -1,0 +1,17 @@
+id: intake.data.output-format
+title: The form of the deliverable
+title_zh: 结果以什么形式交付
+source:
+  name: "Anthropic BP, Be clear and direct"
+  url: "https://docs.claude.com/en/docs/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+  license: anthropic-paraphrase
+task_types: [data]
+ask: >
+  Should the result be a chart, table, or file, and who reads it?
+ask_zh: >
+  结果要图表还是文件，由谁阅读？
+why: >
+  The audience and delivery form determine how the figures should be presented.
+skip_when: >
+  The format and reader are already stated; otherwise ask this last.
+weight: 1

@@ -1,0 +1,17 @@
+id: intake.refactor.hidden-callers
+title: Consumers outside the shown code
+title_zh: 展示代码之外的使用方
+source:
+  name: "pstack blast-radius, step 3"
+  url: "https://github.com/backnotprop/pstack/blob/main/skills/blast-radius/SKILL.md"
+  license: MIT
+task_types: [refactor]
+ask: >
+  What outside scripts, entry points, or modules use this code or its internals?
+ask_zh: >
+  还有哪些外部脚本、入口或模块使用它？
+why: >
+  Hidden consumers can break silently even when repository searches find no direct caller.
+skip_when: >
+  The code is a self-contained script with no outside consumers.
+weight: 3

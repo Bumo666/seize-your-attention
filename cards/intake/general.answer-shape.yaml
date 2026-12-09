@@ -1,0 +1,17 @@
+id: intake.general.answer-shape
+title: The answer you are looking for
+title_zh: 你期待怎样的答案
+source:
+  name: "Anthropic OV, Before prompt engineering"
+  url: "https://docs.claude.com/en/docs/build-with-claude/prompt-engineering/overview"
+  license: anthropic-paraphrase
+task_types: [general]
+ask: >
+  Do you want one recommendation or alternatives, and how much detail?
+ask_zh: >
+  要一个建议还是多个选项，详细到什么程度？
+why: >
+  Decisiveness and depth change whether the response feels directly useful.
+skip_when: >
+  Almost always; choose a sensible default and state the assumption instead of asking.
+weight: 1

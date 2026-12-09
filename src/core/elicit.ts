@@ -1,9 +1,16 @@
-import type { Card, Question, TaskType } from "./types.ts";
+import type { IntakeCard, Question, TaskType } from "./types.ts";
+import { TASK_TYPES } from "./types.ts";
 import { classify } from "./classify.ts";
 import { selectCards } from "./select.ts";
 import { chat as defaultChat } from "./llm.ts";
 import type { ChatConfig, ChatFn } from "./llm.ts";
 import { buildElicitSystemPrompt, buildElicitUserMessage } from "./elicitPrompt.ts";
+
+/** Raw model output kept for the eval; not shown to the person. */
+export interface ElicitDebug {
+  readings: unknown[];
+  candidates: unknown[];
+}
 
 export interface ElicitResult {
   clear: boolean;
@@ -12,6 +19,7 @@ export interface ElicitResult {
   selectedCards: string[];
   skipped?: "trivial";
   error?: string;
+  debug?: ElicitDebug;
 }
 
 export interface ElicitOptions {
@@ -22,7 +30,7 @@ export interface ElicitOptions {
   maxQuestions?: number;
   signal?: AbortSignal;
   /** Replaces selectCards entirely (the eval uses it to offer random cards). */
-  selectOverride?: (cards: Card[], types: TaskType[]) => Card[];
+  selectOverride?: (cards: IntakeCard[], types: TaskType[]) => IntakeCard[];
 }
 
 function stripFence(raw: string): string {
@@ -96,9 +104,16 @@ function normalizeQuestions(entries: unknown[], allowedCards: Set<string>, maxQu
   return questions;
 }
 
+function parseDebug(value: { readings?: unknown; candidates?: unknown }): ElicitDebug | undefined {
+  const readings = Array.isArray(value.readings) ? value.readings : undefined;
+  const candidates = Array.isArray(value.candidates) ? value.candidates : undefined;
+  if (readings === undefined && candidates === undefined) return undefined;
+  return { readings: readings ?? [], candidates: candidates ?? [] };
+}
+
 export async function elicit(
   text: string,
-  cards: Card[],
+  cards: IntakeCard[],
   config: ChatConfig,
   opts: ElicitOptions = {},
 ): Promise<ElicitResult> {
@@ -110,16 +125,17 @@ export async function elicit(
 
   const selected = opts.selectOverride
     ? opts.selectOverride(cards, types)
-    : selectCards(cards, types, opts.candidates ?? 10);
+    : rankAll(cards, types, opts.candidates);
   const selectedCards = selected.map((card) => card.id);
   const maxQuestions = Math.max(0, opts.maxQuestions ?? 3);
 
-  const fail = (message: string): ElicitResult => ({
+  const fail = (message: string, debug?: ElicitDebug): ElicitResult => ({
     clear: true,
     questions: [],
     types,
     selectedCards,
     error: message,
+    ...(debug === undefined ? {} : { debug }),
   });
 
   const chatFn = opts.chat ?? defaultChat;
@@ -133,9 +149,29 @@ export async function elicit(
   const reply = parseReply(raw);
   if (!reply.ok) return fail(reply.error);
 
-  const entries = (reply.value as { questions?: unknown }).questions;
-  if (!Array.isArray(entries)) return fail("Model reply is missing a questions array");
+  const value = reply.value as { questions?: unknown; readings?: unknown; candidates?: unknown };
+  const debug = parseDebug(value);
+  const entries = value.questions;
+  if (!Array.isArray(entries)) return fail("Model reply is missing a questions array", debug);
 
   const questions = normalizeQuestions(entries, new Set(selectedCards), maxQuestions);
-  return { clear: questions.length === 0, questions, types, selectedCards };
+  return {
+    clear: questions.length === 0,
+    questions,
+    types,
+    selectedCards,
+    ...(debug === undefined ? {} : { debug }),
+  };
+}
+
+// The keyword classifier is right only about half the time (28/60 on the eval set), so elicit mode hands the
+// model the whole intake checklist (~50 short cards), detected types first, and lets it pick. Pass
+// `candidates` to cap the list.
+function rankAll<T extends { id: string; task_types: TaskType[]; weight: number }>(
+  cards: T[],
+  types: TaskType[],
+  max?: number,
+): T[] {
+  const order = [...types, ...TASK_TYPES.filter((type) => !types.includes(type))];
+  return selectCards(cards, order, max ?? cards.length);
 }

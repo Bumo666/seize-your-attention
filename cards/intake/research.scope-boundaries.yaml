@@ -1,0 +1,17 @@
+id: intake.research.scope-boundaries
+title: The edges of the search
+title_zh: 检索范围到哪里
+source:
+  name: "pstack recall, step 2"
+  url: "https://github.com/backnotprop/pstack/blob/main/skills/recall/SKILL.md"
+  license: MIT
+task_types: [research]
+ask: >
+  Which time window, region, population, or versions are in and out of scope?
+ask_zh: >
+  时间、地区、人群或版本范围如何限定？
+why: >
+  Scope boundaries determine which sources are relevant and which claims the answer can support.
+skip_when: >
+  The question already states or clearly implies its boundaries.
+weight: 3

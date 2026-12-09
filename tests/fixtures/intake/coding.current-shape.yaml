@@ -1,0 +1,17 @@
+id: intake.coding.current-shape
+title: What the input looks like now
+title_zh: 现在输入长什么样
+source:
+  name: "our eval analysis (fixture)"
+  url: "https://github.com/Bumo666/seize-your-attention"
+  license: original
+task_types: [coding, data]
+ask: >
+  What does one real input look like right now?
+ask_zh: >
+  现在一条真实输入长什么样？
+why: >
+  The answer fixes column names and edge cases, which changes the whole script.
+skip_when: >
+  The prompt already pastes a sample or names the format.
+weight: 2

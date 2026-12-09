@@ -5,7 +5,7 @@
 // scripts/eval-lib.ts. See docs/design-elicit.md ("Eval v3") and docs/eval.md.
 
 import type { ChatConfig, ChatFn } from "../src/core/llm.ts";
-import type { Card, Question } from "../src/core/types.ts";
+import type { Card, IntakeCard, Question } from "../src/core/types.ts";
 import { elicit } from "../src/core/elicit.ts";
 import { compose } from "../src/core/compose.ts";
 import {
@@ -335,6 +335,8 @@ export interface ElicitRecord {
   types: string[];
   latencyMs: number;
   error?: string;
+  /** Raw readings and candidates from the elicitor (v2 prompt), kept for analysis. */
+  debug?: { readings: unknown[]; candidates: unknown[] };
 }
 
 export interface AnswerRecord {
@@ -374,7 +376,7 @@ export interface ElicitPromptResult {
 }
 
 export interface ElicitRunContext {
-  cards: Card[];
+  cards: IntakeCard[];
   cache: CallCache;
   models: ElicitModels;
   chat: ChatFn;
@@ -407,7 +409,7 @@ interface ElicitOutcome {
 async function runElicit(
   ctx: ElicitRunContext,
   text: string,
-  selectOverride?: (cards: Card[]) => Card[],
+  selectOverride?: (cards: IntakeCard[]) => IntakeCard[],
 ): Promise<ElicitOutcome> {
   const started = Date.now();
   try {
@@ -423,6 +425,7 @@ async function runElicit(
       latencyMs: Date.now() - started,
     };
     if (result.error !== undefined) record.error = result.error;
+    if (result.debug !== undefined) record.debug = result.debug;
     return { record, questions: result.questions };
   } catch (error) {
     return {
@@ -635,7 +638,9 @@ export async function runElicitPrompt(
 
   const candidateCount = b.record.selectedCards.length;
   const dElicit: Promise<ElicitOutcome | undefined> = ctx.ablation
-    ? runElicit(ctx, prompt.prompt, (cards) => seededRandomCards(cards, candidateCount, prompt.id))
+    ? runElicit(ctx, prompt.prompt, (cards) =>
+        seededRandomCards(cards as unknown as Card[], candidateCount, prompt.id) as unknown as IntakeCard[],
+      )
     : Promise.resolve(undefined);
   const [bAnswered, c, d] = await Promise.all([
     answerQuestions(ctx, prompt.prompt, hidden.hidden, b.questions),

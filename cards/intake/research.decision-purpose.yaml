@@ -1,0 +1,17 @@
+id: intake.research.decision-purpose
+title: The decision behind the question
+title_zh: 问题背后的实际决定
+source:
+  name: "Anthropic BP, Research and information gathering"
+  url: "https://docs.claude.com/en/docs/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+  license: anthropic-paraphrase
+task_types: [research, general]
+ask: >
+  What decision or situation will this answer be used for?
+ask_zh: >
+  这个答案会支持什么决定或处理什么情况？
+why: >
+  The intended use determines which question matters, how deeply to investigate, and where to stop.
+skip_when: >
+  This is a standalone factual lookup.
+weight: 2

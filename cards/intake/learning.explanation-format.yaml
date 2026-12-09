@@ -1,0 +1,17 @@
+id: intake.learning.explanation-format
+title: Preferred explanation shape
+title_zh: 偏好的讲解形式
+source:
+  name: "pstack teach, steps 3 and 5"
+  url: "https://github.com/backnotprop/pstack/blob/main/skills/teach/SKILL.md"
+  license: MIT
+task_types: [learning]
+ask: >
+  Do you want a brief answer first, a worked example, or a diagram?
+ask_zh: >
+  想先看简短结论、完整例题还是示意图？
+why: >
+  The preferred representation changes how the explanation is consumed.
+skip_when: >
+  Almost always; use the smallest complete answer first and offer to expand.
+weight: 1

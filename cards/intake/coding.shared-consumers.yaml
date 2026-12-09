@@ -1,0 +1,17 @@
+id: intake.coding.shared-consumers
+title: Who else will use this
+title_zh: 还会有谁使用
+source:
+  name: "pstack docs/guide/04-design.md, Write the README first for shared code"
+  url: "https://github.com/backnotprop/pstack/blob/main/docs/guide/04-design.md"
+  license: MIT
+task_types: [coding]
+ask: >
+  Is this a throwaway script, or will other people or code call it?
+ask_zh: >
+  这是临时脚本，还是会有其他人或代码调用？
+why: >
+  Shared use changes robustness, interface shape, and the error information callers need.
+skip_when: >
+  The prompt clearly describes a disposable one-off.
+weight: 2

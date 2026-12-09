@@ -1,0 +1,17 @@
+id: intake.research.evidence-standard
+title: Evidence that qualifies
+title_zh: 什么样的证据才算数
+source:
+  name: "pstack /sharpen, rawest material and outside check"
+  url: "https://github.com/backnotprop/pstack/blob/main/skills/sharpen/SKILL.md"
+  license: MIT
+task_types: [research]
+ask: >
+  Which sources qualify: primary, peer-reviewed, official, or recent?
+ask_zh: >
+  证据是否要求原始、同行评审、官方或最新？
+why: >
+  Evidence requirements decide which claims remain credible and how strongly they can be stated.
+skip_when: >
+  This is a casual question with no consequential claims.
+weight: 2

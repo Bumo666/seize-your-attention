@@ -1,0 +1,17 @@
+id: intake.coding.runtime-compatibility
+title: Where the code must run
+title_zh: 代码要在哪里运行
+source:
+  name: "Seize Your Attention eval analysis"
+  url: "https://github.com/Bumo666/seize-your-attention/blob/main/docs/research/2026-12-09-intake-research.md"
+  license: original
+task_types: [coding, refactor]
+ask: >
+  Where must this run, and which versions, platforms, or dependencies are disallowed?
+ask_zh: >
+  运行环境有哪些版本、平台或依赖限制？
+why: >
+  Compatibility limits determine which APIs and target structures are valid.
+skip_when: >
+  The code already establishes the environment, or this is a language-neutral algorithm.
+weight: 3

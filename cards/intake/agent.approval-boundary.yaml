@@ -1,0 +1,17 @@
+id: intake.agent.approval-boundary
+title: Actions requiring permission
+title_zh: 哪些操作要先征求同意
+source:
+  name: "Anthropic BP, Balancing autonomy and safety"
+  url: "https://docs.claude.com/en/docs/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+  license: anthropic-paraphrase
+task_types: [agent]
+ask: >
+  Which actions require approval first, such as deleting, sending, paying, or deploying?
+ask_zh: >
+  删除、发送、付款或部署，哪些要先批准？
+why: >
+  The approval boundary separates reversible autonomous work from irreversible or shared-world effects.
+skip_when: >
+  The task is read-only or already has an explicit approval policy.
+weight: 3

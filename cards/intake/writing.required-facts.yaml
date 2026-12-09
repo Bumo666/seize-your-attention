@@ -1,0 +1,17 @@
+id: intake.writing.required-facts
+title: Facts the draft cannot invent
+title_zh: 文稿不能缺的事实
+source:
+  name: "pstack unslop, rule 27"
+  url: "https://github.com/backnotprop/pstack/blob/main/skills/unslop/SKILL.md"
+  license: MIT
+task_types: [writing]
+ask: >
+  Which specific facts must appear, and which claims must be omitted?
+ask_zh: >
+  必须写清哪些具体事实，哪些内容不能写？
+why: >
+  Missing specifics invite generic filler, while omitted claims may need explicit exclusions.
+skip_when: >
+  The source facts are already supplied and the exclusions are clear.
+weight: 3

@@ -1,0 +1,17 @@
+id: intake.general.situational-constraints
+title: Constraints unique to your situation
+title_zh: 你所在场景的特殊约束
+source:
+  name: "pstack docs/guide/02-poteto-mode.md, What goes in a prompt"
+  url: "https://github.com/backnotprop/pstack/blob/main/docs/guide/02-poteto-mode.md"
+  license: MIT
+task_types: [general]
+ask: >
+  Which budget, location, deadline, setup, or people constraints apply here?
+ask_zh: >
+  预算、地点、期限、条件或人员有哪些限制？
+why: >
+  Situational constraints can make an otherwise sensible recommendation impossible to use.
+skip_when: >
+  The question is hypothetical or deliberately independent of a specific situation.
+weight: 2

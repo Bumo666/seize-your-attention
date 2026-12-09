@@ -1,0 +1,17 @@
+id: intake.agent.resume-state
+title: Earlier work to preserve
+title_zh: 需要接续的已有工作
+source:
+  name: "Anthropic BP, Workflows across multiple context windows"
+  url: "https://docs.claude.com/en/docs/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+  license: anthropic-paraphrase
+task_types: [agent]
+ask: >
+  Is there earlier progress, a branch, notes, or partial output to resume from?
+ask_zh: >
+  有进度、分支、笔记或半成品要接续吗？
+why: >
+  Existing state prevents duplicated work and accidental destruction of completed steps.
+skip_when: >
+  This is a fresh start with no prior state.
+weight: 2

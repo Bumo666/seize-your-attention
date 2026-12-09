@@ -1,0 +1,17 @@
+id: intake.debugging.moment-of-failure
+title: The operation that fails
+title_zh: 出错时正在执行什么
+source:
+  name: "pstack bug-fix playbook, step 2"
+  url: "https://github.com/backnotprop/pstack/blob/main/skills/poteto-mode/playbooks/bug-fix.md"
+  license: MIT
+task_types: [debugging]
+ask: >
+  What is the code doing when it fails, and which occurrence triggers it?
+ask_zh: >
+  出错时在执行哪一步，第几次会发生？
+why: >
+  The failing operation and timing separate mechanisms that otherwise share the same symptom.
+skip_when: >
+  The trace already identifies both the operation and the relevant occurrence.
+weight: 3

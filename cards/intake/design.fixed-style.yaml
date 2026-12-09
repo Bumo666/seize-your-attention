@@ -1,0 +1,17 @@
+id: intake.design.fixed-style
+title: Fixed elements and open choices
+title_zh: 已定部分与可探索部分
+source:
+  name: "pstack prototype playbook, step 1"
+  url: "https://github.com/backnotprop/pstack/blob/main/skills/poteto-mode/playbooks/prototype.md"
+  license: MIT
+task_types: [design]
+ask: >
+  Which brand, component, or screen elements are fixed, and which remain open?
+ask_zh: >
+  品牌、组件或页面哪些已定，哪些可调整？
+why: >
+  A design that ignores fixed elements is wrong, while open areas are where alternatives belong.
+skip_when: >
+  This is a blank-slate project with no existing design constraints.
+weight: 3

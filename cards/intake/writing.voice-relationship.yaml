@@ -1,0 +1,17 @@
+id: intake.writing.voice-relationship
+title: The speaker and the relationship
+title_zh: 谁在说，双方是什么关系
+source:
+  name: "Seize Your Attention eval analysis"
+  url: "https://github.com/Bumo666/seize-your-attention/blob/main/docs/research/2026-12-09-intake-research.md"
+  license: original
+task_types: [writing]
+ask: >
+  Whose voice is this, and what is their relationship to the reader?
+ask_zh: >
+  这是谁的口吻，与读者是什么关系？
+why: >
+  The relationship determines appropriate tone, directness, and deference.
+skip_when: >
+  The speaker and recipient are already clear.
+weight: 2

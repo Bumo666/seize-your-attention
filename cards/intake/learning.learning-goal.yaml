@@ -1,0 +1,17 @@
+id: intake.learning.learning-goal
+title: Why this topic matters now
+title_zh: 为什么现在学这个
+source:
+  name: "pstack teach, step 1"
+  url: "https://github.com/backnotprop/pstack/blob/main/skills/teach/SKILL.md"
+  license: MIT
+task_types: [learning]
+ask: >
+  Are you learning this to use it, pass an exam, debug, or explore?
+ask_zh: >
+  学习是为了实际应用、考试、排错还是兴趣？
+why: >
+  The immediate reason determines which ideas deserve attention and how deeply to explain them.
+skip_when: >
+  The learning goal is already stated.
+weight: 2

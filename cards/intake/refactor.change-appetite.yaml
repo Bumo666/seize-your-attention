@@ -1,0 +1,17 @@
+id: intake.refactor.change-appetite
+title: How much may change
+title_zh: 允许改动多大范围
+source:
+  name: "pstack docs/guide/04-design.md, Plan after the design settles"
+  url: "https://github.com/backnotprop/pstack/blob/main/docs/guide/04-design.md"
+  license: MIT
+task_types: [refactor]
+ask: >
+  Do you want incremental changes or a full reshape, including bug preservation?
+ask_zh: >
+  小步调整还是整体重构，现有缺陷要保留吗？
+why: >
+  This defines the acceptable diff size and whether an incidental bug fix counts as regression.
+skip_when: >
+  The request already says minimal, rewrite, or clearly welcomes behavior changes.
+weight: 3

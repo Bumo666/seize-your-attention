@@ -1,0 +1,17 @@
+id: intake.writing.medium-constraints
+title: Limits imposed by the medium
+title_zh: 使用场景带来的限制
+source:
+  name: "Anthropic BP, Add context to improve performance"
+  url: "https://docs.claude.com/en/docs/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+  license: anthropic-paraphrase
+task_types: [writing, design]
+ask: >
+  Where will this appear, and what hard limits must it satisfy?
+ask_zh: >
+  它会出现在哪里，必须满足哪些硬性限制？
+why: >
+  Platform, length, accessibility, performance, and delivery constraints eliminate otherwise plausible options.
+skip_when: >
+  The medium and its constraints are already stated.
+weight: 3

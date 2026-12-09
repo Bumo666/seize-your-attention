@@ -1,0 +1,17 @@
+id: intake.coding.edge-case-rules
+title: Decisions at the boundaries
+title_zh: 边界情况怎么定
+source:
+  name: "pstack /sharpen, preference choices"
+  url: "https://github.com/backnotprop/pstack/blob/main/skills/sharpen/SKILL.md"
+  license: MIT
+task_types: [coding]
+ask: >
+  Which edge-case behaviors have you decided, such as empty input, duplicates, or ties?
+ask_zh: >
+  空输入、重复值或并列结果分别怎么处理？
+why: >
+  Each boundary can reasonably go several ways, and the choice defines correct behavior.
+skip_when: >
+  The task has no ambiguous boundary, such as summing a list of numbers.
+weight: 3

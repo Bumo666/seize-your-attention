@@ -1,0 +1,17 @@
+id: intake.refactor.existing-checks
+title: Checks available before restructuring
+title_zh: 重构前可用的检查
+source:
+  name: "pstack refactoring playbook, step 1"
+  url: "https://github.com/backnotprop/pstack/blob/main/skills/poteto-mode/playbooks/refactoring.md"
+  license: MIT
+task_types: [refactor]
+ask: >
+  Are there runnable tests or sample outputs that capture today's behavior?
+ask_zh: >
+  现在有可运行的测试或输出样例吗？
+why: >
+  Existing checks can pin current behavior before any structural change begins.
+skip_when: >
+  The available tests or reference outputs are already stated.
+weight: 2

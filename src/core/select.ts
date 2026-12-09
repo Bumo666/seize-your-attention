@@ -1,8 +1,19 @@
-import type { Card, TaskType } from "./types.ts";
+import type { TaskType } from "./types.ts";
+
+/** The fields selection needs; both work cards and intake cards satisfy this. */
+export interface SelectableCard {
+  id: string;
+  task_types: readonly TaskType[];
+  weight: number;
+}
 
 // Score = card weight + 2 per matching task type (the first, strongest detected
 // type is worth 3). Cards that match no detected type are never selected.
-export function selectCards(cards: Card[], types: TaskType[], max = 5): Card[] {
+export function selectCards<T extends SelectableCard>(
+  cards: readonly T[],
+  types: readonly TaskType[],
+  max = 5,
+): T[] {
   const scored = cards
     .map((card) => {
       const matchedTypes = types.filter((type) => card.task_types.includes(type));
@@ -13,7 +24,7 @@ export function selectCards(cards: Card[], types: TaskType[], max = 5): Card[] {
       );
       return { card, score: card.weight + bonus };
     })
-    .filter((entry): entry is { card: Card; score: number } => entry !== null);
+    .filter((entry): entry is { card: T; score: number } => entry !== null);
 
   scored.sort((a, b) => b.score - a.score || (a.card.id < b.card.id ? -1 : a.card.id > b.card.id ? 1 : 0));
 

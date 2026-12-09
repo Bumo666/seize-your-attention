@@ -1,0 +1,17 @@
+id: intake.research.claim-or-exploration
+title: Testing a claim or surveying
+title_zh: 验证论断还是广泛探索
+source:
+  name: "Anthropic BP, Research and information gathering"
+  url: "https://docs.claude.com/en/docs/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+  license: anthropic-paraphrase
+task_types: [research]
+ask: >
+  Are you testing a specific claim or exploring the field openly?
+ask_zh: >
+  是要验证某个具体论断，还是开放探索？
+why: >
+  Claim testing needs contrary evidence and alternatives; open exploration needs a map of the territory.
+skip_when: >
+  The wording makes the mode obvious.
+weight: 2

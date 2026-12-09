@@ -1,0 +1,17 @@
+id: coding.bad-id
+title: Missing the intake prefix
+title_zh: 缺少前缀
+source:
+  name: "fixture"
+  url: "https://example.com"
+  license: MIT
+task_types: [coding]
+ask: >
+  What is one thing?
+ask_zh: >
+  一件事是什么？
+why: >
+  It changes the answer.
+skip_when: >
+  Never.
+weight: 2

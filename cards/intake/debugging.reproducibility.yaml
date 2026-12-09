@@ -1,0 +1,17 @@
+id: intake.debugging.reproducibility
+title: Can the failure be repeated
+title_zh: 失败能否稳定复现
+source:
+  name: "pstack principle-fix-root-causes, Reproduce first"
+  url: "https://github.com/backnotprop/pstack/blob/main/skills/principle-fix-root-causes/SKILL.md"
+  license: MIT
+task_types: [debugging]
+ask: >
+  Does it fail every time, and what steps reproduce it when it does?
+ask_zh: >
+  是否每次都会失败，复现步骤是什么？
+why: >
+  A reliable failure supports a failing check first; intermittent behavior calls for observation before changing code.
+skip_when: >
+  The failure is already known to occur on every run.
+weight: 2

@@ -1,0 +1,17 @@
+id: intake.debugging.exact-error
+title: The unedited failure message
+title_zh: 原始报错内容
+source:
+  name: "pstack prompting.md, Put in"
+  url: "https://github.com/backnotprop/pstack/blob/main/skills/poteto-help/references/prompting.md"
+  license: MIT
+task_types: [debugging]
+ask: >
+  What is the exact error text, stack trace, or console output?
+ask_zh: >
+  报错原文、堆栈或控制台输出是什么？
+why: >
+  The first bad state and failing location are easier to identify from raw output than a paraphrase.
+skip_when: >
+  The exact output is already included.
+weight: 2

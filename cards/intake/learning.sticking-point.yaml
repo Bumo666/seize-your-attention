@@ -1,0 +1,17 @@
+id: intake.learning.sticking-point
+title: The exact point of confusion
+title_zh: 具体卡在哪里
+source:
+  name: "pstack reframe, signs that separate problems"
+  url: "https://github.com/backnotprop/pstack/blob/main/skills/reframe/SKILL.md"
+  license: MIT
+task_types: [learning]
+ask: >
+  Where exactly did you get stuck, or which idea remains confusing?
+ask_zh: >
+  具体在哪一步卡住，哪个概念仍没弄懂？
+why: >
+  The explanation can target the actual gap instead of repeating a generic overview.
+skip_when: >
+  This is a fresh topic and the person has not attempted it yet.
+weight: 2

@@ -1,0 +1,17 @@
+id: intake.data.benchmark-workload
+title: The workload being measured
+title_zh: 基准测试对应的工作负载
+source:
+  name: "pstack benchmark-checklist, benchmark vet the number"
+  url: "https://github.com/backnotprop/pstack/blob/main/skills/benchmark-checklist/SKILL.md"
+  license: MIT
+task_types: [data, coding, research]
+ask: >
+  What data size, settings, and environment represent real use?
+ask_zh: >
+  多大数据量、配置和环境符合实际使用？
+why: >
+  A toy or mismatched workload can yield a convincing measurement that does not predict production performance.
+skip_when: >
+  The benchmark setup already matches the intended real workload.
+weight: 2

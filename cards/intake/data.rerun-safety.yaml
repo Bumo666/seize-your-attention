@@ -1,0 +1,17 @@
+id: intake.data.rerun-safety
+title: Safe to run again
+title_zh: 再次运行也不会出错
+source:
+  name: "pstack principle-make-operations-idempotent"
+  url: "https://github.com/backnotprop/pstack/blob/main/skills/principle-make-operations-idempotent/SKILL.md"
+  license: MIT
+task_types: [data, agent]
+ask: >
+  Could this rerun or stop midway, and what must never happen twice?
+ask_zh: >
+  可能重跑或中途停止吗，哪些事绝不能重复？
+why: >
+  Reruns and interruptions must converge without duplicating writes or applying a change twice.
+skip_when: >
+  The operation is read-only and disposable, with no persistent output.
+weight: 3

@@ -1,0 +1,17 @@
+id: intake.debugging.runtime-build-details
+title: The failing runtime and build
+title_zh: 出错的运行与构建环境
+source:
+  name: "Seize Your Attention eval analysis"
+  url: "https://github.com/Bumo666/seize-your-attention/blob/main/docs/research/2026-12-09-intake-research.md"
+  license: original
+task_types: [debugging]
+ask: >
+  Which runtime version and debug or release build are involved?
+ask_zh: >
+  出问题时使用哪个版本、调试版还是发布版？
+why: >
+  Version semantics, garbage collection, and optimizations can make the same code fail only in one build.
+skip_when: >
+  The error output already identifies these details; otherwise ask this last.
+weight: 1

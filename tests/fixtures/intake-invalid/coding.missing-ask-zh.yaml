@@ -1,0 +1,15 @@
+id: intake.coding.missing-ask-zh
+title: No Chinese question
+title_zh: 没有中文问题
+source:
+  name: "fixture"
+  url: "https://example.com"
+  license: MIT
+task_types: [coding]
+ask: >
+  What is one thing?
+why: >
+  It changes the answer.
+skip_when: >
+  Never.
+weight: 2

@@ -1,0 +1,17 @@
+id: intake.learning.course-conventions
+title: Conventions the course requires
+title_zh: 课程规定的表达方式
+source:
+  name: "Seize Your Attention eval analysis"
+  url: "https://github.com/Bumo666/seize-your-attention/blob/main/docs/research/2026-12-09-intake-research.md"
+  license: original
+task_types: [learning]
+ask: >
+  Which course, textbook, or notation conventions must the explanation follow?
+ask_zh: >
+  必须遵循哪门课程、教材或符号规范？
+why: >
+  A mathematically sound answer can still be confusing or lose marks under different conventions.
+skip_when: >
+  This is independent self-study without required conventions.
+weight: 2

@@ -1,0 +1,17 @@
+id: intake.debugging.working-failing-difference
+title: What separates success from failure
+title_zh: 成功与失败有何差别
+source:
+  name: "pstack bug-fix playbook, step 2"
+  url: "https://github.com/backnotprop/pstack/blob/main/skills/poteto-mode/playbooks/bug-fix.md"
+  license: MIT
+task_types: [debugging]
+ask: >
+  What differs between a working case and the failing case?
+ask_zh: >
+  正常案例与失败案例有哪些差别？
+why: >
+  Differences in data, configuration, or environment often locate the cause directly.
+skip_when: >
+  The failure occurs on every attempt, with no working comparison.
+weight: 3

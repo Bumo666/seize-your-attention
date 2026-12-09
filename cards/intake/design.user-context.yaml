@@ -1,0 +1,17 @@
+id: intake.design.user-context
+title: The person and the main task
+title_zh: 使用者与核心任务
+source:
+  name: "pstack principle-experience-first, Tighten the core loop"
+  url: "https://github.com/backnotprop/pstack/blob/main/skills/principle-experience-first/SKILL.md"
+  license: MIT
+task_types: [design]
+ask: >
+  Who uses this, on which device, and for what main task?
+ask_zh: >
+  谁在什么设备上，用它完成什么核心任务？
+why: >
+  The primary user, device, and task determine the core loop and what can be removed.
+skip_when: >
+  These details are already stated.
+weight: 2

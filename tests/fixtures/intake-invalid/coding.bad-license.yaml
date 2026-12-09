@@ -1,0 +1,17 @@
+id: intake.coding.bad-license
+title: Unknown license
+title_zh: 未知许可
+source:
+  name: "fixture"
+  url: "https://example.com"
+  license: BSD
+task_types: [coding]
+ask: >
+  What is one thing?
+ask_zh: >
+  一件事是什么？
+why: >
+  It changes the answer.
+skip_when: >
+  Never.
+weight: 2

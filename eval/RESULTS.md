@@ -98,3 +98,22 @@ Trivial: 8/10 asked nothing. Latency median 3.9 s.
 3. **The cards do nothing here.** 0 of 45 questions carried a card id; no-card C is slightly better. The cards
    describe how an expert *works*, not what an expert *asks*. Next: give cards an intake side (what an expert needs
    to know for this kind of task), then re-run.
+
+## 2026-12-09 · elicit-v1b — elicit-v1 corrected
+
+Bug found in elicit-v1: when no question was answered, `compose()` still appended "。", so B ≠ A and 12 of 30
+prompts were judged on two random samples of the same request (judge 1 scored that pure noise 6W/3T/3L). Fixed
+(nothing answered → original byte-for-byte) and recomputed from the same cache.
+
+| Comparison | Judge 1 (Step-5) | Judge 2 (gpt-6.2-sol) |
+|---|---|---|
+| B vs A, all 30 | 10/16/4, 60.0% [48.3, 71.7] | 10/12/8, 53.3% [38.3, 66.7] |
+| B vs A, 18 changed | 66.7% [47.2, 83.3] | 55.6% [33.3, 77.8] |
+| **B (work cards) vs C (no cards)** | **35.0%** [21.7, 48.3] | **36.7%** [23.3, 51.7] |
+| D (random cards) vs B | 53.3% | 55.4% |
+| Gap closed | 33.3% | 11.1% |
+
+Corrected reading: asking helps a little (both judges above 50%, neither CI clear of it); **the work cards make
+the questions worse** (no-card C beats B with both judges) — they pull questions toward process, not facts. This is
+why elicit v2 replaces them with intake cards (`cards/intake/`, 53 cards distilled from pstack and Anthropic docs)
+and adds interpretation divergence + an impact check (`docs/research/2026-12-09-*`).

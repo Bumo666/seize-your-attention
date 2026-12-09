@@ -1,0 +1,17 @@
+id: intake.coding.real-input
+title: The input that actually arrives
+title_zh: 实际输入是什么样
+source:
+  name: "Anthropic BP, Use examples effectively"
+  url: "https://docs.claude.com/en/docs/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+  license: anthropic-paraphrase
+task_types: [coding, data]
+ask: >
+  What does your real input look like, including unusual types or malformed cases?
+ask_zh: >
+  实际输入有哪些异常类型或格式？
+why: >
+  A clean example can hide mixed types, encoding problems, and files the code must actually handle.
+skip_when: >
+  A real sample, schema, or signature already shows the input variants.
+weight: 3

@@ -3,7 +3,7 @@
 
 import { compose } from "../../src/core/compose.ts";
 import type { ElicitResult } from "../../src/core/elicit.ts";
-import type { Card, Question } from "../../src/core/types.ts";
+import type { IntakeCard, Question } from "../../src/core/types.ts";
 import { friendlyError } from "./panelModel.ts";
 import type { KeyEventLike } from "./safety.ts";
 
@@ -52,7 +52,7 @@ export function errorElicitModel(raw: string, original = ""): ElicitPanelModel {
   };
 }
 
-export function buildElicitModel(result: ElicitResult, cards: Card[], original: string): ElicitPanelModel {
+export function buildElicitModel(result: ElicitResult, cards: IntakeCard[], original: string): ElicitPanelModel {
   if (result.error !== undefined) return errorElicitModel(result.error, original);
 
   if (result.clear || result.questions.length === 0) {

@@ -33,6 +33,7 @@ async function main(): Promise<void> {
   }
   cpSync(resolve(root, "extension", "manifest.json"), resolve(outDir, "manifest.json"));
   cpSync(resolve(root, "dist", "cards.json"), resolve(outDir, "cards.json"));
+  cpSync(resolve(root, "dist", "intake.json"), resolve(outDir, "intake.json"));
 
   console.log(`Extension bundled into ${outDir}`);
 }

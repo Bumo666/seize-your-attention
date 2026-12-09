@@ -1,0 +1,17 @@
+id: intake.coding.must-stay-unchanged
+title: The boundaries you cannot cross
+title_zh: 不可越过的边界
+source:
+  name: "pstack docs/guide/02-poteto-mode.md, What goes in a prompt"
+  url: "https://github.com/backnotprop/pstack/blob/main/docs/guide/02-poteto-mode.md"
+  license: MIT
+task_types: [coding, refactor, agent]
+ask: >
+  What must remain unchanged, and what side effects are forbidden?
+ask_zh: >
+  哪些必须保持不变，哪些操作禁止发生？
+why: >
+  Working code is still wrong if it overwrites originals, breaks callers, or touches forbidden state.
+skip_when: >
+  The constraints are explicit, or the task has no externally observable effects.
+weight: 3

@@ -1,0 +1,17 @@
+id: intake.agent.workload-scale
+title: How often the work repeats
+title_zh: 这项工作的重复规模
+source:
+  name: "pstack principle-build-the-lever"
+  url: "https://github.com/backnotprop/pstack/blob/main/skills/principle-build-the-lever/SKILL.md"
+  license: MIT
+task_types: [agent, coding, data]
+ask: >
+  How many items are involved, and how often will this repeat?
+ask_zh: >
+  涉及多少项，这类工作会重复多久？
+why: >
+  Scale and recurrence determine whether reusable automation is justified or manual edits are simpler.
+skip_when: >
+  The task is plainly small and one-off.
+weight: 2

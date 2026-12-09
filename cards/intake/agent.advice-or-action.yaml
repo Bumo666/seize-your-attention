@@ -1,0 +1,17 @@
+id: intake.agent.advice-or-action
+title: Recommend first or change now
+title_zh: 先给建议还是直接修改
+source:
+  name: "Anthropic BP, recommend before editing"
+  url: "https://docs.claude.com/en/docs/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+  license: anthropic-paraphrase
+task_types: [agent, coding, refactor]
+ask: >
+  Do you want a recommendation first, or should the changes be made now?
+ask_zh: >
+  希望先给建议，还是现在就直接修改？
+why: >
+  Advising and editing authorize different kinds of work and leave the user in different control.
+skip_when: >
+  The requested level of action is already explicit.
+weight: 2

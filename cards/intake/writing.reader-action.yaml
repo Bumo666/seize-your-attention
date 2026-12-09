@@ -1,0 +1,17 @@
+id: intake.writing.reader-action
+title: What the reader should do
+title_zh: 读者读完后要做什么
+source:
+  name: "pstack technical-writing, Pick the mode first"
+  url: "https://github.com/backnotprop/pstack/blob/main/skills/technical-writing/SKILL.md"
+  license: MIT
+task_types: [writing]
+ask: >
+  What should the reader do or decide after reading this?
+ask_zh: >
+  读者读完后要做什么或决定什么？
+why: >
+  The intended reader action determines the document mode, emphasis, and opening.
+skip_when: >
+  The genre already makes the reader action obvious, such as a thank-you note.
+weight: 3

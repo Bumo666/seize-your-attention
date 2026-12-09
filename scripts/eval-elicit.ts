@@ -13,7 +13,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } fr
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chat } from "../src/core/llm.ts";
-import type { Card } from "../src/core/types.ts";
+import type { IntakeCard } from "../src/core/types.ts";
 import { parseSplit, validateSplit } from "./eval-lib.ts";
 import type { CallCache, EvalPrompt, SplitSets } from "./eval-lib.ts";
 import { failedElicitResult, parseElicitArgs, renderSummary, resolveElicitModels, runElicitPrompt } from "./eval-elicit-lib.ts";
@@ -24,7 +24,7 @@ const ROOT = resolve(HERE, "..");
 const PROMPTS_FILE = join(ROOT, "eval", "prompts.jsonl");
 const SPLIT_FILE = join(ROOT, "eval", "split.json");
 const HIDDEN_FILE = join(ROOT, "eval", "hidden.jsonl");
-const CARDS_FILE = join(ROOT, "dist", "cards.json");
+const CARDS_FILE = join(ROOT, "dist", "intake.json");
 const RUNS_DIR = join(ROOT, "eval", "runs");
 
 const USAGE = `Usage:
@@ -111,13 +111,13 @@ function loadPrompts(file: string): EvalPrompt[] {
   return prompts;
 }
 
-function loadCards(file: string): Card[] {
+function loadIntake(file: string): IntakeCard[] {
   if (!existsSync(file)) {
-    throw new Error(`cards file not found: ${file}. Run "npm run build:cards" first.`);
+    throw new Error(`intake file not found: ${file}. Run "npm run build:cards" first.`);
   }
   const data: unknown = JSON.parse(readFileSync(file, "utf8"));
-  if (!Array.isArray(data)) throw new Error(`${file} does not contain a card array`);
-  return data as Card[];
+  if (!Array.isArray(data)) throw new Error(`${file} does not contain an intake card array`);
+  return data as IntakeCard[];
 }
 
 function loadSplit(file: string): SplitSets {
@@ -204,7 +204,7 @@ async function main(): Promise<void> {
 
   const models = resolveElicitModels(process.env);
   const allPrompts = loadPrompts(PROMPTS_FILE);
-  const cards = loadCards(CARDS_FILE);
+  const cards = loadIntake(CARDS_FILE);
   const split = loadSplit(SPLIT_FILE);
   const hiddenById = loadHidden(HIDDEN_FILE);
 

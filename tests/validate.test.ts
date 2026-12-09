@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { parse } from "yaml";
-import { loadCardsFromDir, validateCard } from "../scripts/build-cards.ts";
+import { loadCardsFromDir, loadIntakeFromDir, validateCard, validateIntakeCard } from "../scripts/build-cards.ts";
 
 const FIXTURES = resolve("tests/fixtures");
 
@@ -89,6 +89,85 @@ describe("loadCardsFromDir", () => {
 
   it("reports a missing directory", () => {
     const { errors } = loadCardsFromDir(join(FIXTURES, "does-not-exist"));
+    expect(errors).toHaveLength(1);
+  });
+
+  it("never picks up cards under an intake/ folder", () => {
+    const { cards, errors } = loadCardsFromDir(join(FIXTURES, "cards-with-intake"));
+    expect(errors).toEqual([]);
+    expect(cards.map((card) => card.id)).toEqual(["fixture.coding-acceptance"]);
+  });
+});
+
+describe("validateIntakeCard", () => {
+  function intakeFixture(relativePath: string): unknown {
+    return fixture(relativePath);
+  }
+
+  it("accepts a complete intake card", () => {
+    const result = validateIntakeCard(
+      "debugging.moment-of-failure",
+      intakeFixture("intake/debugging.moment-of-failure.yaml"),
+    );
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.card.id).toBe("intake.debugging.moment-of-failure");
+      expect(result.card.task_types).toEqual(["debugging"]);
+      expect(result.card.source.license).toBe("MIT");
+      expect(result.card.ask_zh).toContain("出错那一刻");
+    }
+  });
+
+  it("accepts the original license and several task types", () => {
+    const result = validateIntakeCard("coding.current-shape", intakeFixture("intake/coding.current-shape.yaml"));
+    expect(result.ok).toBe(true);
+  });
+
+  it("rejects an id without the intake prefix / file-name match", () => {
+    const result = validateIntakeCard("coding.bad-id", fixture("intake-invalid/coding.bad-id.yaml"));
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.errors.some((error) => error.includes("intake.<task_type>.<kebab-name>"))).toBe(true);
+      expect(result.errors.some((error) => error.includes("file name"))).toBe(true);
+    }
+  });
+
+  it("rejects an unknown license", () => {
+    const result = validateIntakeCard("coding.bad-license", fixture("intake-invalid/coding.bad-license.yaml"));
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.errors.join(" ")).toContain("license");
+  });
+
+  it("rejects a card with no ask_zh", () => {
+    const result = validateIntakeCard(
+      "coding.missing-ask-zh",
+      fixture("intake-invalid/coding.missing-ask-zh.yaml"),
+    );
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.errors.join(" ")).toContain("ask_zh");
+  });
+});
+
+describe("loadIntakeFromDir", () => {
+  it("loads valid intake fixtures, sorted by id, with no errors", () => {
+    const { cards, errors } = loadIntakeFromDir(join(FIXTURES, "intake"));
+    expect(errors).toEqual([]);
+    expect(cards.map((card) => card.id)).toEqual([
+      "intake.coding.current-shape",
+      "intake.debugging.moment-of-failure",
+    ]);
+  });
+
+  it("reports every invalid intake file and returns no cards", () => {
+    const { cards, errors } = loadIntakeFromDir(join(FIXTURES, "intake-invalid"));
+    expect(cards).toEqual([]);
+    expect(errors.length).toBeGreaterThanOrEqual(3);
+    expect(errors.every((error) => error.reason.length > 0)).toBe(true);
+  });
+
+  it("returns an empty list for a directory without cards", () => {
+    const { cards, errors } = loadIntakeFromDir(join(FIXTURES, "does-not-exist"));
+    expect(cards).toEqual([]);
     expect(errors).toHaveLength(1);
   });
 });

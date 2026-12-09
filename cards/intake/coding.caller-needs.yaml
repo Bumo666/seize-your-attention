@@ -1,0 +1,17 @@
+id: intake.coding.caller-needs
+title: Callers and the cost of change
+title_zh: 调用方与改动代价
+source:
+  name: "pstack docs/guide/04-design.md, Settle the shape"
+  url: "https://github.com/backnotprop/pstack/blob/main/docs/guide/04-design.md"
+  license: MIT
+task_types: [coding, refactor]
+ask: >
+  How will callers use this, and how costly would later changes be?
+ask_zh: >
+  调用方会怎样使用，日后修改代价多大？
+why: >
+  Caller needs shape the interface, while difficult reversibility justifies more design rigor.
+skip_when: >
+  This is a purely visual task with no API or architecture decisions.
+weight: 3

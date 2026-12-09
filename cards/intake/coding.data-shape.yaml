@@ -1,0 +1,17 @@
+id: intake.coding.data-shape
+title: The stored things and their uses
+title_zh: 存储对象与常见操作
+source:
+  name: "pstack principle-foundational-thinking, foundational data shape first"
+  url: "https://github.com/backnotprop/pstack/blob/main/skills/principle-foundational-thinking/SKILL.md"
+  license: MIT
+task_types: [coding, data]
+ask: >
+  What are the main stored entities, and which operations dominate their use?
+ask_zh: >
+  主要存储哪些对象，最常见的操作是什么？
+why: >
+  Common access patterns determine a data shape that will remain practical.
+skip_when: >
+  The schema and dominant access patterns are already established.
+weight: 2

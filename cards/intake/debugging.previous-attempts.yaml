@@ -1,0 +1,17 @@
+id: intake.debugging.previous-attempts
+title: Attempts that already failed
+title_zh: 已经试过哪些办法
+source:
+  name: "pstack principle-attack-the-premise"
+  url: "https://github.com/backnotprop/pstack/blob/main/skills/principle-attack-the-premise/SKILL.md"
+  license: MIT
+task_types: [debugging, general]
+ask: >
+  What have you already tried or ruled out, and what happened?
+ask_zh: >
+  已经试过或排除了什么，结果如何？
+why: >
+  Prior attempts eliminate hypotheses, while repeated failures may expose one shared false assumption.
+skip_when: >
+  This is clearly the first attempt.
+weight: 2

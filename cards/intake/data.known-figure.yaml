@@ -1,0 +1,17 @@
+id: intake.data.known-figure
+title: An independent reference number
+title_zh: 可独立核对的参考数值
+source:
+  name: "pstack /sharpen, item 4"
+  url: "https://github.com/backnotprop/pstack/blob/main/skills/sharpen/SKILL.md"
+  license: MIT
+task_types: [data]
+ask: >
+  Is there a known total or hand-counted result to compare against?
+ask_zh: >
+  有已知总数或手工统计结果可对照吗？
+why: >
+  An external reference can expose analysis errors that internal consistency checks cannot reveal.
+skip_when: >
+  No reference exists; a manually checked unit can provide a smaller substitute.
+weight: 2

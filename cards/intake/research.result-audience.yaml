@@ -1,0 +1,17 @@
+id: intake.research.result-audience
+title: Who needs the findings
+title_zh: 研究结果给谁看
+source:
+  name: "pstack teach, step 1"
+  url: "https://github.com/backnotprop/pstack/blob/main/skills/teach/SKILL.md"
+  license: MIT
+task_types: [research, writing]
+ask: >
+  Who will read the result, and what do they already know?
+ask_zh: >
+  读者是谁，他们已经了解多少？
+why: >
+  Reader expertise and role determine the necessary depth, terminology, and assumed background.
+skip_when: >
+  The reader and the writer's relationship to that reader are already clear.
+weight: 3

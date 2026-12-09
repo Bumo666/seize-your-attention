@@ -59,4 +59,14 @@ describe("selectCards", () => {
     const cards = [makeCard("a.coding", ["coding"], 3)];
     expect(selectCards(cards, ["general"])).toEqual([]);
   });
+
+  it("works on any card with id, task_types and weight (intake cards)", () => {
+    const intake = [
+      { id: "intake.coding.heavy", task_types: ["coding"] as TaskType[], weight: 3 as const },
+      { id: "intake.coding.light", task_types: ["coding"] as TaskType[], weight: 1 as const },
+      { id: "intake.debugging.other", task_types: ["debugging"] as TaskType[], weight: 3 as const },
+    ];
+    const picked = selectCards(intake, ["coding"]);
+    expect(picked.map((card) => card.id)).toEqual(["intake.coding.heavy", "intake.coding.light"]);
+  });
 });

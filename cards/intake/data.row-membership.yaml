@@ -1,0 +1,17 @@
+id: intake.data.row-membership
+title: Which records belong
+title_zh: 哪些记录应该计入
+source:
+  name: "pstack principle-explain-the-number"
+  url: "https://github.com/backnotprop/pstack/blob/main/skills/principle-explain-the-number/SKILL.md"
+  license: MIT
+task_types: [data]
+ask: >
+  Which rows count, and which cancellations, tests, refunds, or duplicates are excluded?
+ask_zh: >
+  哪些行计入，取消、测试或重复项排除吗？
+why: >
+  Unstated filters can produce a precise-looking figure that measures the wrong population.
+skip_when: >
+  The metric plainly counts every row without exclusions.
+weight: 3

@@ -1,0 +1,17 @@
+id: intake.agent.human-availability
+title: Whether questions can wait
+title_zh: 能否中途停下来提问
+source:
+  name: "pstack prompting.md, Before stepping away"
+  url: "https://github.com/backnotprop/pstack/blob/main/skills/poteto-help/references/prompting.md"
+  license: MIT
+task_types: [agent]
+ask: >
+  Will you be available for questions, or should decisions proceed and be logged?
+ask_zh: >
+  中途能回答问题吗，还是自行决定并记录？
+why: >
+  Availability determines whether the run should pause for clarification or proceed with documented assumptions.
+skip_when: >
+  The run is interactive, so questions can be answered immediately.
+weight: 2

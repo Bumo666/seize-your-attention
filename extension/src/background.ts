@@ -5,7 +5,7 @@
 import { rewrite } from "../../src/core/rewrite.ts";
 import { elicit } from "../../src/core/elicit.ts";
 import type { ChatConfig } from "../../src/core/llm.ts";
-import type { Card } from "../../src/core/types.ts";
+import type { Card, IntakeCard } from "../../src/core/types.ts";
 import { buildElicitModel } from "./elicitPanel.ts";
 import type { ElicitPanelModel } from "./elicitPanel.ts";
 import { buildPanelModel, errorPanelModel } from "./panelModel.ts";
@@ -24,6 +24,7 @@ interface ReadResponse {
 }
 
 let cardsPromise: Promise<Card[]> | null = null;
+let intakePromise: Promise<IntakeCard[]> | null = null;
 
 function loadCards(): Promise<Card[]> {
   if (cardsPromise === null) {
@@ -38,6 +39,21 @@ function loadCards(): Promise<Card[]> {
       });
   }
   return cardsPromise;
+}
+
+function loadIntake(): Promise<IntakeCard[]> {
+  if (intakePromise === null) {
+    intakePromise = fetch(chrome.runtime.getURL("intake.json"))
+      .then((response) => {
+        if (!response.ok) throw new Error(`intake.json returned HTTP ${response.status}`);
+        return response.json() as Promise<IntakeCard[]>;
+      })
+      .catch((error: unknown) => {
+        intakePromise = null;
+        throw error;
+      });
+  }
+  return intakePromise;
 }
 
 async function readFromTab(tabId: number, requestId: string): Promise<ReadResponse | null> {
@@ -78,9 +94,43 @@ async function runRewrite(): Promise<void> {
     return;
   }
 
-  let cards: Card[];
+  const config: ChatConfig = {
+    baseUrl: settings.baseUrl,
+    apiKey: settings.apiKey,
+    model: settings.model,
+    timeoutMs: 45000,
+    ...(settings.reasoningEffort === "auto" ? {} : { reasoningEffort: settings.reasoningEffort }),
+  };
+
+  if (settings.mode === "rewrite") {
+    let cards: Card[];
+    try {
+      cards = await loadCards();
+    } catch {
+      await showInTab(
+        tab.id,
+        requestId,
+        errorPanelModel("The card library could not be loaded. Reload the extension and try again."),
+      );
+      return;
+    }
+
+    try {
+      const result = await rewrite(response.text, cards, config, { maxCards: settings.maxCards });
+      await showInTab(tab.id, requestId, buildPanelModel(result, cards));
+    } catch (error) {
+      await showInTab(
+        tab.id,
+        requestId,
+        errorPanelModel(error instanceof Error ? error.message : String(error)),
+      );
+    }
+    return;
+  }
+
+  let intake: IntakeCard[];
   try {
-    cards = await loadCards();
+    intake = await loadIntake();
   } catch {
     await showInTab(
       tab.id,
@@ -90,22 +140,9 @@ async function runRewrite(): Promise<void> {
     return;
   }
 
-  const config: ChatConfig = {
-    baseUrl: settings.baseUrl,
-    apiKey: settings.apiKey,
-    model: settings.model,
-    timeoutMs: 45000,
-    ...(settings.reasoningEffort === "auto" ? {} : { reasoningEffort: settings.reasoningEffort }),
-  };
-
   try {
-    if (settings.mode === "rewrite") {
-      const result = await rewrite(response.text, cards, config, { maxCards: settings.maxCards });
-      await showInTab(tab.id, requestId, buildPanelModel(result, cards));
-    } else {
-      const result = await elicit(response.text, cards, config, { maxQuestions: MAX_QUESTIONS });
-      await showInTab(tab.id, requestId, buildElicitModel(result, cards, response.text));
-    }
+    const result = await elicit(response.text, intake, config, { maxQuestions: MAX_QUESTIONS });
+    await showInTab(tab.id, requestId, buildElicitModel(result, intake, response.text));
   } catch (error) {
     await showInTab(
       tab.id,

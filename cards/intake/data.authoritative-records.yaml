@@ -1,0 +1,17 @@
+id: intake.data.authoritative-records
+title: Records others depend on
+title_zh: 他人依赖的权威记录
+source:
+  name: "Anthropic BP, Payments, account numbers, and financial records"
+  url: "https://docs.claude.com/en/docs/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+  license: anthropic-paraphrase
+task_types: [data]
+ask: >
+  Will others rely on these figures, and must source records remain unchanged?
+ask_zh: >
+  他人会依赖这些数值吗，源记录必须保留吗？
+why: >
+  Figures used for finance or publication must trace to the records, with any alternatives clearly hypothetical.
+skip_when: >
+  This is disposable exploration with no downstream reliance.
+weight: 3

@@ -1,0 +1,17 @@
+id: intake.refactor.obsolete-parts
+title: What is safe to remove
+title_zh: 哪些内容可以安全移除
+source:
+  name: "pstack principle-subtract-before-you-add"
+  url: "https://github.com/backnotprop/pstack/blob/main/skills/principle-subtract-before-you-add/SKILL.md"
+  license: MIT
+task_types: [refactor, coding, writing]
+ask: >
+  Is anything known to be obsolete rather than merely unused?
+ask_zh: >
+  哪些内容已确定废弃，而不只是暂时没用到？
+why: >
+  Removing obsolete parts reduces scope, but deleting something temporarily unused can break hidden uses.
+skip_when: >
+  Nothing is being removed, or the candidate parts are already confirmed obsolete.
+weight: 3

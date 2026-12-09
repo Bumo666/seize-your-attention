@@ -1,0 +1,17 @@
+id: intake.coding.success-check
+title: The check that proves completion
+title_zh: 怎么证明已经完成
+source:
+  name: "Anthropic OV, Before prompt engineering"
+  url: "https://docs.claude.com/en/docs/build-with-claude/prompt-engineering/overview"
+  license: anthropic-paraphrase
+task_types: [coding, agent]
+ask: >
+  What observable check will prove this is done correctly?
+ask_zh: >
+  用什么可观察的检查证明结果正确？
+why: >
+  A pass-or-fail check gives the work an endpoint and evidence beyond self-assessment.
+skip_when: >
+  The task is a trivial one-liner, or a concrete check is already named.
+weight: 3

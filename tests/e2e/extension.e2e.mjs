@@ -393,6 +393,9 @@ try {
   await page.click("#ta");
   await trigger();
   await waitPanel("用什么数据库？");
+  // Nothing answered means the composed prompt equals the original; pick one so a real
+  // write-back is attempted and the composition guard is what makes the difference.
+  await page.locator(".sya-chip", { hasText: "MySQL" }).click();
   await page.evaluate(() =>
     document.getElementById("ta").dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true, data: "ni" })),
   );
@@ -412,6 +415,7 @@ try {
   await page.click("#guarded");
   await trigger();
   await waitPanel("用什么数据库？");
+  await page.locator(".sya-chip", { hasText: "MySQL" }).click();
   await page.keyboard.press("Control+Enter");
   await page.waitForTimeout(300);
   const askBlocked = await panelText();
