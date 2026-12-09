@@ -1,0 +1,41 @@
+{
+  "_note": "Recorded elicit reply: Step-5 (reasoning effort low) on eval prompt data-03, run elicit-v2 (2026-12-09), eval/runs/2026-12-09-elicit-v2. Replayed by scripts/record-demo.mjs so the README GIF shows a real model output without a live key.",
+  "prompt": "用sql把每个月销售额汇总出来 按地区分组 订单表在这",
+  "questions": [
+    {
+      "id": "q1",
+      "card_id": "intake.coding.runtime-compatibility",
+      "question": "使用哪种数据库？",
+      "options": [
+        "MySQL",
+        "PostgreSQL",
+        "SQL Server",
+        "Oracle / 其他"
+      ],
+      "sentence": "订单表使用{answer}数据库。"
+    },
+    {
+      "id": "q2",
+      "card_id": "intake.data.row-membership",
+      "question": "哪些订单不计入销售额？",
+      "options": [
+        "全部订单都计入",
+        "排除取消订单",
+        "排除取消和退款订单",
+        "排除测试、取消和退款订单"
+      ],
+      "sentence": "汇总时{answer}。"
+    },
+    {
+      "id": "q3",
+      "card_id": "intake.data.output-definition",
+      "question": "月份和销售额按什么口径？",
+      "options": [
+        "按下单月份，汇总订单总额",
+        "按下单月份，汇总实付金额",
+        "按支付月份，汇总实付金额"
+      ],
+      "sentence": "销售额{answer}。"
+    }
+  ]
+}

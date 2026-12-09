@@ -19,9 +19,9 @@
 </div>
 
 <p align="center">
-  <img src="docs/img/ask-panel-demo.png" alt="Seize Your Attention 演示页面（模拟模式）" width="760" />
+  <img src="docs/img/demo.gif" alt="Seize Your Attention 针对一句粗糙的 SQL 需求提出三个问题，并把回答接在原话后面" width="720" />
   <br />
-  <sub>演示页面中的模拟模式效果（无需 API 密钥，不会联网）。</sub>
+  <sub>回放的是评测时录下的 Step-5 真实回答，在本地演示页上播放（<a href="scripts/record-demo.mjs">scripts/record-demo.mjs</a>）。原话一字不改，只在后面接上你的回答。</sub>
 </p>
 
 <details>

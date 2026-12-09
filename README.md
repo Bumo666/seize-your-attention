@@ -19,9 +19,9 @@
 </div>
 
 <p align="center">
-  <img src="docs/img/ask-panel-demo.png" alt="Seize Your Attention panel on the demo page in mock mode" width="760" />
+  <img src="docs/img/demo.gif" alt="Seize Your Attention asking three questions about a rough SQL prompt and appending the answers" width="720" />
   <br />
-  <sub>The demo page running in mock mode (no API key, no network requests).</sub>
+  <sub>A real Step-5 reply recorded during evaluation, replayed on the local demo page (<a href="scripts/record-demo.mjs">scripts/record-demo.mjs</a>). Your text stays as typed; only your answers are appended.</sub>
 </p>
 
 <details>
