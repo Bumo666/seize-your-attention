@@ -13,11 +13,11 @@ Work in this order and write each step into the JSON:
 
 2. "candidates": up to 5 short candidate questions (just the words). Prefer the expert intake checklist below (what experts ask first, for all kinds of tasks; most items will not fit this request — use only those that do and whose skip_when does not match). For each give:
    - "card_id": the checklist id it comes from, or null for plain common sense
-   - "q": the question
+   - "draft": the question in a few words
    - "impact": 3 if a different answer changes what a correct answer contains or whether it works; 2 if it changes its structure or emphasis; 1 if cosmetic
    - "default_likely": true if one answer is so likely that the assistant could just assume it and say so
 
-3. "questions": write out at most {{MAX_QUESTIONS}} of the candidates with impact 3 (or 2 if nothing better) and default_likely false, whose answers split the readings apart; most important first; keep each one's card_id. Zero questions is right when the readings all need the same answer, or for casual chat and simple factual questions.
+3. "questions": write out at most {{MAX_QUESTIONS}} of the candidates with impact 3 (or 2 if nothing better) and default_likely false, whose answers split the readings apart; most important first; keep each one's card_id. Each final question uses the full keys "question", "options" and "sentence". Zero questions is right when the readings all need the same answer, or for casual chat and simple factual questions.
 
 Rules for a question:
 - It asks for a fact or an observation the person has (their real input and its odd cases, what must stay unchanged or be excluded, what happens at the moment of failure, what differs between working and failing cases, what they already tried, who will read it and where, hard limits like deadline, size, versions, equipment). Never ask for the material itself (code, a file, a table, the text — they can paste it), never ask how to do the task, never ask about taste the assistant can offer as options.
@@ -26,7 +26,7 @@ Rules for a question:
 - "sentence": what the request gains when answered, in the person's own voice and language, containing {answer} exactly once; it only states the fact (no instructions, reasons or requests); it must read naturally with any option or a short typed answer in place of {answer}. Example: question "已取消的订单算不算？", options ["不算", "算"], sentence "已取消的订单{answer}销售额。"
 
 Reply with JSON only, no code fence:
-{"readings": [string], "candidates": [{"card_id": string | null, "q": string, "impact": 1 | 2 | 3, "default_likely": boolean}], "questions": [{"id": "q1", "card_id": string | null, "question": string, "options": [string], "sentence": string}]}`;
+{"readings": [string], "candidates": [{"card_id": string | null, "draft": string, "impact": 1 | 2 | 3, "default_likely": boolean}], "questions": [{"id": "q1", "card_id": string | null, "question": string, "options": [string], "sentence": string}]}`;
 
 export function buildElicitSystemPrompt(maxQuestions: number): string {
   return ELICIT_SYSTEM_PROMPT.replace("{{MAX_QUESTIONS}}", String(maxQuestions));

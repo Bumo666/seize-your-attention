@@ -315,7 +315,8 @@ export interface HiddenFacts {
 
 /** N = a second, independent worker sample of A (noise floor). */
 export type Variant = "A" | "B" | "C" | "D" | "O" | "N";
-export type ComparisonKey = "vsA" | "vsC" | "vsD" | "vsO" | "vsN";
+/** vsBN = B vs A' — both answered in the same run, so model drift between runs cannot favour B. */
+export type ComparisonKey = "vsA" | "vsC" | "vsD" | "vsO" | "vsN" | "vsBN";
 export type AskedVariant = "B" | "C" | "D";
 
 export interface QuestionRecord {
@@ -741,6 +742,12 @@ export async function runElicitPrompt(
     if (vsN.judges[0]?.error !== undefined) errors.push(`judge 1 A' vs A: ${vsN.judges[0].error}`);
     if (vsN.judges[1]?.error !== undefined) errors.push(`judge 2 A' vs A: ${vsN.judges[1].error}`);
   }
+  const vsBN = await compare(ctx, prompt.prompt, hidden.hidden, bText, prompt.prompt, answers.B, answers.N);
+  if (vsBN !== undefined) {
+    comparisons.vsBN = vsBN;
+    if (vsBN.judges[0]?.error !== undefined) errors.push(`judge 1 B vs A': ${vsBN.judges[0].error}`);
+    if (vsBN.judges[1]?.error !== undefined) errors.push(`judge 2 B vs A': ${vsBN.judges[1].error}`);
+  }
   result.comparisons = comparisons;
 
   return result;
@@ -977,6 +984,7 @@ const COMPARISON_LABELS: Record<ComparisonKey, string> = {
   vsD: "D vs B",
   vsO: "O vs A",
   vsN: "A' vs A (noise: same prompt answered twice)",
+  vsBN: "B vs A' (same-run answers)",
 };
 
 export function renderSummary(input: ElicitSummaryInput): string {
@@ -993,6 +1001,7 @@ export function renderSummary(input: ElicitSummaryInput): string {
   if (ablation) comparisons.push("vsD");
   comparisons.push("vsO");
   if (results.some((result) => result.comparisons?.vsN !== undefined)) comparisons.push("vsN");
+  if (results.some((result) => result.comparisons?.vsBN !== undefined)) comparisons.push("vsBN");
 
   const lines: string[] = [];
   lines.push(`# Eval run (v3 elicit): ${label}`, "");

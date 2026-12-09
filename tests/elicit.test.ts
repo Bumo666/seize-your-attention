@@ -282,3 +282,11 @@ describe("elicit", () => {
     expect(result.questions).toEqual([]);
   });
 });
+
+describe("elicit key aliases", () => {
+  it("accepts a final question written with the short q key", async () => {
+    const reply = JSON.stringify({ candidates: [], questions: [{ id: "q1", card_id: null, q: "用的什么数据库？", options: ["MySQL"], sentence: "数据库是 {answer}。" }] });
+    const result = await elicit("用sql把每个月销售额汇总出来 按地区分组", [], { baseUrl: "http://x", apiKey: "k", model: "m" }, { chat: async () => reply });
+    expect(result.questions.map((q) => q.question)).toEqual(["用的什么数据库？"]);
+  });
+});

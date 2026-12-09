@@ -78,12 +78,15 @@ function normalizeQuestions(entries: unknown[], allowedCards: Set<string>, maxQu
   for (const entry of entries) {
     if (questions.length >= maxQuestions) break;
     if (typeof entry !== "object" || entry === null || Array.isArray(entry)) continue;
-    const candidate = entry as {
+    const raw = entry as {
       card_id?: unknown;
       question?: unknown;
+      q?: unknown;
       options?: unknown;
       sentence?: unknown;
     };
+    // Models sometimes copy the short "q"/"draft" key from the candidates list into the final questions.
+    const candidate = { ...raw, question: raw.question ?? raw.q ?? (raw as { draft?: unknown }).draft };
 
     if (typeof candidate.question !== "string" || candidate.question.trim() === "") continue;
     if (typeof candidate.sentence !== "string") continue;
