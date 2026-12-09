@@ -52,6 +52,44 @@ describe("classify — task types", () => {
   });
 });
 
+describe("classify — colloquial and English signals", () => {
+  const cases: Array<[string, TaskType]> = [
+    ["应用一打开就崩", "debugging"],
+    ["提交按钮点了没反应", "debugging"],
+    ["这个循环怎么卡住了", "debugging"],
+    ["数组越界了怎么查", "debugging"],
+    ["运行时报了个 TypeError", "debugging"],
+    ["the build fails on CI", "debugging"],
+    ["the login button is not working", "debugging"],
+    ["把这段逻辑拆开", "refactor"],
+    ["把这几行抽成一个工具函数", "refactor"],
+    ["合并重复的逻辑", "refactor"],
+    ["把常量改成参数传入", "refactor"],
+    ["turn it into a reusable helper", "refactor"],
+    ["给公众号起个标题", "writing"],
+    ["给短视频配段口播", "writing"],
+    ["把这份材料总结一下", "writing"],
+    ["p值 怎么理解才准确", "research"],
+    ["做一张活动海报", "design"],
+    ["这几页 ppt 太挤了", "design"],
+    ["the slides need a cleaner layout", "design"],
+    ["make a poster for the concert", "design"],
+    ["这两者有什么区别", "learning"],
+    ["我是新手，怎么开始", "learning"],
+    ["麻烦讲人话解释一下", "learning"],
+    ["帮我整理一下相册", "agent"],
+    ["从名单里找出重复项", "agent"],
+    ["把清单汇总成表", "agent"],
+    ["比较一下这两个方案", "agent"],
+    ["帮我排个周末行程", "agent"],
+    ["organize the receipts by month", "agent"],
+  ];
+
+  it.each(cases)("classifies %j as %s", (text, expected) => {
+    expect(classify(text).types[0]).toBe(expected);
+  });
+});
+
 describe("classify — trivial inputs", () => {
   const trivialCases = [
     "",
