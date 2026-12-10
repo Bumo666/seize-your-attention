@@ -35,3 +35,19 @@
 - Gemini 认为对字幕干扰最小：Canopée、Plastic Love（前奏长）、Garota de Ipanema、以及各纯音乐。
 - 搜索词：抖音“温暖 极简 钢琴 纯音乐”“质感 科技 产品展示 轻音乐”“专注 Lo-fi 轻爵士”；
   TikTok “minimalist felt piano warm”“warm lofi focus chill instrumental”“aesthetic calm groove no vocals”。
+
+## 第二轮：按作者的音乐审美重选（2026-12-10）
+作者听了上面的纯音乐推荐，觉得都不适配。作者的审美参考是 Beauty4AI 里的两段视频（Apple 卡点视频、“高级感设计参考”）。
+Gemini 拆解两段参考的共同点：
+- 干净的弹性律动：105–125 BPM，鼓点紧实干脆，贝斯有弹性（Nu-Disco / Funk / Chic House / R&B 律动）。
+- 情绪偏摩登、聪明、带点酷和玩味；不抒情、不治愈、不史诗。
+- 声场干爽，没有大混响钢琴、Lo-fi 噪点或刺耳夜店电音。
+- 切点踩重拍或小节线；高潮段可每拍、半拍一切。
+- 上一轮错在：抒情钢琴太软、太老气；Lo-fi 和氛围电子太慵懒、太发飘，撑不起加速剪辑和 14 秒的转折。
+
+新推荐（适配度从高到低，BPM 为估计）：Back on 74（Jungle）、Makeba（Jain）、NIGHT DANCER（imase）、
+The Less I Know The Better（Tame Impala，约 0:16 全套鼓进入，从 0:02 起剪即可对上 14 秒）、Vanille Fraise（L'Impératrice，纯音乐）、
+Don't Start Now（Dua Lipa）、(It Goes Like) Nanana（Peggy Gou）、Attention（NewJeans）、きらり（藤井风）、Manta（刘柏辛）、
+R&B All Night（KnowKnow）、This Girl（Kungs vs Cookin' on 3 Burners）。
+搜索词：“苹果发布会 卡点 律动”“复古放克 Nu-Disco 纯音乐”“法式电子 时髦 丝滑转场”；“Nu-Disco French Touch instrumental”“Chic Funk Pop modern tech”。
+这也说明母版配乐的方向要改：CC0 或 AI 生成时，按“干净弹性律动的 Nu-Disco / Funk”找，不再找毛毡钢琴。
