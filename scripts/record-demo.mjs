@@ -40,6 +40,11 @@ const server = http.createServer((req, res) => {
     );
     return;
   }
+  if (req.url === "/InterVariable.woff2") {
+    res.writeHead(200, { "Content-Type": "font/woff2" });
+    res.end(fs.readFileSync(path.join(root, "extension", "fonts", "InterVariable.woff2")));
+    return;
+  }
   if (req.url === "/icon.svg") {
     res.writeHead(200, { "Content-Type": "image/svg+xml" });
     res.end(iconSvg);
@@ -99,19 +104,52 @@ try {
   }
 
   // pointer helpers: a drawn cursor glides to each target, then a real (trusted) click lands there
+  // The pointer travels like a hand: a gently curved path (quadratic Bezier, bend 10% of the distance,
+  // always to the same side), minimum-jerk timing (smootherstep, as in the dinggao spec) with a 3% settle
+  // overshoot, and a duration that grows with distance (380-820 ms). Driven by Web Animations, so the
+  // slow-motion capture slows it too.
+  let at = [1180, 1300];
   const glide = async (x, y) => {
-    await page.evaluate(([px, py]) => {
-      // keep pointer and keycaps above the panel host, which is appended to <html> later
-      document.documentElement.append(document.getElementById("keys"), document.getElementById("pointer"));
-      document.getElementById("pointer").style.transform = `translate(${px - 3}px, ${py - 2}px)`;
-    }, [x, y]);
-    await pause(560);
+    const [x0, y0] = at;
+    const [x1, y1] = [x - 6, y - 4]; // the tip of the arrow sits at (6, 4) in its 26 px box
+    const dx = x1 - x0, dy = y1 - y0, dist = Math.hypot(dx, dy);
+    if (dist < 1) return;
+    const duration = Math.round(Math.min(820, 380 + dist * 0.45));
+    const bend = 0.1 * dist;
+    const cx = (x0 + x1) / 2 - (dy / dist) * bend, cy = (y0 + y1) / 2 + (dx / dist) * bend;
+    const steps = 48;
+    const frames = [];
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const s5 = t * t * t * (t * (t * 6 - 15) + 10);
+      const u = s5 + Math.sin(t * Math.PI) * Math.sin(t * Math.PI * 2) * 0.03 * (1 - t);
+      const px = (1 - u) * (1 - u) * x0 + 2 * (1 - u) * u * cx + u * u * x1;
+      const py = (1 - u) * (1 - u) * y0 + 2 * (1 - u) * u * cy + u * u * y1;
+      frames.push({ transform: `translate(${px.toFixed(2)}px, ${py.toFixed(2)}px)` });
+    }
+    await page.evaluate(([kf, d]) => {
+      // keep pointer, ripple and keycaps above the panel host, which is appended to <html> later
+      document.documentElement.append(document.getElementById("keys"), document.getElementById("ripple"), document.getElementById("pointer"));
+      const el = document.getElementById("pointer");
+      el.animate(kf, { duration: d, easing: "linear", fill: "forwards" });
+    }, [frames, duration]);
+    at = [x1, y1];
+    await pause(duration + 60);
   };
   const clickAt = async (x, y) => {
     await glide(x, y);
-    await page.evaluate(() => document.getElementById("pointer").classList.add("press"));
+    await page.evaluate(([px, py]) => {
+      document.getElementById("pointer").classList.add("press");
+      const r = document.getElementById("ripple");
+      r.style.left = `${px}px`;
+      r.style.top = `${py}px`;
+      r.animate(
+        [{ transform: "scale(0.35)", opacity: 0.9 }, { transform: "scale(1.25)", opacity: 0 }],
+        { duration: 520, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
+      );
+    }, [x, y]);
     await page.mouse.click(x, y);
-    await pause(130);
+    await pause(140);
     await page.evaluate(() => document.getElementById("pointer").classList.remove("press"));
   };
   const centre = async (locator) => {
@@ -155,6 +193,22 @@ try {
   await page.locator(".sya-question").first().waitFor({ timeout: 40000 });
   await pause(1500);
   await shot("3-questions");
+  if (still) {
+    // report which real fonts render the panel (key-frame mode only)
+    const probe = await context.newCDPSession(page);
+    await probe.send("DOM.enable");
+    await probe.send("CSS.enable");
+    const { root } = await probe.send("DOM.getDocument", { depth: -1, pierce: true });
+    for (const sel of [".sya-question-text", ".sya-chip", ".sya-why"]) {
+      const { nodeId } = await probe.send("DOM.querySelector", { nodeId: root.nodeId, selector: "#seize-your-attention-root" });
+      const host = (await probe.send("DOM.describeNode", { nodeId, depth: 1, pierce: true })).node;
+      const shadowId = host.shadowRoots?.[0]?.backendNodeId;
+      const { nodeIds } = await probe.send("DOM.pushNodesByBackendIdsToFrontend", { backendNodeIds: [shadowId] });
+      const found = await probe.send("DOM.querySelector", { nodeId: nodeIds[0], selector: sel });
+      const fonts = await probe.send("CSS.getPlatformFontsForNode", { nodeId: found.nodeId });
+      console.log(`fonts ${sel}: ${fonts.fonts.map((f) => `${f.familyName}×${f.glyphCount}`).join(", ")}`);
+    }
+  }
   // 3. answer, one chip at a time; the hold after each is longer than the move
   const chip = (q, label) => page.locator(".sya-question").nth(q).locator(".sya-chip", { hasText: label }).first();
   for (const [q, label] of [[0, "MySQL"], [1, "排除取消订单"], [2, "按下单月份，汇总实付金额"]]) {
@@ -172,14 +226,14 @@ try {
   await shot("5-inserted");
   await ctrlEnter;
   await pause(2400);
-  // 5. clear for a seamless loop
+  // 5. pointer returns to where it entered, text clears: a seamless loop
+  await glide(1186, 1304);
   await page.evaluate(() => { document.getElementById("prompt").style.opacity = "0"; });
   await pause(450);
   await page.evaluate(() => {
     const t = document.getElementById("prompt");
     t.value = "";
     t.style.opacity = "1";
-    document.getElementById("pointer").style.transform = "translate(860px, 1180px)";
     document.getElementById("dock").classList.remove("low");
   });
   await page.evaluate(() => document.querySelector("#seize-your-attention-root")?.shadowRoot?.querySelector(".sya-toast")?.remove());
@@ -210,8 +264,8 @@ if (!still) {
   fs.mkdirSync(path.dirname(out), { recursive: true });
   execFileSync("ffmpeg", [
     "-y", "-loglevel", "error", "-framerate", String(FPS), "-i", path.join(seqDir, "s%05d.jpg"),
-    "-vf", "scale=1120:-1:flags=lanczos",
-    "-c:v", "libwebp_anim", "-lossless", "0", "-quality", "82", "-compression_level", "6", "-loop", "0",
+    "-vf", "scale=1600:-1:flags=lanczos",
+    "-c:v", "libwebp_anim", "-lossless", "0", "-quality", "90", "-compression_level", "6", "-loop", "0",
     out,
   ]);
   console.log(`${frames.length} frames → ${out} (${Math.round(fs.statSync(out).size / 1024)} KB)`);

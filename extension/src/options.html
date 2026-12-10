@@ -5,6 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Seize Your Attention — Settings</title>
     <style>
+      @font-face {
+        font-family: "SYA Inter";
+        src: url("fonts/InterVariable.woff2") format("woff2");
+        font-weight: 100 900;
+        font-display: swap;
+      }
       :root {
         color-scheme: light dark;
         --bg: #fffcf0;
@@ -16,8 +22,8 @@
         --accent: #bc5215;
         --on-accent: #fffcf0;
         --error: #af3029;
-        --font: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Hiragino Sans GB",
-          "Microsoft YaHei", "Noto Sans SC", sans-serif;
+        --font: "SYA Inter", "Inter", "Noto Sans SC", "Source Han Sans SC", "思源黑体", "PingFang SC",
+          "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
       }
       @media (prefers-color-scheme: dark) {
         :root {

@@ -15,8 +15,10 @@
   --sya-link: #205ea6;
   --sya-error: #af3029;
   --sya-shadow: 0 1px 2px rgba(16, 15, 15, 0.08), 0 10px 28px rgba(16, 15, 15, 0.18);
-  --sya-font: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Hiragino Sans GB",
-    "Microsoft YaHei", "Noto Sans SC", sans-serif;
+  /* Inter for Latin and digits (bundled, registered as "SYA Inter"); Source Han Sans / Noto Sans SC for
+     Chinese when installed, then the platform's CJK sans. */
+  --sya-font: "SYA Inter", "Inter", "Noto Sans SC", "Source Han Sans SC", "思源黑体", "PingFang SC",
+    "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -429,5 +431,97 @@
   .sya-btn,
   .sya-source {
     transition: none;
+  }
+}
+
+/* ------------------------------------------------------------------------------------------
+   Frosted glass (owner's choice, 2026-12-10). Rules from Beauty4AI 液态玻璃.md:
+   frosted, not transparent (blur 28px); text always legible, so the tint stays 68-76% opaque
+   and muted text gets darker on glass (never lighter); inner cards a little
+   brighter than the panel; 1px edge light brighter at the top. Only where backdrop-filter
+   works and the user has not asked for reduced transparency; otherwise the solid styles above.
+   ------------------------------------------------------------------------------------------ */
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  @media (prefers-reduced-transparency: no-preference) {
+    :host {
+      --sya-glass: linear-gradient(160deg, rgba(255, 252, 240, 0.76), rgba(255, 252, 240, 0.68) 45%, rgba(255, 252, 240, 0.72));
+      --sya-glass-solid: rgba(255, 252, 240, 0.55);
+      --sya-glass-edge: rgba(255, 255, 255, 0.7);
+      --sya-glass-highlight: rgba(255, 255, 255, 0.85);
+      --sya-card: rgba(255, 255, 255, 0.46);
+      --sya-card-line: rgba(16, 15, 15, 0.09);
+      --sya-well: rgba(16, 15, 15, 0.045);
+      --sya-chip: rgba(255, 255, 255, 0.55);
+      --sya-chip-hover: rgba(255, 255, 255, 0.9);
+      --sya-glass-shadow: 0 1px 2px rgba(16, 15, 15, 0.06), 0 24px 56px -12px rgba(16, 15, 15, 0.3);
+      --sya-muted: #4f4e4a;
+    }
+    @media (prefers-color-scheme: dark) {
+      :host {
+        --sya-glass: linear-gradient(160deg, rgba(28, 27, 26, 0.8), rgba(28, 27, 26, 0.72) 45%, rgba(28, 27, 26, 0.76));
+        --sya-glass-solid: rgba(28, 27, 26, 0.55);
+        --sya-glass-edge: rgba(255, 255, 255, 0.1);
+        --sya-glass-highlight: rgba(255, 255, 255, 0.14);
+        --sya-card: rgba(255, 255, 255, 0.04);
+        --sya-card-line: rgba(255, 255, 255, 0.08);
+        --sya-well: rgba(0, 0, 0, 0.22);
+        --sya-chip: rgba(255, 255, 255, 0.06);
+        --sya-chip-hover: rgba(255, 255, 255, 0.12);
+        --sya-glass-shadow: 0 1px 2px rgba(0, 0, 0, 0.5), 0 24px 56px -12px rgba(0, 0, 0, 0.7);
+        --sya-muted: #b0aea6;
+      }
+    }
+
+    .sya-panel,
+    .sya-toast {
+      background: var(--sya-glass);
+      -webkit-backdrop-filter: blur(28px) saturate(170%);
+      backdrop-filter: blur(28px) saturate(170%);
+      border: 1px solid var(--sya-glass-edge);
+      box-shadow:
+        inset 0 1px 0 var(--sya-glass-highlight),
+        inset 0 -1px 0 rgba(255, 255, 255, 0.06),
+        var(--sya-glass-shadow);
+    }
+    .sya-panel {
+      border-radius: 16px;
+    }
+    .sya-toast {
+      border-radius: 12px;
+    }
+    .sya-panel--questions .sya-footer {
+      background: var(--sya-glass-solid);
+      -webkit-backdrop-filter: blur(14px);
+      backdrop-filter: blur(14px);
+    }
+    .sya-question {
+      background: var(--sya-card);
+      border-color: var(--sya-card-line);
+      border-radius: 12px;
+    }
+    .sya-original,
+    .sya-preview {
+      background: var(--sya-well);
+    }
+    .sya-chip {
+      background: var(--sya-chip);
+      border-color: var(--sya-card-line);
+    }
+    .sya-chip:hover {
+      background: var(--sya-chip-hover);
+    }
+    .sya-chip--on,
+    .sya-chip[aria-pressed="true"] {
+      border-color: var(--sya-accent);
+      background: var(--sya-accent);
+      color: var(--sya-on-accent);
+    }
+    .sya-input {
+      background: var(--sya-chip);
+      border-color: var(--sya-card-line);
+    }
+    .sya-input:focus {
+      background: var(--sya-chip-hover);
+    }
   }
 }

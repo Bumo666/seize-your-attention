@@ -693,9 +693,29 @@ function isInsideUndoTarget(event: KeyboardEvent): boolean {
   return active !== null && (active === undo.target || undo.target.contains(active));
 }
 
+// Inter (SIL OFL 1.1, extension/fonts/LICENSE-Inter.txt) ships with the extension. @font-face inside a shadow
+// root is ignored by Chrome, so the face is added to the page's font set under a private name. If the page's
+// CSP blocks it, the panel falls back to the next fonts in --sya-font.
+let fontRegistered = false;
+function registerPanelFont(): void {
+  if (fontRegistered || typeof FontFace === "undefined") return;
+  fontRegistered = true;
+  try {
+    const face = new FontFace("SYA Inter", `url(${chrome.runtime.getURL("fonts/InterVariable.woff2")}) format("woff2")`, {
+      weight: "100 900",
+      display: "swap",
+    });
+    document.fonts.add(face);
+    void face.load().catch(() => undefined);
+  } catch {
+    // keep the fallback fonts
+  }
+}
+
 function ensureUi(): Ui {
   if (ui !== null) return ui;
 
+  registerPanelFont();
   const existing = document.getElementById(HOST_ID);
   if (existing !== null) existing.remove();
 

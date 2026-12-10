@@ -41,7 +41,8 @@
   "web_accessible_resources": [
     {
       "resources": [
-        "panel.css"
+        "panel.css",
+        "fonts/InterVariable.woff2"
       ],
       "matches": [
         "<all_urls>"
