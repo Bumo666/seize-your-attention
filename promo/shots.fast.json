@@ -35,8 +35,7 @@
         "y": 0,
         "rotate": 0,
         "start": 0.3
-      },
-      "light": true
+      }
     },
     {
       "id": "N02",
@@ -72,7 +71,8 @@
         "y": 0,
         "rotate": 0,
         "start": 0.3
-      }
+      },
+      "light": true
     },
     {
       "id": "N04",
@@ -127,8 +127,7 @@
         "y": 0,
         "rotate": 0,
         "start": 0.3
-      },
-      "light": true
+      }
     },
     {
       "id": "N07",
@@ -146,7 +145,8 @@
         "y": 0,
         "rotate": 0,
         "start": 0.3
-      }
+      },
+      "light": true
     },
     {
       "id": "N08",
@@ -164,7 +164,8 @@
         "y": 0,
         "rotate": 0,
         "start": 0.3
-      }
+      },
+      "light": true
     },
     {
       "id": "N09",
@@ -237,7 +238,8 @@
         "y": 0,
         "rotate": 0,
         "start": 0.3
-      }
+      },
+      "light": true
     },
     {
       "id": "N13",
@@ -413,21 +415,10 @@
     "pace": 0.36
   },
   "music": {
-    "track": "promo/audio/candidates/bgm/fs713517.mp3",
-    "start": 0.952,
-    "stop": 23.0,
-    "dip": {
-      "from": 8.0,
-      "to": 10.5,
-      "lowpass": 700,
-      "db": -7
-    },
-    "duck": {
-      "from": 10.5,
-      "to": 18.5,
-      "db": -3.5
-    },
-    "vol": 0.8,
-    "ticks": false
+    "full": true,
+    "track": "promo/audio/score/score-B.final.wav",
+    "vol": 0.9,
+    "ticks": false,
+    "note": "score B (solo violin pizzicato lead), chosen 2026-12-10; rendered by scripts/score-promo.py at commit 261dfde, kept as a fixed file"
   }
 }
