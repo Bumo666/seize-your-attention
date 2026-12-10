@@ -330,7 +330,7 @@ try {
   await page.keyboard.press("Enter");
   await page.waitForTimeout(300);
   const blocked = await panelText();
-  check("a blocked edit falls back to copying", /这个网站挡住了写入/.test(blocked), blocked.slice(0, 160));
+  check("a blocked edit falls back to copying", /这个网站不允许自动写入/.test(blocked), blocked.slice(0, 160));
   check("the box keeps the person's text", (await page.inputValue("#guarded")) === rough, await page.inputValue("#guarded"));
   await page.screenshot({ path: path.join(shotDir, "11-blocked-edit.png") });
   await page.keyboard.press("Escape");
@@ -433,11 +433,11 @@ try {
   await page.fill("#ta", rough);
   await page.click("#ta");
   await trigger();
-  await waitPanel("已经很清楚了，不需要补充");
-  check("clear shows the already-clear note", /已经很清楚了，不需要补充/.test(await panelText()));
+  await waitPanel("已经够清楚了，可以直接发送");
+  check("clear shows the already-clear note", /已经够清楚了，可以直接发送/.test(await panelText()) && /即将自动收起/.test(await panelText()));
   check("clear leaves the box untouched", (await page.inputValue("#ta")) === rough);
   await page.screenshot({ path: path.join(shotDir, "19-already-clear.png") });
-  await page.waitForTimeout(2600);
+  await page.waitForTimeout(3800);
   check(
     "the already-clear note closes itself",
     await page.evaluate(
@@ -458,7 +458,7 @@ try {
   await page.waitForTimeout(300);
   check("typing after the trigger blocks the insert", (await page.inputValue("#ta")) === askTyped, await page.inputValue("#ta"));
   const askFallback = await panelText();
-  check("the panel offers the copy fallback", /草稿已更改，请复制补充后的提示词/.test(askFallback), askFallback.slice(0, 160));
+  check("the panel offers the copy fallback", /等待期间你改过输入框，为免覆盖没有写入/.test(askFallback), askFallback.slice(0, 160));
   await page.screenshot({ path: path.join(shotDir, "20-ask-draft-changed.png") });
   await page.keyboard.press("Escape");
   await page.waitForTimeout(200);
@@ -493,7 +493,7 @@ try {
   await page.keyboard.press("Control+Enter");
   await page.waitForTimeout(300);
   const askBlocked = await panelText();
-  check("a blocked edit falls back to copying", /这个网站挡住了写入，请复制补充后的提示词/.test(askBlocked), askBlocked.slice(0, 160));
+  check("a blocked edit falls back to copying", /这个网站不允许自动写入，请复制下面的提示词/.test(askBlocked), askBlocked.slice(0, 160));
   check("the guarded box keeps the person's text", (await page.inputValue("#guarded")) === rough, await page.inputValue("#guarded"));
   await page.screenshot({ path: path.join(shotDir, "21-ask-blocked.png") });
   await page.keyboard.press("Escape");
@@ -551,13 +551,13 @@ try {
   await page.fill("#ta", mockRough);
   await page.click("#ta");
   await trigger();
-  await waitPanel("用模拟模式试试");
-  check("no-key panel offers Try mock mode", (await panelText()).includes("用模拟模式试试"), (await panelText()).slice(0, 160));
+  await waitPanel("先试用模拟模式");
+  check("no-key panel offers Try mock mode", (await panelText()).includes("先试用模拟模式"), (await panelText()).slice(0, 160));
   await page.waitForTimeout(300);
   await page.screenshot({ path: path.join(shotDir, "23-no-key-try-mock.png") });
 
   // clicking the button switches mock on and runs the ask flow with no key
-  await page.locator("button", { hasText: "用模拟模式试试" }).click();
+  await page.locator("button", { hasText: "先试用模拟模式" }).click();
   await waitPanel("模拟模式 · 未调用 AI");
   check("mock ask shows the badge", (await panelText()).includes("模拟模式 · 未调用 AI"));
   const mockQuestionCount = await page.locator(".sya-question").count();
@@ -724,7 +724,7 @@ try {
   await page.keyboard.press("Enter");
   await page.waitForTimeout(600);
   check("M1 truncated write is restored to the draft", (await page.inputValue("#short")) === "帮我重构", await page.inputValue("#short"));
-  check("M1 the panel offers the copy fallback", /挡住/.test(await panelText()), (await panelText()).slice(0, 120));
+  check("M1 the panel offers the copy fallback", /不允许自动写入/.test(await panelText()), (await panelText()).slice(0, 120));
   await page.keyboard.press("Escape");
 
   // M1: a multi-line rewrite into a single-line input is folded, so verification passes.
@@ -882,7 +882,7 @@ try {
   responseDelayMs = 700;
   const loadingRun = trigger();
   await waitPanel("正在改写");
-  check("L1 the first press shows the rewrite loader", !(await panelText()).includes("正在提问"), (await panelText()).slice(0, 120));
+  check("L1 the first press shows the rewrite loader", !(await panelText()).includes("正在看缺了什么"), (await panelText()).slice(0, 120));
   check(
     "L1 the loader does not print the API host",
     !/只发送到|localhost:\d+/.test(await panelText()),
@@ -895,8 +895,8 @@ try {
   await page.keyboard.press("Escape");
   await page.waitForTimeout(200);
 
-  // L3: a slow model shows a wait hint after 3 s ("已等 N 秒 · Esc 取消"), and the hint
-  // is gone once the questions arrive; the clock restarts on the next press.
+  // L3: a slow model: the loading line moves on in stages (no stopwatch) after 4 s, the stage
+  // is gone once the questions arrive, and it starts over on the next press.
   await setSettings("test-key", "ask");
   await page.goto(base);
   await page.bringToFront();
@@ -904,24 +904,25 @@ try {
   await page.click(field);
   responseDelayMs = 4500;
   const slowRun = trigger();
-  await waitPanel("正在提问");
-  check("L3 no wait hint in the first seconds", !(await panelText()).includes("Esc 取消"), (await panelText()).slice(0, 120));
-  await page.waitForTimeout(3600);
-  check("L3 the wait hint appears after 3 s", /已等 3 秒 · Esc 取消/.test(await panelText()), (await panelText()).slice(0, 160));
+  await waitPanel("正在看缺了什么");
+  check("L3 the first stage, with the draft and the question skeleton", !(await panelText()).includes("正在整理") && (await page.locator(".sya-skeleton-card").count()) === 2, (await panelText()).slice(0, 120));
+  check("L3 the loader offers Cancel, not a stopwatch", /取消/.test(await panelText()) && !/已等/.test(await panelText()));
+  await page.waitForTimeout(4300);
+  check("L3 the second stage appears after 4 s", /正在整理 1–3 个关键问题/.test(await panelText()), (await panelText()).slice(0, 160));
   await page.screenshot({ path: path.join(shotDir, "28b-wait-hint.png") });
   responseDelayMs = 0;
   await waitPanel("用什么数据库？");
   await slowRun;
-  check("L3 the wait hint is gone once questions arrive", !(await panelText()).includes("Esc 取消"), (await panelText()).slice(0, 120));
+  check("L3 the stage line is gone once questions arrive", !(await panelText()).includes("正在整理"), (await panelText()).slice(0, 120));
   await page.keyboard.press("Escape");
   await page.waitForTimeout(200);
   await page.fill(field, roughZh);
   await page.click(field);
   responseDelayMs = 1200;
   const quickRun = trigger();
-  await waitPanel("正在提问");
+  await waitPanel("正在看缺了什么");
   await page.waitForTimeout(600);
-  check("L3 the clock restarts on the next press", !(await panelText()).includes("已等"), (await panelText()).slice(0, 120));
+  check("L3 the stages restart on the next press", !(await panelText()).includes("正在整理"), (await panelText()).slice(0, 120));
   responseDelayMs = 0;
   await waitPanel("用什么数据库？");
   await quickRun;
@@ -978,7 +979,7 @@ try {
   await page.fill(field, roughZh);
   await page.click(field);
   await trigger();
-  await waitPanel("用模拟模式试试");
+  await waitPanel("先试用模拟模式");
   const mockBefore = await sw.evaluate(
     async () => (await chrome.storage.local.get("sya.settings"))["sya.settings"].mock,
   );
@@ -992,7 +993,7 @@ try {
     async () => (await chrome.storage.local.get("sya.settings"))["sya.settings"].mock,
   );
   check("L4 an untrusted click cannot change settings", mockBefore === false && mockAfter === false, `${mockBefore} -> ${mockAfter}`);
-  check("L4 the panel still shows the no-key error", (await panelText()).includes("用模拟模式试试"));
+  check("L4 the panel still shows the no-key error", (await panelText()).includes("先试用模拟模式"));
 
   await setSettings("test-key", "rewrite");
   await page.goto(base);

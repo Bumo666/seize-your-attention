@@ -76,7 +76,8 @@
       --sya-panel-bg:
         radial-gradient(130% 90% at 0% 0%, rgba(255, 255, 255, 0.75), rgba(255, 255, 255, 0) 55%),
         linear-gradient(170deg, rgba(255, 252, 240, 0.74), rgba(242, 240, 229, 0.7));
-      --sya-edge: rgba(255, 255, 255, 0.8);
+      --sya-edge: rgba(16, 15, 15, 0.12);
+      --sya-shadow: 0 2px 6px rgba(16, 15, 15, 0.06), 0 18px 44px -16px rgba(16, 15, 15, 0.22);
       --sya-blur: blur(32px) saturate(180%);
     }
     :host([data-theme="dark"]) {
@@ -182,19 +183,35 @@
   color: var(--sya-muted);
 }
 
-.sya-wait-hint {
-  margin-top: 4px;
-  padding-left: 22px;
-  color: var(--sya-muted);
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
+.sya-panel--clear .sya-status,
+.sya-panel--unchanged .sya-status {
+  color: var(--sya-strong);
+  font-weight: 600;
+}
+
+.sya-status--loading {
+  gap: 10px;
 }
 
 .sya-dots {
-  display: inline-block;
-  color: var(--sya-accent);
-  letter-spacing: 0.12em;
-  animation: sya-pulse 1.1s ease-in-out infinite;
+  display: inline-flex;
+  gap: 4px;
+}
+
+.sya-dots i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--sya-accent);
+  animation: sya-pulse 1.4s ease-in-out infinite;
+}
+
+.sya-dots i:nth-child(2) {
+  animation-delay: 160ms;
+}
+
+.sya-dots i:nth-child(3) {
+  animation-delay: 320ms;
 }
 
 @keyframes sya-pulse {
@@ -207,13 +224,80 @@
   }
 }
 
+/* ask mode: the person's words and the shape of the questions to come */
+.sya-wait-draft {
+  margin-top: 10px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--sya-well);
+  color: var(--sya-muted);
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sya-skeleton {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.sya-skeleton-card {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--sya-card);
+  box-shadow: inset 0 1px 0 var(--sya-card-sheen);
+  animation: sya-breathe 1.8s ease-in-out infinite;
+}
+
+.sya-skeleton-card:nth-child(2) {
+  animation-delay: 300ms;
+}
+
+.sya-skeleton-card i,
+.sya-skeleton-card b {
+  display: block;
+  height: 12px;
+  border-radius: 6px;
+  background: var(--sya-control);
+}
+
+.sya-skeleton-card i {
+  width: 42%;
+}
+
+.sya-skeleton-card b {
+  height: 24px;
+  width: 78%;
+  border-radius: 999px;
+}
+
+@keyframes sya-breathe {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 0.85;
+  }
+}
+
+.sya-clear-note {
+  margin-top: 4px;
+  color: var(--sya-muted);
+  font-size: 11.5px;
+}
+
 .sya-notice {
   margin: 0 0 9px;
 }
 
 .sya-notice-line {
   margin: 0;
-  color: var(--sya-error);
+  color: var(--sya-tint-text);
   font-size: 12.5px;
   font-weight: 600;
 }
@@ -222,6 +306,14 @@
   margin: 2px 0 0;
   color: var(--sya-muted);
   font-size: 12px;
+}
+
+.sya-preview-own {
+  color: var(--sya-muted);
+}
+
+.sya-preview-added {
+  color: var(--sya-strong);
 }
 
 .sya-rewritten,
@@ -329,7 +421,6 @@
 .sya-btn:focus-visible,
 .sya-toast-undo:focus-visible,
 .sya-source:focus-visible,
-.sya-input:focus-visible,
 .sya-chip:focus-visible {
   outline: 2px solid var(--sya-accent);
   outline-offset: 2px;
@@ -371,6 +462,11 @@
   overflow-wrap: anywhere;
 }
 
+/* not set up yet is a next step, not a failure */
+.sya-error--setup {
+  color: var(--sya-text);
+}
+
 /* ---- question panel (elicit mode) ---- */
 
 .sya-panel--questions {
@@ -407,8 +503,8 @@
 
 .sya-question {
   display: grid;
-  gap: 8px;
-  padding: 10px 12px 12px;
+  gap: 6px;
+  padding: 10px 12px;
   border-radius: 14px;
   background: var(--sya-card);
   box-shadow: inset 0 1px 0 var(--sya-card-sheen);
@@ -467,19 +563,25 @@
 .sya-input {
   box-sizing: border-box;
   width: 100%;
-  padding: 6px 12px;
-  border: 1px solid transparent;
-  border-radius: 10px;
-  background: var(--sya-well);
+  padding: 4px 2px;
+  border: 0;
+  border-bottom: 1px solid var(--sya-line);
+  border-radius: 0;
+  background: transparent;
   color: var(--sya-text);
   font: inherit;
-  font-size: 12.5px;
+  font-size: 12px;
   transition: border-color 120ms ease-out;
 }
 
 .sya-input:focus {
-  border-color: var(--sya-tint-line);
+  border-bottom-color: var(--sya-tint-line);
   outline: none;
+}
+
+.sya-input:focus-visible {
+  outline: none;
+  border-bottom-color: var(--sya-accent);
 }
 
 .sya-input::placeholder {
@@ -496,8 +598,10 @@
 
 .sya-toast {
   position: fixed;
-  right: 16px;
-  bottom: 16px;
+  right: 24px;
+  bottom: 24px;
+  animation: sya-in 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  transform-origin: 100% 100%;
   z-index: 2147483647;
   display: flex;
   align-items: center;
@@ -519,11 +623,14 @@
 }
 
 .sya-toast-undo {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   padding: 3px 11px;
-  border: 0;
+  border: 1px solid var(--sya-tint-line);
   border-radius: 999px;
-  background: var(--sya-control);
-  color: var(--sya-text);
+  background: var(--sya-tint);
+  color: var(--sya-tint-text);
   font: inherit;
   font-size: 12px;
   font-weight: 600;
@@ -531,12 +638,21 @@
 }
 
 .sya-toast-undo:hover {
-  background: var(--sya-control-hover);
+  filter: brightness(1.08);
+}
+
+.sya-toast-undo kbd {
+  font: inherit;
+  font-size: 10.5px;
+  font-weight: 500;
+  opacity: 0.75;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .sya-panel,
-  .sya-dots {
+  .sya-toast,
+  .sya-dots i,
+  .sya-skeleton-card {
     animation: none;
   }
 

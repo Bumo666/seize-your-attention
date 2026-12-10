@@ -149,7 +149,7 @@ async function runRewrite(): Promise<void> {
 
     if (settings.apiKey === "" || settings.baseUrl === "" || settings.model === "") {
       await showInTab(tabId, requestId, {
-        ...errorPanelModel("No API key yet — add one in Settings."),
+        ...errorPanelModel("No API key yet. Add one in Settings, or try mock mode first."),
         offerMock: true,
       });
       return;

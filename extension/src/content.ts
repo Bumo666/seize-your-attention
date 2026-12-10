@@ -42,7 +42,7 @@ import type { Mode } from "./settings.ts";
 const LOADED_FLAG = "__seizeYourAttentionLoaded";
 const HOST_ID = "seize-your-attention-root";
 const UNDO_WINDOW_MS = 10000;
-const UNCHANGED_VISIBLE_MS = 2000;
+const UNCHANGED_VISIBLE_MS = 3200;
 const TOAST_VISIBLE_MS = 3000;
 const LAST_EDITABLE_TTL_MS = 30000;
 
@@ -293,6 +293,15 @@ function showPanel(target: HTMLElement | null, model: ShowModel, reason: Fallbac
 
   if (reason === null && (model.status === "unchanged" || model.status === "clear")) {
     closeTimer = window.setTimeout(() => closePanel(), UNCHANGED_VISIBLE_MS);
+    // Reading it with the pointer on it: hold; leaving: close a little later.
+    root.panel.onmouseenter = () => cancelCloseTimer();
+    root.panel.onmouseleave = () => {
+      cancelCloseTimer();
+      closeTimer = window.setTimeout(() => closePanel(), 1600);
+    };
+  } else {
+    root.panel.onmouseenter = null;
+    root.panel.onmouseleave = null;
   }
 }
 
@@ -689,7 +698,21 @@ function syncQuestion(id: string): void {
 function refreshPreview(): void {
   const model = current;
   if (model === null || !isElicit(model) || refs?.preview == null) return;
-  refs.preview.textContent = composedText(model);
+  fillPreview(refs.preview, model);
+}
+
+// The person's own words stay quiet; what the answers add is what to read.
+function fillPreview(el: HTMLElement, model: ElicitPanelModel): void {
+  const text = composedText(model);
+  clear(el);
+  const head = text.startsWith(model.original) ? model.original : "";
+  const own = document.createElement("span");
+  own.className = "sya-preview-own";
+  own.textContent = head;
+  const added = document.createElement("span");
+  added.className = "sya-preview-added";
+  added.textContent = text.slice(head.length);
+  el.append(own, added);
 }
 
 function composedText(model: ElicitPanelModel): string {
@@ -870,10 +893,11 @@ function pageTheme(target: HTMLElement | null): "dark" | "light" {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.45 ? "dark" : "light";
 }
 
-// Wait hint: after WAIT_HINT_MS the loading line gains "N s · Esc to cancel", so a slow model never
-// looks frozen; after WAIT_SLOW_MS it also says some models think first.
-const WAIT_HINT_MS = 3000;
-const WAIT_SLOW_MS = 15000;
+// The wait (models take 4-19 s): three soft dots, a line that moves on in stages instead of a stopwatch
+// (counting seconds makes a wait feel longer), and in ask mode the shape of the questions to come, so
+// the panel does not jump from a strip to a tall card when they arrive.
+const WAIT_HINT_MS = 4000;
+const WAIT_SLOW_MS = 12000;
 let waitStartedAt = 0;
 let waitTicker: number | null = null;
 
@@ -882,34 +906,58 @@ function stopWaitTicker(): void {
   waitTicker = null;
 }
 
-function loadingStatus(text: string, labels: Labels): HTMLElement {
+function loadingStatus(text: string, labels: Labels, draft: string | null): HTMLElement {
   const box = document.createElement("div");
   box.className = "sya-wait";
   const status = document.createElement("div");
   status.className = "sya-status sya-status--loading";
+  status.setAttribute("role", "status");
   const dots = document.createElement("span");
   dots.className = "sya-dots";
-  dots.textContent = "···";
+  dots.setAttribute("aria-hidden", "true");
+  for (let i = 0; i < 3; i += 1) dots.appendChild(document.createElement("i"));
   const label = document.createElement("span");
+  label.className = "sya-wait-label";
   label.textContent = text;
   status.append(dots, label);
-  const hint = document.createElement("div");
-  hint.className = "sya-wait-hint";
-  hint.setAttribute("aria-hidden", "true"); // a per-second counter is noise for screen readers
-  hint.hidden = true;
-  box.append(status, hint);
+  box.appendChild(status);
+
+  if (draft !== null) {
+    const excerpt = document.createElement("div");
+    excerpt.className = "sya-wait-draft";
+    excerpt.textContent = draft;
+    const skeleton = document.createElement("div");
+    skeleton.className = "sya-skeleton";
+    skeleton.setAttribute("aria-hidden", "true");
+    for (let i = 0; i < 2; i += 1) {
+      const card = document.createElement("div");
+      card.className = "sya-skeleton-card";
+      card.append(document.createElement("i"), document.createElement("b"));
+      skeleton.appendChild(card);
+    }
+    box.append(excerpt, skeleton);
+  }
 
   if (waitStartedAt === 0) waitStartedAt = Date.now();
   const tick = (): void => {
     const waited = Date.now() - waitStartedAt;
-    if (waited < WAIT_HINT_MS) return;
-    const template = waited >= WAIT_SLOW_MS ? labels.waitSlow : labels.waitHint;
-    hint.textContent = template.replace("{s}", String(Math.floor(waited / 1000)));
-    hint.hidden = false;
+    const next = waited >= WAIT_SLOW_MS ? labels.waitSlow : waited >= WAIT_HINT_MS && draft !== null ? labels.waitHint : text;
+    if (label.textContent !== next) label.textContent = next;
   };
   tick();
-  waitTicker = window.setInterval(tick, 1000);
+  waitTicker = window.setInterval(tick, 500);
   return box;
+}
+
+function clearNote(labels: Labels): HTMLElement {
+  const note = document.createElement("div");
+  note.className = "sya-clear-note";
+  note.textContent = labels.clearNote;
+  return note;
+}
+
+function cancelButton(labels: Labels): HTMLButtonElement {
+  return button(labels.cancel, "sya-btn", closePanel);
 }
 
 function render(root: Ui, model: ShowModel, reason: FallbackReason | null): void {
@@ -936,8 +984,8 @@ function render(root: Ui, model: ShowModel, reason: FallbackReason | null): void
   }
 
   if (model.status === "loading") {
-    root.panel.appendChild(loadingStatus(labels.rewriting, labels));
-    root.panel.appendChild(footer([dismissButton(labels)], labels.dismissHint));
+    root.panel.appendChild(loadingStatus(labels.rewriting, labels, null));
+    root.panel.appendChild(footer([cancelButton(labels)], labels.cancelHint));
     return;
   }
 
@@ -951,6 +999,7 @@ function render(root: Ui, model: ShowModel, reason: FallbackReason | null): void
     status.className = "sya-status";
     status.textContent = labels.unchanged;
     root.panel.appendChild(status);
+    root.panel.appendChild(clearNote(labels));
     return;
   }
 
@@ -1012,8 +1061,8 @@ function render(root: Ui, model: ShowModel, reason: FallbackReason | null): void
 
 function renderElicit(root: Ui, model: ElicitPanelModel, reason: FallbackReason | null, labels: Labels): void {
   if (model.status === "loading") {
-    root.panel.appendChild(loadingStatus(labels.asking, labels));
-    root.panel.appendChild(footer([dismissButton(labels)], labels.dismissHint));
+    root.panel.appendChild(loadingStatus(labels.asking, labels, model.original));
+    root.panel.appendChild(footer([cancelButton(labels)], labels.cancelHint));
     return;
   }
 
@@ -1027,6 +1076,7 @@ function renderElicit(root: Ui, model: ElicitPanelModel, reason: FallbackReason 
     status.className = "sya-status";
     status.textContent = labels.alreadyClear;
     root.panel.appendChild(status);
+    root.panel.appendChild(clearNote(labels));
     return;
   }
 
@@ -1044,11 +1094,6 @@ function renderElicit(root: Ui, model: ElicitPanelModel, reason: FallbackReason 
     return;
   }
 
-  const original = document.createElement("div");
-  original.className = "sya-original";
-  original.textContent = model.original;
-  root.panel.appendChild(original);
-
   refs = { questions: new Map(), preview: null };
   const list = document.createElement("div");
   list.className = "sya-questions";
@@ -1062,7 +1107,7 @@ function renderElicit(root: Ui, model: ElicitPanelModel, reason: FallbackReason 
 
   const previewEl = document.createElement("div");
   previewEl.className = "sya-preview";
-  previewEl.textContent = composedText(model);
+  fillPreview(previewEl, model);
   root.panel.appendChild(previewEl);
   refs.preview = previewEl;
 
@@ -1164,16 +1209,17 @@ function whyLine(question: ElicitQuestionView, labels: Labels): HTMLElement {
 
 function renderError(root: Ui, model: ShowModel, labels: Labels): void {
   const error = document.createElement("div");
-  error.className = "sya-error";
+  const setup = !isElicit(model) && model.offerMock === true;
+  error.className = setup ? "sya-error sya-error--setup" : "sya-error";
   error.textContent = localizedError(model.message, lang);
   root.panel.appendChild(error);
 
   const buttons: HTMLElement[] = [];
   if (!isElicit(model) && model.offerMock === true) {
-    buttons.push(button(labels.tryMock, "sya-btn sya-btn-primary", enableMockMode));
+    buttons.push(button(labels.tryMock, "sya-btn", enableMockMode));
   }
   if (model.showSettingsLink) {
-    buttons.push(
+    buttons.unshift(
       button(labels.openSettings, "sya-btn sya-btn-primary", () => {
         void chrome.runtime.sendMessage({ type: "sya:open-options" }).catch(() => undefined);
       }),
@@ -1332,7 +1378,11 @@ function showToast(message: string, offerUndo: boolean): void {
   root.toast.appendChild(text);
 
   if (offerUndo) {
-    root.toast.appendChild(button(labelsFor(lang).undo, "sya-toast-undo", performUndo));
+    const undoBtn = button(labelsFor(lang).undo, "sya-toast-undo", performUndo);
+    const kbd = document.createElement("kbd");
+    kbd.textContent = "Ctrl+Z";
+    undoBtn.appendChild(kbd);
+    root.toast.appendChild(undoBtn);
   }
 
   root.toast.hidden = false;

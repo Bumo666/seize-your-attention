@@ -501,8 +501,8 @@ describe("panel wording", () => {
     expect(localizedError("No usable API key. Add one in Settings.", "zh")).toBe(
       "还没有可用的接口密钥，请到设置里填写。",
     );
-    expect(localizedError("No API key yet — add one in Settings.", "zh")).toBe(
-      "还没有可用的接口密钥，请到设置里填写。",
+    expect(localizedError("No API key yet. Add one in Settings, or try mock mode first.", "zh")).toBe(
+      "还没配置接口密钥。去设置里填写，或先用模拟模式体验。",
     );
     expect(localizedError("socket error 123", "zh")).toBe("操作失败，请重试。 socket error 123");
     expect(localizedError("No usable API key. Add one in Settings.", "en")).toBe(

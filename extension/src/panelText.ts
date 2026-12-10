@@ -42,10 +42,15 @@ export interface Labels {
   unreadableReply: string;
   networkFailed: string;
   asking: string;
-  /** Shown under the loading line after a few seconds; {s} is the whole seconds waited. */
+  /** The loading line after a few seconds (ask mode): the model is now writing the questions. */
   waitHint: string;
-  /** Replaces waitHint once the wait is long. */
+  /** The loading line once the wait is long: reassurance, not a stopwatch. */
   waitSlow: string;
+  /** Loading footer: the dismiss button reads "Cancel" while a request is in flight. */
+  cancel: string;
+  cancelHint: string;
+  /** Under "already clear": the panel closes by itself. */
+  clearNote: string;
   alreadyClear: string;
   previewTitle: string;
   orType: string;
@@ -82,8 +87,8 @@ const EN: Labels = {
   copyHint: "Esc to dismiss",
   draftChanged: "Your draft changed — copy the rewrite instead",
   draftChangedNote: "",
-  blocked: "This site blocked the edit",
-  blockedNote: "",
+  blocked: "This site doesn't allow automatic insert",
+  blockedNote: "Copy the text below and paste it into the box.",
   boxGone: "The text box is gone — copy the rewrite instead",
   boxGoneNote: "",
   undo: "Undo",
@@ -95,7 +100,7 @@ const EN: Labels = {
   noTextTarget: "Click into a text box first, then press the shortcut again.",
   emptyBox: "The box is empty — type your rough prompt first.",
   targetGone: "The text box is gone. Click into it and press the shortcut again.",
-  noApiKey: "No API key yet — add one in Settings.",
+  noApiKey: "No API key yet. Add one in Settings, or try mock mode first.",
   cardsLoadFailed: "The card library could not be loaded. Reload the extension and try again.",
   requestFailed: "Something went wrong. Try again.",
   apiKeyRejected: "The API key was rejected (HTTP 401). Check it in Settings.",
@@ -105,20 +110,23 @@ const EN: Labels = {
   noUsableApiKey: "No usable API key. Add one in Settings.",
   unreadableReply: "The model's reply could not be read. Try again or switch models in Settings.",
   networkFailed: "Could not reach the model endpoint. Check the Base URL and your network.",
-  asking: "Asking…",
-  waitHint: "{s} s · Esc to cancel",
-  waitSlow: "{s} s · Some models think for a while first · Esc to cancel",
-  alreadyClear: "Already clear — nothing to add",
-  previewTitle: "What will be sent",
+  asking: "Checking what's missing…",
+  waitHint: "Drafting 1–3 quick questions…",
+  waitSlow: "This model takes a while — almost there…",
+  cancel: "Cancel",
+  cancelHint: "Esc to cancel",
+  clearNote: "Closing shortly · Esc to close",
+  alreadyClear: "Already clear — ready to send",
+  previewTitle: "Prompt preview",
   orType: "or type…",
   commonSense: "common sense",
   insert: "Insert",
-  insertHint: "Ctrl+Enter to insert · Tab to move · Esc to dismiss",
+  insertHint: "Ctrl+Enter insert · Tab next · Esc close",
   askCopy: "Copy composed prompt",
-  askReplaced: "Prompt completed.",
-  askDraftChanged: "Your draft changed — copy the composed prompt instead",
-  askBlocked: "This site blocked the edit — copy the composed prompt instead",
-  askBoxGone: "The text box is gone — copy the composed prompt instead",
+  askReplaced: "Added to your prompt",
+  askDraftChanged: "You edited the box while waiting, so nothing was written — copy the prompt below",
+  askBlocked: "This site doesn't allow automatic insert — copy the prompt below and paste it",
+  askBoxGone: "The text box is gone — copy the prompt below and paste it",
   mockBadge: "Mock · no AI call",
   tryMock: "Try mock mode",
 };
@@ -138,8 +146,8 @@ const ZH: Labels = {
   copyHint: "Esc 关闭",
   draftChanged: "草稿已更改，请复制改写结果",
   draftChangedNote: "你在改写期间又动了草稿，所以没有写回，请复制改写结果。",
-  blocked: "这个网站挡住了写入",
-  blockedNote: "这个网站挡住了写入，请复制改写结果。",
+  blocked: "这个网站不允许自动写入",
+  blockedNote: "请复制下面的改写结果，手动粘贴到输入框。",
   boxGone: "输入框已经不在页面上了，请复制改写结果",
   boxGoneNote: "输入框已经不在页面上了，请复制改写结果。",
   undo: "撤销",
@@ -151,7 +159,7 @@ const ZH: Labels = {
   noTextTarget: "请先点击文本框，再按快捷键。",
   emptyBox: "输入框是空的，请先写下粗略的提示词。",
   targetGone: "输入框已经不在页面上了，请重新点击输入框并按快捷键。",
-  noApiKey: "还没有可用的接口密钥，请到设置里填写。",
+  noApiKey: "还没配置接口密钥。去设置里填写，或先用模拟模式体验。",
   cardsLoadFailed: "卡片库加载失败，请重新加载扩展后重试。",
   requestFailed: "操作失败，请重试。",
   apiKeyRejected: "接口密钥被拒绝了（状态码 401），请到设置里检查。",
@@ -161,22 +169,25 @@ const ZH: Labels = {
   noUsableApiKey: "还没有可用的接口密钥，请到设置里填写。",
   unreadableReply: "无法读取模型的回复，请重试或到设置里更换模型。",
   networkFailed: "无法连接模型接口，请检查接口地址和网络。",
-  asking: "正在提问…",
-  waitHint: "已等 {s} 秒 · Esc 取消",
-  waitSlow: "已等 {s} 秒 · 有些模型会先思考一会儿 · Esc 取消",
-  alreadyClear: "已经很清楚了，不需要补充",
-  previewTitle: "最终发送的内容",
+  asking: "正在看缺了什么…",
+  waitHint: "正在整理 1–3 个关键问题…",
+  waitSlow: "这个模型想得久一点，马上就好…",
+  cancel: "取消",
+  cancelHint: "Esc 取消",
+  clearNote: "即将自动收起 · Esc 关闭",
+  alreadyClear: "已经够清楚了，可以直接发送",
+  previewTitle: "补充后的提示词",
   orType: "或者自己写…",
   commonSense: "常识",
   insert: "插入",
   insertHint: "Ctrl+回车 插入 · Tab 切换 · Esc 关闭",
   askCopy: "复制补充后的提示词",
-  askReplaced: "已补全提示词。",
-  askDraftChanged: "草稿已更改，请复制补充后的提示词",
-  askBlocked: "这个网站挡住了写入，请复制补充后的提示词",
-  askBoxGone: "输入框已经不在页面上了，请复制补充后的提示词",
+  askReplaced: "已补充到输入框",
+  askDraftChanged: "等待期间你改过输入框，为免覆盖没有写入，请复制下面的提示词",
+  askBlocked: "这个网站不允许自动写入，请复制下面的提示词，手动粘贴",
+  askBoxGone: "找不到原来的输入框了，请复制下面的提示词，手动粘贴",
   mockBadge: "模拟模式 · 未调用 AI",
-  tryMock: "用模拟模式试试",
+  tryMock: "先试用模拟模式",
 };
 
 export function labelsFor(lang: Lang): Labels {
