@@ -2,8 +2,9 @@
 // Shots without footage in promo/footage/<id>.mp4 render as labelled placeholders, so the same command gives
 // an animatic now and the finished film once the owner has generated the clips in Google Flow.
 //
-//   node scripts/render-promo.mjs [--lang zh|en] [--audio promo/audio/mix.wav] [--out dist/promo/promo.<lang>.mp4]
-//   node scripts/render-promo.mjs --stills <dir>     # one PNG per shot, mid-shot, for checking framing
+//   node scripts/render-promo.mjs [--lang zh|en] [--audio promo/audio/mix.<lang>.wav] [--out dist/promo/promo.<lang>.mp4]
+//   node scripts/render-promo.mjs --stills <dir>     # key frames (each nature shot, the bridge, each product step, the end)
+// Needs the product clip first: node scripts/record-demo.mjs --lang <lang> --bg night --size 1600x900 --scale 1.6 --format mp4 --out promo/assets/demo.<lang>.mp4
 import { chromium } from "playwright";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -29,7 +30,7 @@ const available = fs.existsSync(footageDir)
   ? fs.readdirSync(footageDir).filter((f) => f.endsWith(".mp4")).map((f) => f.replace(/\.mp4$/, ""))
   : [];
 
-const types = { ".html": "text/html; charset=utf-8", ".png": "image/png", ".mp4": "video/mp4", ".woff2": "font/woff2" };
+const types = { ".html": "text/html; charset=utf-8", ".png": "image/png", ".mp4": "video/mp4", ".json": "application/json", ".woff2": "font/woff2" };
 const server = http.createServer((req, res) => {
   const url = decodeURIComponent(req.url.split("?")[0]);
   let file = null;
@@ -65,13 +66,13 @@ try {
   await page.evaluate(([p, a]) => window.setup(p, a), [plan, available]);
   if (stills) {
     fs.mkdirSync(path.resolve(stills), { recursive: true });
-    for (const s of plan.shots) {
-      await page.evaluate((t) => window.renderAt(t), s.start + (s.end - s.start) * (s.kind === "morph" ? 0.95 : 0.7));
-      await page.screenshot({ path: path.join(path.resolve(stills), `${s.id}.png`) });
+    for (const [name, t] of await page.evaluate(() => window.stillTimes)) {
+      await page.evaluate((x) => window.renderAt(x), t);
+      await page.screenshot({ path: path.join(path.resolve(stills), `${name}.png`) });
     }
     console.log(`stills → ${path.resolve(stills)} (footage: ${available.join(", ") || "none"})`);
   } else {
-    const total = plan.shots.at(-1).end;
+    const total = await page.evaluate(() => window.totalDuration);
     const n = Math.round(total * plan.fps);
     for (let i = 0; i < n; i++) {
       await page.evaluate((t) => window.renderAt(t), i / plan.fps);

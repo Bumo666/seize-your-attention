@@ -1,19 +1,214 @@
 {
-  "_note": "Storyboard for the promo film (docs/promo/storyboard.zh-CN.md). Times in seconds at 24 fps. 'draw' is how much of the question-mark stroke is drawn by the end of the shot. 'fit' aligns a downloaded clip (promo/footage/<id>.mp4) to the overlay: scale, x/y offset in px at 1920x1080, rotate in degrees, start = second of the clip to begin from.",
+  "_note": "Promo film plan (docs/promo/storyboard.zh-CN.md). Nature shots S1-S8 in seconds at 24 fps; 'draw' = share of the question-mark stroke drawn by the end of the shot; 'fit' aligns a Flow clip (promo/footage/<id>.mp4): scale, x/y px at 1920x1080, rotate deg, start = second of the clip to use. After the nature shots the real product demo (promo/assets/demo.<lang>.mp4 + .json step markers, from scripts/record-demo.mjs) plays from 'demo.start' with a virtual camera; captions are keyed to the demo's step markers; then the end card.",
   "fps": 24,
-  "size": [1920, 1080],
-  "shots": [
-    { "id": "S0", "start": 0.0, "end": 1.6, "draw": 0.0, "kind": "black", "label": "黑场 · 橙点亮起" },
-    { "id": "S1", "start": 1.6, "end": 3.8, "draw": 0.08, "kind": "footage", "label": "铅笔尖悬在白纸上", "tone": ["#2b2723", "#8a7b69"], "fit": { "scale": 1, "x": 0, "y": 0, "rotate": 0, "start": 1.0 } },
-    { "id": "S2", "start": 3.8, "end": 6.0, "draw": 0.22, "kind": "footage", "label": "俯拍拿铁拉花的漩涡", "tone": ["#3a2417", "#c8a27c"], "fit": { "scale": 1, "x": 0, "y": 0, "rotate": 0, "start": 1.0 } },
-    { "id": "S3", "start": 6.0, "end": 8.2, "draw": 0.36, "kind": "footage", "label": "木桌上卷曲的充电线", "tone": ["#2a1d14", "#9c6b45"], "fit": { "scale": 1, "x": 0, "y": 0, "rotate": 0, "start": 1.0 } },
-    { "id": "S4", "start": 8.2, "end": 10.4, "draw": 0.5, "kind": "footage", "label": "墨水在清水里卷起", "tone": ["#0c1420", "#5f7fa3"], "fit": { "scale": 1, "x": 0, "y": 0, "rotate": 0, "start": 1.0 } },
-    { "id": "S5", "start": 10.4, "end": 12.6, "draw": 0.64, "kind": "footage", "label": "俯视旋转楼梯", "tone": ["#1d1c1a", "#b9b2a5"], "fit": { "scale": 1, "x": 0, "y": 0, "rotate": 0, "start": 1.0 } },
-    { "id": "S6", "start": 12.6, "end": 14.8, "draw": 0.78, "kind": "footage", "label": "逆光下舒展的蕨菜嫩芽", "tone": ["#0f1a0b", "#7fa34a"], "fit": { "scale": 1, "x": 0, "y": 0, "rotate": 0, "start": 1.0 } },
-    { "id": "S7", "start": 14.8, "end": 17.0, "draw": 0.9, "kind": "footage", "label": "海螺螺纹特写", "tone": ["#2a1a17", "#e0b9a0"], "fit": { "scale": 1, "x": 0, "y": 0, "rotate": 0, "start": 1.0 } },
-    { "id": "S8", "start": 17.0, "end": 19.4, "draw": 1.0, "kind": "footage", "label": "手指在起雾的窗上画问号", "tone": ["#1a2128", "#9fb3c2"], "fit": { "scale": 1, "x": 0, "y": 0, "rotate": 0, "start": 1.0 } },
-    { "id": "S9", "start": 19.4, "end": 23.0, "draw": 1.0, "kind": "morph", "label": "问号变成图标 · 标语" },
-    { "id": "S10", "start": 23.0, "end": 28.0, "draw": 1.0, "kind": "product", "label": "产品画面 · 开源" }
+  "size": [
+    1920,
+    1080
   ],
-  "tagline": { "zh": "先问一句，再让 AI 动手", "en": "Ask first. Then let AI work." }
+  "shots": [
+    {
+      "id": "S0",
+      "start": 0.0,
+      "end": 1.2,
+      "draw": 0.0,
+      "kind": "black",
+      "label": "黑场 · 橙点亮起"
+    },
+    {
+      "id": "S1",
+      "start": 1.2,
+      "end": 3.2,
+      "draw": 0.08,
+      "kind": "footage",
+      "label": "铅笔尖悬在白纸上",
+      "tone": [
+        "#2b2723",
+        "#8a7b69"
+      ],
+      "fit": {
+        "scale": 1,
+        "x": 0,
+        "y": 0,
+        "rotate": 0,
+        "start": 1.0
+      }
+    },
+    {
+      "id": "S2",
+      "start": 3.2,
+      "end": 5.0,
+      "draw": 0.22,
+      "kind": "footage",
+      "label": "俯拍拿铁拉花的漩涡",
+      "tone": [
+        "#3a2417",
+        "#c8a27c"
+      ],
+      "fit": {
+        "scale": 1,
+        "x": 0,
+        "y": 0,
+        "rotate": 0,
+        "start": 1.0
+      }
+    },
+    {
+      "id": "S3",
+      "start": 5.0,
+      "end": 6.6,
+      "draw": 0.36,
+      "kind": "footage",
+      "label": "木桌上卷曲的充电线",
+      "tone": [
+        "#2a1d14",
+        "#9c6b45"
+      ],
+      "fit": {
+        "scale": 1,
+        "x": 0,
+        "y": 0,
+        "rotate": 0,
+        "start": 1.0
+      }
+    },
+    {
+      "id": "S4",
+      "start": 6.6,
+      "end": 8.0,
+      "draw": 0.5,
+      "kind": "footage",
+      "label": "墨水在清水里卷起",
+      "tone": [
+        "#0c1420",
+        "#5f7fa3"
+      ],
+      "fit": {
+        "scale": 1,
+        "x": 0,
+        "y": 0,
+        "rotate": 0,
+        "start": 1.0
+      }
+    },
+    {
+      "id": "S5",
+      "start": 8.0,
+      "end": 9.2,
+      "draw": 0.64,
+      "kind": "footage",
+      "label": "俯视旋转楼梯",
+      "tone": [
+        "#1d1c1a",
+        "#b9b2a5"
+      ],
+      "fit": {
+        "scale": 1,
+        "x": 0,
+        "y": 0,
+        "rotate": 0,
+        "start": 1.0
+      }
+    },
+    {
+      "id": "S6",
+      "start": 9.2,
+      "end": 10.2,
+      "draw": 0.78,
+      "kind": "footage",
+      "label": "逆光下舒展的蕨菜嫩芽",
+      "tone": [
+        "#0f1a0b",
+        "#7fa34a"
+      ],
+      "fit": {
+        "scale": 1,
+        "x": 0,
+        "y": 0,
+        "rotate": 0,
+        "start": 1.0
+      }
+    },
+    {
+      "id": "S7",
+      "start": 10.2,
+      "end": 11.2,
+      "draw": 0.9,
+      "kind": "footage",
+      "label": "海螺螺纹特写",
+      "tone": [
+        "#2a1a17",
+        "#e0b9a0"
+      ],
+      "fit": {
+        "scale": 1,
+        "x": 0,
+        "y": 0,
+        "rotate": 0,
+        "start": 1.0
+      }
+    },
+    {
+      "id": "S8",
+      "start": 11.2,
+      "end": 14.0,
+      "draw": 1.0,
+      "kind": "footage",
+      "label": "手指在起雾的窗上画问号",
+      "tone": [
+        "#1a2128",
+        "#9fb3c2"
+      ],
+      "fit": {
+        "scale": 1,
+        "x": 0,
+        "y": 0,
+        "rotate": 0,
+        "start": 1.0
+      }
+    }
+  ],
+  "tagline": {
+    "zh": "先问一句，再让 AI 动手",
+    "en": "Ask first. Then let AI work."
+  },
+  "demo": {
+    "start": 13.0,
+    "fadeIn": 1.0,
+    "lead": 0.3
+  },
+  "end": {
+    "duration": 8.5
+  },
+  "captions": [
+    {
+      "from": "type",
+      "to": "hotkey",
+      "zh": "话只说了一半",
+      "en": "Half a thought."
+    },
+    {
+      "from": "questions",
+      "to": "pick1",
+      "zh": "它先问清缺的那几件事",
+      "en": "It asks what’s missing."
+    },
+    {
+      "from": "pick1",
+      "to": "insert",
+      "zh": "点一下，就答完",
+      "en": "One tap per answer."
+    },
+    {
+      "from": "inserted",
+      "to": "send",
+      "zh": "答案补进你的原话",
+      "en": "Your answers, in your words."
+    },
+    {
+      "from": "outcome",
+      "to": "outcomeEnd",
+      "zh": "同一个 AI，答得更准",
+      "en": "Same AI. A sharper answer."
+    }
+  ]
 }

@@ -1,11 +1,12 @@
 // Records the README demo: the built extension on demo/stage.html, replaying a real recorded model reply
-// (demo/recorded-reply.json) from a local fake endpoint. Frames come from the Chrome screencast at 2x, so
-// text stays sharp; ffmpeg turns them into an animated WebP (no GIF banding on the gradient background).
+// (demo/recorded-reply.json) from a local fake endpoint. Frames come from the Chrome screencast (which
+// delivers CSS-pixel frames, so the WebP is scaled up from the stage size); ffmpeg turns them into an animated WebP (no GIF banding on the gradient background).
 // Needs `npm run build:ext` and ffmpeg on PATH.
 //
 // Stage and pacing follow Beauty4AI/动效/dinggao-规范.md (one object, whitespace, aura, holds > moves).
 //
-//   node scripts/record-demo.mjs [--lang zh|en] [--bg coral|white] [--out docs/img/demo.<lang>.webp] [--keyframes <dir>]
+//   node scripts/record-demo.mjs [--lang zh|en] [--bg coral|white|night] [--out docs/img/demo.<lang>.webp] [--keyframes <dir>]
+//   promo clip: --size 1600x900 --scale 1.6 --format mp4 --bg night --out promo/assets/demo.zh.mp4
 //
 // --keyframes writes six PNG key frames into <dir> instead of the animation (check before rendering).
 import { chromium } from "playwright";
@@ -67,12 +68,16 @@ const manifest = JSON.parse(fs.readFileSync(path.join(extDir, "manifest.json"), 
 manifest.host_permissions = ["http://localhost/*"];
 fs.writeFileSync(path.join(extDir, "manifest.json"), JSON.stringify(manifest));
 
-const size = { width: 1120, height: 1240 };
+// --size 1600x900 records a 16:9 stage (for the promo film); --format mp4 writes H.264 (native size, keyframe every 12) at --fps (default 24)
+const [sw0, sh0] = arg("size", "1120x1240").split("x").map(Number);
+const size = { width: sw0, height: sh0 };
+const format = arg("format", "webp");
+const scale = Number(arg("scale", "2"));
 const context = await chromium.launchPersistentContext(fs.mkdtempSync(path.join(os.tmpdir(), "sya-rec-profile-")), {
   channel: "chromium",
   headless: true,
   viewport: size,
-  deviceScaleFactor: 2,
+  deviceScaleFactor: scale,
   colorScheme: bg === "night" ? "dark" : "light",
   args: [`--disable-extensions-except=${extDir}`, `--load-extension=${extDir}`],
 });
@@ -83,6 +88,10 @@ const SLOW = still ? 1 : 8;
 const pause = (ms) => new Promise((r) => setTimeout(r, ms * SLOW));
 const frameDir = fs.mkdtempSync(path.join(os.tmpdir(), "sya-rec-frames-"));
 const frames = [];
+// step markers for the promo film: wall-clock time (same clock as the screencast timestamps) and, when given,
+// the element's box in stage pixels; written next to the mp4 as <out>.json with times in playback seconds
+const marks = [];
+let capturing = false, captureLoop = null; // mp4 screenshot loop (outside try so finally can stop it)
 
 try {
   const sw = context.serviceWorkers()[0] ?? (await context.waitForEvent("serviceworker"));
@@ -95,7 +104,25 @@ try {
   await page.evaluate(() => document.fonts.ready);
 
   let cdp = null;
-  if (!still) {
+  if (!still && format === "mp4") {
+    // the screencast only delivers 1x frames, so the promo clip is grabbed with full-resolution screenshots in a
+    // loop instead (at 1/SLOW speed a 2560x1440 grab every ~75 ms real is ~10 ms of playback, plenty for 24 fps)
+    cdp = await context.newCDPSession(page);
+    await cdp.send("Animation.enable");
+    await cdp.send("Animation.setPlaybackRate", { playbackRate: 1 / SLOW });
+    capturing = true;
+    captureLoop = (async () => {
+      while (capturing) {
+        const t = Date.now() / 1000;
+        // Playwright's screenshot renders at the device scale factor (raw CDP captures come back at 1x)
+        const shotData = await page.screenshot({ type: "jpeg", quality: 92, caret: "initial" }).catch(() => null);
+        if (!shotData) continue;
+        const file = path.join(frameDir, `f${String(frames.length).padStart(5, "0")}.jpg`);
+        fs.writeFileSync(file, shotData);
+        frames.push({ file, t });
+      }
+    })();
+  } else if (!still) {
     cdp = await context.newCDPSession(page);
     cdp.on("Page.screencastFrame", async ({ data, metadata, sessionId }) => {
       const file = path.join(frameDir, `f${String(frames.length).padStart(5, "0")}.jpg`);
@@ -182,14 +209,20 @@ try {
   const shot = async (name) => {
     if (still) await page.screenshot({ path: path.join(path.resolve(still), `${name}.png`) });
   };
+  const mark = async (name, selector) => {
+    const box = selector ? await page.locator(selector).first().boundingBox() : null;
+    marks.push({ name, wall: Date.now() / 1000, box });
+  };
   const aura = (hot) => page.evaluate((h) => document.getElementById("aura").classList.toggle("hot", h), hot);
   const home = [size.width / 2 + 300, size.height - 60];
 
   // 1. type the rough prompt
   await pause(700);
   await clickAt(...(await centre(page.locator("#prompt"))));
+  await mark("type", "#dock");
   await page.keyboard.type(recorded.prompt, { delay: 60 * SLOW });
   await pause(500);
+  await mark("typed", "#dock");
   await shot("1-typed");
   // 2. the capsule glides down to make room, then the hotkey
   await page.evaluate(() => document.getElementById("dock").classList.add("low"));
@@ -197,12 +230,26 @@ try {
   await glide(...home);
   const keysDone = showKeys(["Alt", "Shift", "S"], 1300);
   await pause(250);
-  await sw.evaluate(() => globalThis.__syaRunRewrite());
+  // __syaRunRewrite resolves only when the model's reply is in, so don't await it here: the panel opens now
+  const run = sw.evaluate(() => globalThis.__syaRunRewrite());
+  run.catch(() => {});
+  await mark("hotkey", "#dock");
+  if (SLOW > 1) {
+    // the "waited N s" hint runs on real timers, so in slow motion it would show SLOW times the real wait: hide it
+    await page.waitForFunction(() => document.querySelector("#seize-your-attention-root")?.shadowRoot, null, { timeout: 5000 * SLOW });
+    await page.evaluate(() => {
+      const style = document.createElement("style");
+      style.textContent = ".sya-wait-hint { display: none !important; }";
+      document.querySelector("#seize-your-attention-root").shadowRoot.append(style);
+    });
+  }
   await aura(true);
   await pause(300);
   await shot("2-asking");
   await keysDone;
+  await run;
   await page.locator(".sya-question").first().waitFor({ timeout: 40000 });
+  await mark("questions", ".sya-panel");
   await pause(1500);
   await shot("3-questions");
   if (still) {
@@ -224,6 +271,7 @@ try {
   // 3. answer, one chip at a time; the hold after each is longer than the move
   const chip = (q, label) => page.locator(".sya-question").nth(q).locator(".sya-chip", { hasText: label }).first();
   for (const [q, label] of recorded.picks.map((label, i) => [i, label])) {
+    await mark(`pick${q + 1}`, ".sya-panel");
     await clickAt(...(await centre(chip(q, label))));
     await pause(900);
   }
@@ -244,14 +292,17 @@ try {
   const ctrlEnter = showKeys(["Ctrl", "Enter"], 1200);
   await pause(300);
   await page.keyboard.press("Control+Enter");
+  await mark("insert");
   await aura(false);
   await pause(700);
+  await mark("inserted", "#dock");
   await shot("5-inserted");
   await ctrlEnter;
   await pause(1100);
   // 5. send: the pointer clicks the send button, the capsule leaves
   const sendNow = await centre(page.locator("#send"));
   await glide(...sendNow);
+  await mark("send", "#dock");
   await page.evaluate(([px, py]) => {
     document.getElementById("pointer").classList.add("press");
     document.getElementById("send").classList.add("down");
@@ -314,8 +365,10 @@ try {
       document.querySelector("[data-stat]").animate([{ opacity: 0 }, { opacity: 1 }], { duration: 600, easing: e, fill: "forwards" });
     }, ease);
     await pause(700);
+    await mark("outcome", "#result");
     await shot("6-outcome");
     await pause(4200);
+    await mark("outcomeEnd", "#result");
     // fade the outcome away
     await page.evaluate(() => {
       document.getElementById("result").animate([{ opacity: 1 }, { opacity: 0 }], { duration: 520, easing: "cubic-bezier(0.65, 0, 0.35, 1)", fill: "forwards" });
@@ -342,8 +395,14 @@ try {
   });
   await pause(900);
   await shot("6-loop");
-  if (cdp) await cdp.send("Page.stopScreencast");
+  if (captureLoop) {
+    capturing = false;
+    await captureLoop;
+  } else if (cdp) await cdp.send("Page.stopScreencast");
 } finally {
+  // stop the screenshot loop even if the run failed, before the browser goes away
+  capturing = false;
+  if (captureLoop) await captureLoop;
   await context.close();
   server.close();
 }
@@ -354,7 +413,7 @@ if (!still) {
   console.log(`capture: ${frames.length} frames over ${((frames.at(-1).t - frames[0].t) / SLOW).toFixed(1)} s of playback; gap ms (playback) median ${Math.round(q(0.5) / SLOW)}, p90 ${Math.round(q(0.9) / SLOW)}`);
   // Resample to a fixed 50 fps ourselves (ffmpeg's concat of images snaps timestamps to 25 fps): for each
   // output tick take the newest captured frame, then encode the numbered sequence.
-  const FPS = 50;
+  const FPS = format === "mp4" ? Number(arg("fps", "24")) : 50;
   const seqDir = fs.mkdtempSync(path.join(os.tmpdir(), "sya-rec-seq-"));
   const t0 = frames[0].t;
   const total = (frames.at(-1).t - t0) / SLOW + 0.8;
@@ -365,12 +424,15 @@ if (!still) {
     fs.copyFileSync(frames[k].file, path.join(seqDir, `s${String(n).padStart(5, "0")}.jpg`));
   }
   fs.mkdirSync(path.dirname(out), { recursive: true });
-  execFileSync("ffmpeg", [
-    "-y", "-loglevel", "error", "-framerate", String(FPS), "-i", path.join(seqDir, "s%05d.jpg"),
-    "-vf", "scale=1600:-1:flags=lanczos",
-    "-c:v", "libwebp_anim", "-lossless", "0", "-quality", "90", "-compression_level", "6", "-loop", "0",
-    out,
-  ]);
+  const input = ["-y", "-loglevel", "error", "-framerate", String(FPS), "-i", path.join(seqDir, "s%05d.jpg")];
+  execFileSync("ffmpeg", format === "mp4"
+    ? [...input, "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "14", "-preset", "medium", "-g", "12", out]
+    : [...input, "-vf", "scale=1600:-1:flags=lanczos", "-c:v", "libwebp_anim", "-lossless", "0", "-quality", "90", "-compression_level", "6", "-loop", "0", out]);
+  if (format === "mp4") {
+    const t0w = frames[0].t;
+    const steps = marks.map((m) => ({ name: m.name, t: Number(((m.wall - t0w) / SLOW).toFixed(3)), box: m.box }));
+    fs.writeFileSync(out.replace(/\.mp4$/, ".json"), JSON.stringify({ stage: size, fps: FPS, steps }, null, 2));
+  }
   console.log(`${frames.length} frames → ${out} (${Math.round(fs.statSync(out).size / 1024)} KB)`);
 } else {
   console.log(`key frames → ${path.resolve(still)}`);

@@ -9,3 +9,4 @@ playwright-report/
 eval/runs/*/cache/
 promo/footage/
 promo/audio/
+promo/assets/*.mp4
