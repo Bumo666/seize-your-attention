@@ -136,6 +136,9 @@ npm run demo             # 在 http://localhost:5178 启动演示页面
 ```bash
 npm run typecheck && npm test          # 严格 TypeScript 类型检查 + 单元测试
 npm run test:e2e                       # 真实 Chromium + 本地模拟模型服务，无需密钥
+npm run test:sites                     # 可选：不登录的真实网站（Duck.ai、Gemini、Kimi、通义千问），模拟模式，从不发送
+npm run pack:ext                       # 生成 Chrome 应用商店上传包 → dist/store/
+node scripts/record-demo.mjs --lang zh # 用保存的真实回答重录介绍页动图
 npm run sya -- "your rough prompt"     # 命令行工具（需配置 SYA_BASE_URL / SYA_API_KEY / SYA_MODEL）
 node scripts/eval-elicit.ts --help     # 评测脚本帮助
 ```
@@ -153,6 +156,7 @@ seize-your-attention/
 ├── eval/              # 评测提问集、隐藏事实、运行记录与 RESULTS.md
 ├── scripts/           # 卡片与扩展构建脚本、演示服务器、eval-elicit.ts
 ├── tests/e2e/         # 基于真实 Chromium 的端到端测试
+├── tests/sites/       # 可选：真实聊天网站检查（模拟模式）
 └── docs/              # 设计文档、卡片规范、调研报告、任务简报与演示指南
 ```
 
@@ -171,9 +175,11 @@ seize-your-attention/
 
 ## 路线图
 
-- [ ] 在 ChatGPT / Claude 等真实网页端进行实测
+- [x] 留出测试集（holdout）评测（见[效果评测](#效果评测)）
+- [x] 不用登录的真实网站自动检查（`npm run test:sites`）
+- [ ] 在需要登录的网站（ChatGPT / Claude）上手动实测，清单见 [`docs/manual-test.zh-CN.md`](docs/manual-test.zh-CN.md)
+- [ ] 上架 Chrome 应用商店
 - [ ] Windows 桌面端版本
-- [ ] 留出测试集（holdout）评测
 - [ ] 面向编程 Agent 的提示词支持
 
 ## 来源与许可
@@ -182,6 +188,7 @@ seize-your-attention/
 |---|---|---|
 | poteto 的 [pstack](https://github.com/backnotprop/pstack) | MIT | 提炼要点并附上链接；完整声明见 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) |
 | Anthropic 官方提示词工程文档与技术博客 | © Anthropic | 核心思路以我们自己的语言重新表述（未逐句照搬），每张卡片均链接至原文 |
+| Rasmus Andersson 的 [Inter](https://github.com/rsms/inter) 字体 | SIL OFL 1.1 | 原样内置于面板；许可证随插件一起发布 |
 
 ## 致谢
 

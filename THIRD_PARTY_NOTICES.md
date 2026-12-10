@@ -34,3 +34,13 @@ SOFTWARE.
 Rule cards under `cards/anthropic/` paraphrase ideas from Anthropic's public prompt-engineering documentation
 and engineering blog, in our own words, with a link to the original in each card's `source.url`. No Anthropic text
 is reproduced. Anthropic's documents remain © Anthropic; they are not covered by this project's license.
+
+## Inter
+
+The panel and settings page bundle the Inter variable font (`extension/fonts/InterVariable.woff2`,
+Inter 4.1 by Rasmus Andersson, https://github.com/rsms/inter), unmodified, under the SIL Open Font
+License 1.1. The full license ships next to the font as `extension/fonts/LICENSE-Inter.txt`
+and inside every built extension (`fonts/LICENSE-Inter.txt`).
+
+Copyright (c) 2016 The Inter Project Authors. Chinese text is drawn with fonts already on the
+reader's system (for example Noto Sans SC / Source Han Sans SC); no Chinese font is bundled.

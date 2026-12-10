@@ -136,6 +136,9 @@ For a step-by-step walkthrough, see [`docs/demo-v0.1.md`](docs/demo-v0.1.md).
 ```bash
 npm run typecheck && npm test          # strict TypeScript, unit tests
 npm run test:e2e                       # real Chromium + fake model server, no key
+npm run test:sites                     # opt-in: real sites signed out (Duck.ai, Gemini, Kimi, Qwen), mock mode, never sends
+npm run pack:ext                       # Chrome Web Store zip → dist/store/
+node scripts/record-demo.mjs --lang en # re-record the README demo from a saved real reply
 npm run sya -- "your rough prompt"     # CLI (SYA_BASE_URL / SYA_API_KEY / SYA_MODEL)
 node scripts/eval-elicit.ts --help     # evaluation
 ```
@@ -153,6 +156,7 @@ seize-your-attention/
 ├── eval/              # prompts, hidden facts, runs, RESULTS.md
 ├── scripts/           # card & extension builders, demo server, eval-elicit.ts
 ├── tests/e2e/         # end-to-end tests in real Chromium
+├── tests/sites/       # opt-in checks on real chat sites (mock mode)
 └── docs/              # design, card spec, research, task briefs, demo guide
 ```
 
@@ -171,9 +175,11 @@ Defined in [`.github/workflows/ci.yml`](.github/workflows/ci.yml) (Node 26 on `u
 
 ## Roadmap
 
-- [ ] Real-site testing on ChatGPT / Claude
+- [x] Holdout evaluation (see [Evaluation](#evaluation))
+- [x] Automated checks on real sites that work signed out (`npm run test:sites`)
+- [ ] Hands-on testing on signed-in sites (ChatGPT / Claude), checklist in [`docs/manual-test.zh-CN.md`](docs/manual-test.zh-CN.md)
+- [ ] Chrome Web Store release
 - [ ] Windows desktop version
-- [ ] Holdout evaluation
 - [ ] Coding-agent prompts
 
 ## Sources and licenses
@@ -182,6 +188,7 @@ Defined in [`.github/workflows/ci.yml`](.github/workflows/ci.yml) (Node 26 on `u
 |---|---|---|
 | [pstack](https://github.com/backnotprop/pstack) by poteto | MIT | Distilled and linked; notice in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) |
 | Anthropic prompt engineering docs and engineering blog | © Anthropic | Ideas paraphrased in our own words (no copied sentences); each card links the original |
+| [Inter](https://github.com/rsms/inter) font by Rasmus Andersson | SIL OFL 1.1 | Bundled unmodified for the panel; license ships with the extension |
 
 ## Acknowledgements
 
