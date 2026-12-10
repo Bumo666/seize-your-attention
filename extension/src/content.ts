@@ -108,6 +108,8 @@ let answers: Answers = {};
 let refs: ElicitRefs | null = null;
 let closeTimer: number | null = null;
 let reposition: (() => void) | null = null;
+// Re-place the panel when it or its text box changes size (a longer preview must not grow over the box).
+let resizeWatch: ResizeObserver | null = null;
 let undo: UndoState | null = null;
 let toastTimer: number | null = null;
 let apiHost = "";
@@ -732,10 +734,17 @@ function trackPosition(target: HTMLElement | null): void {
   reposition = update;
   window.addEventListener("scroll", update, true);
   window.addEventListener("resize", update);
+  if (typeof ResizeObserver !== "undefined" && ui !== null) {
+    resizeWatch = new ResizeObserver(() => update());
+    resizeWatch.observe(ui.panel);
+    if (target !== null) resizeWatch.observe(target);
+  }
   update();
 }
 
 function stopPositionTracking(): void {
+  resizeWatch?.disconnect();
+  resizeWatch = null;
   if (reposition === null) return;
   window.removeEventListener("scroll", reposition, true);
   window.removeEventListener("resize", reposition);

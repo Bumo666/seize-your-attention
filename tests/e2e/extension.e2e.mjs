@@ -399,6 +399,17 @@ try {
     askPreview.startsWith(rough) && askPreview.includes("数据库是 MySQL。") && askPreview.includes("数据量是 十万行。"),
     askPreview,
   );
+  // the panel grew with the preview; it must have been re-placed so it still clears the box
+  await page.waitForTimeout(100);
+  const overlap = await page.evaluate(() => {
+    const panel = document.getElementById("seize-your-attention-root").shadowRoot.querySelector(".sya-panel");
+    const p = panel.getBoundingClientRect();
+    const t = document.getElementById("ta").getBoundingClientRect();
+    const where = panel.dataset.placement;
+    const ok = where === "above" ? p.bottom <= t.top + 1 : where === "below" ? p.top >= t.bottom - 1 : true;
+    return { ok, where, panelBottom: Math.round(p.bottom), panelTop: Math.round(p.top), boxTop: Math.round(t.top), boxBottom: Math.round(t.bottom) };
+  });
+  check("the panel is re-placed when it grows and still clears the box", overlap.ok, JSON.stringify(overlap));
   await page.screenshot({ path: path.join(shotDir, "17-questions-answered.png") });
 
   // C. Ctrl+Enter inserts the original plus both sentences

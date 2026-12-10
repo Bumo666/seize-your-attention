@@ -1,6 +1,13 @@
-// Records the README demo GIF: the extension on the demo page, replaying a real recorded model reply
-// (demo/recorded-reply.json) from a local fake endpoint. Needs a built extension (npm run build:ext) and ffmpeg.
-// Usage: node scripts/record-demo.mjs [out.gif]
+// Records the README demo: the built extension on demo/stage.html, replaying a real recorded model reply
+// (demo/recorded-reply.json) from a local fake endpoint. Frames come from the Chrome screencast at 2x, so
+// text stays sharp; ffmpeg turns them into an animated WebP (no GIF banding on the gradient background).
+// Needs `npm run build:ext` and ffmpeg on PATH.
+//
+// Stage and pacing follow Beauty4AI/Beauty_Col/dinggao-规范.md (one object, whitespace, aura, holds > moves).
+//
+//   node scripts/record-demo.mjs [--bg coral|white] [--out docs/img/demo.webp] [--keyframes <dir>]
+//
+// --keyframes writes six PNG key frames into <dir> instead of the animation (check before rendering).
 import { chromium } from "playwright";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -10,9 +17,17 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const outGif = path.resolve(process.argv[2] ?? path.join(root, "docs", "img", "demo.gif"));
+const arg = (name, fallback) => {
+  const i = process.argv.indexOf(`--${name}`);
+  return i > 0 ? process.argv[i + 1] : fallback;
+};
+const bg = arg("bg", "coral");
+const still = arg("keyframes", null);
+if (still) fs.mkdirSync(path.resolve(still), { recursive: true });
+const out = path.resolve(arg("out", path.join(root, "docs", "img", "demo.webp")));
 const recorded = JSON.parse(fs.readFileSync(path.join(root, "demo", "recorded-reply.json"), "utf8"));
-const demoHtml = fs.readFileSync(path.join(root, "demo", "index.html"), "utf8");
+const stageHtml = fs.readFileSync(path.join(root, "demo", "stage.html"), "utf8");
+const iconSvg = fs.readFileSync(path.join(root, "extension", "icons", "icon.svg"), "utf8");
 
 const server = http.createServer((req, res) => {
   if (req.method === "POST") {
@@ -21,12 +36,17 @@ const server = http.createServer((req, res) => {
       setTimeout(() => {
         res.writeHead(200, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ questions: recorded.questions }) } }] }));
-      }, 1400),
+      }, 1600),
     );
     return;
   }
+  if (req.url === "/icon.svg") {
+    res.writeHead(200, { "Content-Type": "image/svg+xml" });
+    res.end(iconSvg);
+    return;
+  }
   res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
-  res.end(demoHtml);
+  res.end(stageHtml);
 });
 await new Promise((r) => server.listen(0, "127.0.0.1", r));
 const base = `http://localhost:${server.address().port}`;
@@ -36,45 +56,153 @@ fs.cpSync(path.join(root, "extension", "dist"), extDir, { recursive: true });
 const manifest = JSON.parse(fs.readFileSync(path.join(extDir, "manifest.json"), "utf8"));
 manifest.host_permissions = ["http://localhost/*"];
 fs.writeFileSync(path.join(extDir, "manifest.json"), JSON.stringify(manifest));
-const videoDir = fs.mkdtempSync(path.join(os.tmpdir(), "sya-rec-video-"));
-const size = { width: 960, height: 1000 };
+
+const size = { width: 1120, height: 1240 };
 const context = await chromium.launchPersistentContext(fs.mkdtempSync(path.join(os.tmpdir(), "sya-rec-profile-")), {
   channel: "chromium",
   headless: true,
   viewport: size,
-  recordVideo: { dir: videoDir, size },
+  deviceScaleFactor: 2,
+  colorScheme: "light",
   args: [`--disable-extensions-except=${extDir}`, `--load-extension=${extDir}`],
 });
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+const frameDir = fs.mkdtempSync(path.join(os.tmpdir(), "sya-rec-frames-"));
+const frames = [];
+
 try {
   const sw = context.serviceWorkers()[0] ?? (await context.waitForEvent("serviceworker"));
-  await sw.evaluate((b) => chrome.storage.local.set({ "sya.settings": { baseUrl: b, apiKey: "demo", model: "replay", maxCards: 3, mode: "ask", mock: false } }), `${base}/v1`);
+  await sw.evaluate(
+    (b) => chrome.storage.local.set({ "sya.settings": { baseUrl: b, apiKey: "demo", model: "replay", maxCards: 3, mode: "ask", mock: false } }),
+    `${base}/v1`,
+  );
   const page = context.pages()[0] ?? (await context.newPage());
-  await page.goto(base);
+  await page.goto(`${base}/?bg=${bg}`);
+  await page.evaluate(() => document.fonts.ready);
+
+  let cdp = null;
+  if (!still) {
+    cdp = await context.newCDPSession(page);
+    cdp.on("Page.screencastFrame", async ({ data, metadata, sessionId }) => {
+      const file = path.join(frameDir, `f${String(frames.length).padStart(5, "0")}.png`);
+      fs.writeFileSync(file, Buffer.from(data, "base64"));
+      frames.push({ file, t: metadata.timestamp });
+      await cdp.send("Page.screencastFrameAck", { sessionId }).catch(() => {});
+    });
+    await cdp.send("Page.startScreencast", { format: "png", everyNthFrame: 1 });
+  }
+
+  // pointer helpers: a drawn cursor glides to each target, then a real (trusted) click lands there
+  const glide = async (x, y) => {
+    await page.evaluate(([px, py]) => {
+      // keep pointer and keycaps above the panel host, which is appended to <html> later
+      document.documentElement.append(document.getElementById("keys"), document.getElementById("pointer"));
+      document.getElementById("pointer").style.transform = `translate(${px - 3}px, ${py - 2}px)`;
+    }, [x, y]);
+    await pause(560);
+  };
+  const clickAt = async (x, y) => {
+    await glide(x, y);
+    await page.evaluate(() => document.getElementById("pointer").classList.add("press"));
+    await page.mouse.click(x, y);
+    await pause(130);
+    await page.evaluate(() => document.getElementById("pointer").classList.remove("press"));
+  };
+  const centre = async (locator) => {
+    const box = await locator.boundingBox();
+    return [box.x + box.width / 2, box.y + box.height / 2];
+  };
+  const showKeys = async (keys, holdMs) => {
+    await page.evaluate((k) => {
+      const el = document.getElementById("keys");
+      document.documentElement.append(el);
+      el.innerHTML = k.map((x) => `<kbd>${x}</kbd>`).join("");
+      el.classList.add("on");
+    }, keys);
+    await pause(holdMs);
+    await page.evaluate(() => document.getElementById("keys").classList.remove("on"));
+  };
+
+  const shot = async (name) => {
+    if (still) await page.screenshot({ path: path.join(path.resolve(still), `${name}.png`) });
+  };
+  const aura = (hot) => page.evaluate((h) => document.getElementById("aura").classList.toggle("hot", h), hot);
+  const home = [size.width / 2 + 300, size.height - 60];
+
+  // 1. type the rough prompt
   await pause(700);
-  await page.click("#prompt");
-  await page.keyboard.type(recorded.prompt, { delay: 55 });
-  await pause(600);
+  await clickAt(...(await centre(page.locator("#prompt"))));
+  await page.keyboard.type(recorded.prompt, { delay: 60 });
+  await pause(500);
+  await shot("1-typed");
+  // 2. the capsule glides down to make room, then the hotkey
+  await page.evaluate(() => document.getElementById("dock").classList.add("low"));
+  await pause(650);
+  await glide(...home);
+  const keysDone = showKeys(["Alt", "Shift", "S"], 1300);
+  await pause(250);
   await sw.evaluate(() => globalThis.__syaRunRewrite());
+  await aura(true);
+  await pause(300);
+  await shot("2-asking");
+  await keysDone;
   await page.locator(".sya-question").first().waitFor({ timeout: 10000 });
   await pause(1500);
-  const choose = async (qIndex, label) => {
-    await page.locator(".sya-question").nth(qIndex).locator(".sya-chip", { hasText: label }).first().click();
+  await shot("3-questions");
+  // 3. answer, one chip at a time; the hold after each is longer than the move
+  const chip = (q, label) => page.locator(".sya-question").nth(q).locator(".sya-chip", { hasText: label }).first();
+  for (const [q, label] of [[0, "MySQL"], [1, "排除取消订单"], [2, "按下单月份，汇总实付金额"]]) {
+    await clickAt(...(await centre(chip(q, label))));
     await pause(900);
-  };
-  await choose(0, "MySQL");
-  await choose(1, "排除取消订单");
-  await choose(2, "按下单月份，汇总实付金额");
-  await pause(1300);
+  }
+  await shot("4-answered");
+  // 4. insert
+  await glide(...home);
+  const ctrlEnter = showKeys(["Ctrl", "Enter"], 1200);
+  await pause(300);
   await page.keyboard.press("Control+Enter");
-  await pause(2600);
+  await aura(false);
+  await pause(700);
+  await shot("5-inserted");
+  await ctrlEnter;
+  await pause(2400);
+  // 5. clear for a seamless loop
+  await page.evaluate(() => { document.getElementById("prompt").style.opacity = "0"; });
+  await pause(450);
+  await page.evaluate(() => {
+    const t = document.getElementById("prompt");
+    t.value = "";
+    t.style.opacity = "1";
+    document.getElementById("pointer").style.transform = "translate(860px, 1180px)";
+    document.getElementById("dock").classList.remove("low");
+  });
+  await page.evaluate(() => document.querySelector("#seize-your-attention-root")?.shadowRoot?.querySelector(".sya-toast")?.remove());
+  await pause(1100);
+  await shot("6-loop");
+  if (cdp) await cdp.send("Page.stopScreencast");
 } finally {
   await context.close();
   server.close();
 }
-const webm = fs.readdirSync(videoDir).map((f) => path.join(videoDir, f)).find((f) => f.endsWith(".webm"));
-fs.mkdirSync(path.dirname(outGif), { recursive: true });
-execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-i", webm, "-vf",
-  "fps=12,scale=720:-1:flags=lanczos,split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4",
-  outGif]);
-console.log(`GIF written to ${outGif} (${Math.round(fs.statSync(outGif).size / 1024)} KB)`);
+
+if (!still) {
+  // concat list with each frame's real on-screen duration
+  const list = frames
+    .map((f, i) => {
+      const next = frames[i + 1]?.t ?? f.t + 0.8;
+      return `file '${f.file.replace(/\\/g, "/")}'\nduration ${Math.max(0.02, next - f.t).toFixed(3)}`;
+    })
+    .join("\n");
+  const listFile = path.join(frameDir, "list.txt");
+  fs.writeFileSync(listFile, `${list}\nfile '${frames.at(-1).file.replace(/\\/g, "/")}'\n`);
+  fs.mkdirSync(path.dirname(out), { recursive: true });
+  execFileSync("ffmpeg", [
+    "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", listFile,
+    "-vf", "fps=20,scale=1120:-1:flags=lanczos",
+    "-c:v", "libwebp_anim", "-lossless", "0", "-quality", "82", "-compression_level", "6", "-loop", "0",
+    out,
+  ]);
+  console.log(`${frames.length} frames → ${out} (${Math.round(fs.statSync(out).size / 1024)} KB)`);
+} else {
+  console.log(`key frames → ${path.resolve(still)}`);
+}
