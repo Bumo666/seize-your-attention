@@ -283,6 +283,85 @@ describe("elicit", () => {
   });
 });
 
+describe("elicit collapse guard", () => {
+  const good = JSON.stringify({
+    readings: ["一位工程师"],
+    candidates: [],
+    questions: [{ card_id: null, question: "用什么数据库？", options: ["MySQL"], sentence: "数据库是 {answer}。" }],
+  });
+  const sequence = (...replies: string[]): { chat: ChatFn; users: string[] } => {
+    const users: string[] = [];
+    const chat: ChatFn = async (_c, _s, user) => {
+      users.push(user);
+      return replies[Math.min(users.length - 1, replies.length - 1)] as string;
+    };
+    return { chat, users };
+  };
+
+  it("retries once without cards when readings hold a non-string and nothing is asked", async () => {
+    const broken = JSON.stringify({ readings: [{ question: "?" }], candidates: [], questions: [] });
+    const { chat, users } = sequence(broken, good);
+    const result = await elicit(prompt, cards, config, { chat });
+    expect(users).toHaveLength(2);
+    expect(users[0]).toContain("fixture.coding");
+    expect(users[1]).toContain("Expert intake checklist:\n(none)");
+    expect(result.fallback).toBe("no-cards");
+    expect(result.questions.map((q) => q.question)).toEqual(["用什么数据库？"]);
+    expect(result.selectedCards).toEqual([]);
+  });
+
+  it("retries when the reply is not JSON, and keeps the first error if the retry fails too", async () => {
+    const { chat, users } = sequence("not json at all");
+    const result = await elicit(prompt, cards, config, { chat });
+    expect(users).toHaveLength(2);
+    expect(result.fallback).toBeUndefined();
+    expect(result.error).toMatch(/not valid JSON/i);
+    expect(result.selectedCards).toEqual(["fixture.coding", "fixture.research"]);
+  });
+
+  it("retries when every question the model wrote is invalid", async () => {
+    const invalid = JSON.stringify({ questions: [{ question: "" }, { nope: 1 }] });
+    const { chat, users } = sequence(invalid, good);
+    const result = await elicit(prompt, cards, config, { chat });
+    expect(users).toHaveLength(2);
+    expect(result.fallback).toBe("no-cards");
+  });
+
+  it("does not retry a deliberate clear verdict", async () => {
+    const clear = JSON.stringify({
+      readings: ["一位工程师"],
+      candidates: [{ question: "版本？", default_likely: true }],
+      questions: [],
+    });
+    const { chat, users } = sequence(clear);
+    const result = await elicit(prompt, cards, config, { chat });
+    expect(users).toHaveLength(1);
+    expect(result.clear).toBe(true);
+    expect(result.error).toBeUndefined();
+  });
+
+  it("does not retry when there were no cards, when disabled, or after abort", async () => {
+    const broken = JSON.stringify({ readings: [{}], questions: [] });
+    const none = sequence(broken, good);
+    await elicit(prompt, [], config, { chat: none.chat });
+    expect(none.users).toHaveLength(1);
+
+    const off = sequence(broken, good);
+    await elicit(prompt, cards, config, { chat: off.chat, fallbackWithoutCards: false });
+    expect(off.users).toHaveLength(1);
+
+    const controller = new AbortController();
+    const aborted = sequence(broken, good);
+    const chat: ChatFn = async (c, s, u, signal) => {
+      const reply = await aborted.chat(c, s, u, signal);
+      controller.abort();
+      return reply;
+    };
+    await elicit(prompt, cards, config, { chat, signal: controller.signal });
+    expect(aborted.users).toHaveLength(1);
+  });
+});
+
 describe("elicit key aliases", () => {
   it("accepts a final question written with the short q key", async () => {
     const reply = JSON.stringify({ candidates: [], questions: [{ id: "q1", card_id: null, q: "用的什么数据库？", options: ["MySQL"], sentence: "数据库是 {answer}。" }] });

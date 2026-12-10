@@ -182,3 +182,7 @@ Questions: B 2.17/prompt, answerable 70.8%, key-fact hit 37.8%. 9/10 trivial pro
 - **Asking works.** B beats A on both judges, with the CI lower bound at or above 50% and the noise floor at 45–48%. B vs A′, both answered in the same run, gives the same picture (67–68%). These are the résumé numbers.
 - **Cards do not add measurable value over model-only asking.** B vs C is 55% and 48%, with CIs centred on a tie. The dev hint (61–64%) did not replicate. The README says so explicitly, and the cards are kept for traceability (each question cites its checklist item), not as a quality claim.
 - Next research question, if any: whether cards help on weaker elicitor models, or for the coding-agent prompts planned in step (2).
+
+## 2026-12-10 · after the holdout: collapse guard (not a new score)
+
+Post-holdout analysis ([analysis-2026-12-10-cards.md](analysis-2026-12-10-cards.md)) traced part of the tie to *collapse*: the card-guided call sometimes breaks its output format and asks nothing (9/90 calls vs 2/90 without cards), and every such prompt lost. `elicit` now retries once without cards when that happens. On a fresh elicitor-only pass over the 60 non-trivial prompts it fired once and rescued that prompt. The holdout numbers above are **not** updated: the holdout has been looked at now, so any new B-vs-C claim needs new prompts.

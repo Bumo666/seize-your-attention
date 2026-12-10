@@ -20,12 +20,16 @@ export interface ElicitResult {
   skipped?: "trivial";
   error?: string;
   debug?: ElicitDebug;
+  /** Set when the card-guided reply was unusable and the questions come from a retry without cards. */
+  fallback?: "no-cards";
 }
 
 export interface ElicitOptions {
   chat?: ChatFn;
   /** How many candidate cards to show the model (default 10). */
   candidates?: number;
+  /** Retry once without cards when the card-guided reply is unusable (default true). */
+  fallbackWithoutCards?: boolean;
   /** How many questions to keep at most (default 3). */
   maxQuestions?: number;
   signal?: AbortSignal;
@@ -142,29 +146,51 @@ export async function elicit(
   });
 
   const chatFn = opts.chat ?? defaultChat;
-  const raw = await chatFn(
-    config,
-    buildElicitSystemPrompt(maxQuestions),
-    buildElicitUserMessage(text, selected),
-    opts.signal,
-  );
+  const ask = async (items: IntakeCard[]): Promise<ElicitResult & { degenerate: boolean }> => {
+    const ids = items.map((card) => card.id);
+    const raw = await chatFn(
+      config,
+      buildElicitSystemPrompt(maxQuestions),
+      buildElicitUserMessage(text, items),
+      opts.signal,
+    );
+    const reply = parseReply(raw);
+    if (!reply.ok) return { ...fail(reply.error), selectedCards: ids, degenerate: true };
 
-  const reply = parseReply(raw);
-  if (!reply.ok) return fail(reply.error);
-
-  const value = reply.value as { questions?: unknown; readings?: unknown; candidates?: unknown };
-  const debug = parseDebug(value);
-  const entries = value.questions;
-  if (!Array.isArray(entries)) return fail("Model reply is missing a questions array", debug);
-
-  const questions = normalizeQuestions(entries, new Set(selectedCards), maxQuestions);
-  return {
-    clear: questions.length === 0,
-    questions,
-    types,
-    selectedCards,
-    ...(debug === undefined ? {} : { debug }),
+    const value = reply.value as { questions?: unknown; readings?: unknown; candidates?: unknown };
+    const debug = parseDebug(value);
+    const entries = value.questions;
+    if (!Array.isArray(entries)) {
+      return { ...fail("Model reply is missing a questions array", debug), selectedCards: ids, degenerate: true };
+    }
+    const questions = normalizeQuestions(entries, new Set(ids), maxQuestions);
+    return {
+      clear: questions.length === 0,
+      questions,
+      types,
+      selectedCards: ids,
+      ...(debug === undefined ? {} : { debug }),
+      degenerate: questions.length === 0 && (entries.length > 0 || malformedDebug(value)),
+    };
   };
+
+  const { degenerate, ...first } = await ask(selected);
+  // Collapse guard. With the card list in context the model sometimes breaks its own format
+  // (a candidate object inside "readings", every question invalid) and asks nothing: 9 of 90
+  // card-guided calls vs 2 of 90 without cards in the 2026-12-09 evals, and each one lost to
+  // asking. One retry without the cards, only when that happens, recovers those prompts.
+  if (!degenerate || selected.length === 0 || opts.fallbackWithoutCards === false || opts.signal?.aborted) {
+    return first;
+  }
+  const { degenerate: stillBroken, ...retry } = await ask([]);
+  if (stillBroken) return first;
+  return { ...retry, fallback: "no-cards" };
+}
+
+// Readings must be plain strings; an object in there (seen: a whole candidate) means the model
+// lost the format. An empty candidates list alone is a legitimate "nothing to ask".
+function malformedDebug(value: { readings?: unknown }): boolean {
+  return Array.isArray(value.readings) && value.readings.some((reading) => typeof reading !== "string");
 }
 
 // The keyword classifier is right only about half the time (28/60 on the eval set), so elicit mode hands the
