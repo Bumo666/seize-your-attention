@@ -28,6 +28,7 @@ UNIT = 9.8  # output px per unit: the hook and stem span about 52 % of the frame
 ANCHOR = (63, 65.5)  # this unit point sits at (50 %, 52 %) of the frame
 WIDTH = {"thin": 26, "mid": 60, "thick": 110}  # stroke width in output px
 LIGHT, DARK = (200, 200, 200), (60, 60, 60)
+ZOOM_LIMIT = 1.10  # up to 10 % short: zoom in a little
 PAD_LIMIT = 1.25  # up to 25 % short at an edge is filled by extending the edge pixels (blurred); beyond that the image is zoomed
 
 
@@ -112,7 +113,11 @@ def align(path, out_dir, tier, nudge=(0, 0, 1)):
     # keep the frame covered: zoom more if needed (the curve then ends up a little larger than the guide)
     need = max(gx / (sx * k), (OUT_W - gx) / ((im.width - sx) * k), gy / (sy * k), (OUT_H - gy) / ((im.height - sy) * k))
     warn = ""
-    if need > PAD_LIMIT:
+    if 1.0001 < need <= ZOOM_LIMIT:  # a few per cent bigger is invisible; better than a smeared edge
+        warn = f"  (zoomed {need:.3f}x more to keep the frame filled)"
+        k *= need
+        need = 1.0
+    elif need > PAD_LIMIT:
         warn = f"  (zoomed {need:.3f}x more to keep the frame filled: the subject is now {need:.0%} of the guide size)"
         k *= need
     big = im.resize((round(im.width * k), round(im.height * k)), Image.LANCZOS)
