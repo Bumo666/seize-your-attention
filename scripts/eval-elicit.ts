@@ -344,7 +344,7 @@ main().catch((error: unknown) => {
   process.exit(1);
 });
 
-// The shawn relay allows ~10 requests per minute per key. Serialise calls to judge 2, space them by
+// The second judge's relay allows ~10 requests per minute per key. Serialise calls to judge 2, space them by
 // 60 s / SYA_JUDGE_RPM (default 8), and wait out an HTTP 429 instead of burning retry attempts.
 function throttledFor(judge: { baseUrl: string; model: string }, inner: typeof chat): typeof chat {
   const rpm = Number(process.env.SYA_JUDGE_RPM ?? "8") || 8;

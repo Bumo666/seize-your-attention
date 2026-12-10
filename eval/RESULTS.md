@@ -67,7 +67,7 @@ judge is unlikely to reverse it, but it must be confirmed.
 
 Owner decision (2026-12-08): pivot in two steps — (1) the extension asks for the missing information the person
 knows but did not write ("elicit"), with cards deciding *what to ask*; (2) later, bring the cards to coding-agent
-prompts where they can act. Second judge: owner's shawn relay.
+prompts where they can act. Second judge: a second OpenAI-compatible relay.
 
 Note: the raw `results.jsonl` of `dev-v1-rerun` was lost when the temporary worktree was removed before copying
 (Claude's mistake). The numbers above were read from its `summary.md` before removal. To reproduce: check out

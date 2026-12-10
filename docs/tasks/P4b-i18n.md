@@ -18,5 +18,5 @@ Problems:
 3. Add unit tests in `tests/editable.test.ts` asserting: zh panel strings contain no ASCII letters except the host,
    model or product name; every key in the zh table exists in the en table and vice versa.
 
-Check: run `E:/AI_Agent/SeizeYourAttention/tools/qtests.cmd` and `E:/AI_Agent/SeizeYourAttention/tools/qe2e.cmd`;
+Check: run `tools/qtests.cmd` and `tools/qe2e.cmd`;
 both must pass (update e2e text expectations only if they assert the exact old English strings). Report files changed.

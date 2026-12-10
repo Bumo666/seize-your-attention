@@ -55,7 +55,7 @@ which change what a good answer looks like.
 - **Simulated person**: sees the original, the hidden facts and one question; answers ONLY from the hidden facts
   (pick an option or write a short answer); if the facts don't cover it, skips. Temperature 0.
 - **Worker** (Step-5) answers each final prompt.
-- **Judges**: Step-5 and gpt-6.2-sol (shawn relay), each sees original + hidden facts ("the person's real situation")
+- **Judges**: Step-5 and gpt-6.2-sol (a second OpenAI-compatible relay), each sees original + hidden facts ("the person's real situation")
   and two anonymous answers in both orders: which better serves this person in their real situation?
 - **Metrics**: B vs A, B vs C, D vs B win rates (ties half, bootstrap CI, per judge + agreement); share of the
   A→O gap that B closes; questions per prompt; **answerable rate** (questions the hidden facts could answer);
