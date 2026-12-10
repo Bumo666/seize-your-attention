@@ -298,6 +298,8 @@ export function resolveElicitModels(env: Record<string, string | undefined>): El
         baseUrl: envValue(env, "SYA_JUDGE_BASE_URL") ?? worker.baseUrl,
         apiKey: envValue(env, "SYA_JUDGE_API_KEY") ?? worker.apiKey,
         model: judgeModel as string,
+        // relays for judge 2 can be slow; not part of the cache key, so changing it keeps cached verdicts
+        timeoutMs: Number(envValue(env, "SYA_JUDGE_TIMEOUT_MS") ?? "90000") || 90000,
         ...withEffort(envValue(env, "SYA_JUDGE_REASONING_EFFORT", "SYA_REASONING_EFFORT")),
       }
     : { ...judge1 };

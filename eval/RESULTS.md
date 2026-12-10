@@ -138,3 +138,27 @@ Two problems found after the run (so these numbers are **not** final):
    accepted). B was under-counted.
 
 → `elicit-v2c`: fresh run, no cache reuse, all variants answered in the same run, plus B vs A′.
+
+## 2026-12-09 · elicit-v2c (dev) — fresh run, all variants answered together
+
+Same prompt and cards as elicit-v2 plus the `q`/`draft` alias fix (36dd6aa). Nothing reused from older caches;
+A, A′, B, C and O were all answered in this run. Ablation D off.
+
+| Comparison | Judge 1 (Step-5) | Judge 2 (gpt-6.2-sol) |
+|---|---|---|
+| B vs A | 16/8/5, 69.0% [53.4, 82.8] | 15/8/6, 65.5% [50.0, 79.3] |
+| B vs A′ (same-run answers) | 16/8/5, 69.0% [53.4, 82.8] | 14/9/5, 66.1% [51.8, 78.6] |
+| B (intake cards) vs C (no cards) | 60.7% [44.6, 75.0] | 64.0% [46.0, 80.0] |
+| A′ vs A (noise floor) | 50.0% [33.9, 64.3] | 55.8% [36.5, 73.1] |
+| O vs A (oracle ceiling) | 100% | 95.8% |
+| Gap closed (non-identical pairs) | 47.8% | 42.7% |
+
+Questions: B 2.13/prompt, answerable 73.4%, key-fact hit 38.9%. 9/10 trivial prompts got zero questions.
+Latency median 7.1 s, p90 9.2 s. Judges agree on 87% of B vs A pairs.
+12 failed calls (judge 2 mostly timed out at 30 s on a slow relay); judge-2 timeout raised to 90 s for later runs.
+
+### Conclusion (Claude)
+- With a clean baseline the gain is smaller than v2 showed (74–75% → 66–69%), which confirms part of v2 was drift.
+  It is still clearly above the noise floor (50–56%) and both judges agree; the CI lower bound touches 50% for judge 2.
+- Intake cards help but the B-vs-C CIs include 50%: on dev alone "cards beat no cards" is suggestive, not proven.
+- Config frozen here. Next: one holdout run with the same config (`--set holdout`); that is the number to quote.

@@ -45,7 +45,8 @@ Env (keys are never printed):
              (each falls back to the matching SYA_ variable)
   person:    the worker model (temperature 0)
   judge 1:   the worker model (self-grading)
-  judge 2:   SYA_JUDGE_BASE_URL, SYA_JUDGE_API_KEY, SYA_JUDGE_MODEL, SYA_JUDGE_REASONING_EFFORT
+  judge 2:   SYA_JUDGE_BASE_URL, SYA_JUDGE_API_KEY, SYA_JUDGE_MODEL, SYA_JUDGE_REASONING_EFFORT,
+             SYA_JUDGE_TIMEOUT_MS (default 90000), SYA_JUDGE_RPM (default 8)
              (only when SYA_JUDGE_MODEL is set; otherwise falls back to judge 1)`;
 
 function message(error: unknown): string {
