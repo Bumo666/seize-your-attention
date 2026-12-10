@@ -36,7 +36,7 @@ const server = http.createServer((req, res) => {
       setTimeout(() => {
         res.writeHead(200, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ questions: recorded.questions }) } }] }));
-      }, 1600),
+      }, 1600 * SLOW),
     );
     return;
   }
@@ -66,7 +66,11 @@ const context = await chromium.launchPersistentContext(fs.mkdtempSync(path.join(
   colorScheme: "light",
   args: [`--disable-extensions-except=${extDir}`, `--load-extension=${extDir}`],
 });
-const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+// Slow-motion capture: page animations run at 1/SLOW speed (CDP Animation.setPlaybackRate) and every script
+// pause is stretched by SLOW, so the screencast catches ~SLOW× more frames per real second; the encoder then
+// divides each frame's duration by SLOW. Result: a smooth 50 fps animation at normal speed.
+const SLOW = still ? 1 : 8;
+const pause = (ms) => new Promise((r) => setTimeout(r, ms * SLOW));
 const frameDir = fs.mkdtempSync(path.join(os.tmpdir(), "sya-rec-frames-"));
 const frames = [];
 
@@ -84,12 +88,14 @@ try {
   if (!still) {
     cdp = await context.newCDPSession(page);
     cdp.on("Page.screencastFrame", async ({ data, metadata, sessionId }) => {
-      const file = path.join(frameDir, `f${String(frames.length).padStart(5, "0")}.png`);
+      const file = path.join(frameDir, `f${String(frames.length).padStart(5, "0")}.jpg`);
       fs.writeFileSync(file, Buffer.from(data, "base64"));
       frames.push({ file, t: metadata.timestamp });
       await cdp.send("Page.screencastFrameAck", { sessionId }).catch(() => {});
     });
-    await cdp.send("Page.startScreencast", { format: "png", everyNthFrame: 1 });
+    await cdp.send("Animation.enable");
+    await cdp.send("Animation.setPlaybackRate", { playbackRate: 1 / SLOW });
+    await cdp.send("Page.startScreencast", { format: "jpeg", quality: 92, everyNthFrame: 1 });
   }
 
   // pointer helpers: a drawn cursor glides to each target, then a real (trusted) click lands there
@@ -132,7 +138,7 @@ try {
   // 1. type the rough prompt
   await pause(700);
   await clickAt(...(await centre(page.locator("#prompt"))));
-  await page.keyboard.type(recorded.prompt, { delay: 60 });
+  await page.keyboard.type(recorded.prompt, { delay: 60 * SLOW });
   await pause(500);
   await shot("1-typed");
   // 2. the capsule glides down to make room, then the hotkey
@@ -146,7 +152,7 @@ try {
   await pause(300);
   await shot("2-asking");
   await keysDone;
-  await page.locator(".sya-question").first().waitFor({ timeout: 10000 });
+  await page.locator(".sya-question").first().waitFor({ timeout: 40000 });
   await pause(1500);
   await shot("3-questions");
   // 3. answer, one chip at a time; the hold after each is longer than the move
@@ -186,19 +192,25 @@ try {
 }
 
 if (!still) {
-  // concat list with each frame's real on-screen duration
-  const list = frames
-    .map((f, i) => {
-      const next = frames[i + 1]?.t ?? f.t + 0.8;
-      return `file '${f.file.replace(/\\/g, "/")}'\nduration ${Math.max(0.02, next - f.t).toFixed(3)}`;
-    })
-    .join("\n");
-  const listFile = path.join(frameDir, "list.txt");
-  fs.writeFileSync(listFile, `${list}\nfile '${frames.at(-1).file.replace(/\\/g, "/")}'\n`);
+  const gaps = frames.slice(1).map((f, i) => (f.t - frames[i].t) * 1000).sort((a, b) => a - b);
+  const q = (x) => Math.round(gaps[Math.floor(gaps.length * x)]);
+  console.log(`capture: ${frames.length} frames over ${((frames.at(-1).t - frames[0].t) / SLOW).toFixed(1)} s of playback; gap ms (playback) median ${Math.round(q(0.5) / SLOW)}, p90 ${Math.round(q(0.9) / SLOW)}`);
+  // Resample to a fixed 50 fps ourselves (ffmpeg's concat of images snaps timestamps to 25 fps): for each
+  // output tick take the newest captured frame, then encode the numbered sequence.
+  const FPS = 50;
+  const seqDir = fs.mkdtempSync(path.join(os.tmpdir(), "sya-rec-seq-"));
+  const t0 = frames[0].t;
+  const total = (frames.at(-1).t - t0) / SLOW + 0.8;
+  let k = 0;
+  for (let n = 0; n < Math.ceil(total * FPS); n++) {
+    const at = t0 + (n / FPS) * SLOW;
+    while (k + 1 < frames.length && frames[k + 1].t <= at) k++;
+    fs.copyFileSync(frames[k].file, path.join(seqDir, `s${String(n).padStart(5, "0")}.jpg`));
+  }
   fs.mkdirSync(path.dirname(out), { recursive: true });
   execFileSync("ffmpeg", [
-    "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", listFile,
-    "-vf", "fps=20,scale=1120:-1:flags=lanczos",
+    "-y", "-loglevel", "error", "-framerate", String(FPS), "-i", path.join(seqDir, "s%05d.jpg"),
+    "-vf", "scale=1120:-1:flags=lanczos",
     "-c:v", "libwebp_anim", "-lossless", "0", "-quality", "82", "-compression_level", "6", "-loop", "0",
     out,
   ]);
