@@ -309,7 +309,7 @@
       Object.assign(box.style, { display: "block", width: `${w * z}px`, height: `${h * z}px`, left: `${960 - (w * z) / 2}px`, top: `${(k.cy ?? 560) - (h * z) / 2}px` });
       v.style.transform = `translate(${-x * z}px, ${-y * z}px) scale(${z})`;
       v.style.filter = k.grade ?? "sepia(0.05) contrast(1.03)";
-      await seek(v, k.t0 + (t - k.from));
+      await seek(v, Math.min(k.t0 + (t - k.from), k.hold ?? Infinity)); // hold: freeze on a source frame
     } else box.style.display = "none";
     // the answer on paper, its key lines marked one by one
     const isSql = k.type === "sql";

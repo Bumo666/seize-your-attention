@@ -662,99 +662,103 @@
       "type": "clip",
       "from": 11.0,
       "to": 12.5,
-      "src": "/assets/demo-hi.zh.mp4",
-      "t0": 2.65,
-      "crop": [
-        1080,
-        1020,
-        1680,
-        210
-      ],
-      "w": 1268,
-      "cy": 580,
+      "src": "/footage/real/clean/with-plugin-fullscreen.clean.mp4",
       "head": {
         "zh": "只说了一半。",
         "en": "Half a thought."
-      }
+      },
+      "t0": 1.9,
+      "hold": 3.6,
+      "crop": [
+        505,
+        500,
+        980,
+        80
+      ],
+      "w": 1268,
+      "cy": 580
     },
     {
       "type": "clip",
       "from": 12.5,
       "to": 13.5,
-      "src": "/assets/demo-hi.zh.mp4",
-      "t0": 8.64,
+      "src": "/footage/real/clean/with-plugin-fullscreen.clean.mp4",
+      "t0": 23.45,
       "crop": [
-        1166,
-        280,
-        1248,
-        345
+        530,
+        112,
+        620,
+        165
       ],
-      "w": 1240,
-      "cy": 590
+      "w": 1100,
+      "cy": 580
     },
     {
       "type": "clip",
       "from": 13.5,
       "to": 14.5,
-      "src": "/assets/demo-hi.zh.mp4",
-      "t0": 10.52,
+      "src": "/footage/real/clean/with-plugin-fullscreen.clean.mp4",
+      "t0": 31.749999999999996,
       "crop": [
-        1166,
+        530,
+        270,
         620,
-        1248,
-        415
+        165
       ],
-      "w": 1240,
-      "cy": 560
+      "w": 1100,
+      "cy": 580
     },
     {
       "type": "clip",
       "from": 14.5,
       "to": 15.5,
-      "src": "/assets/demo-hi.zh.mp4",
-      "t0": 12.1,
+      "src": "/footage/real/clean/with-plugin-fullscreen.clean.mp4",
+      "t0": 46.02,
       "crop": [
-        1166,
-        1028,
-        1248,
-        415
+        530,
+        167,
+        620,
+        200
       ],
-      "w": 1240,
-      "cy": 560
+      "w": 1100,
+      "cy": 580
     },
     {
       "type": "clip",
       "from": 15.5,
-      "to": 16.5,
-      "src": "/assets/demo-hi.zh.mp4",
-      "t0": 13.86,
+      "to": 16.0,
+      "src": "/footage/real/clean/with-plugin-fullscreen.clean.mp4",
+      "t0": 58.4,
       "crop": [
-        1166,
-        1440,
-        1248,
-        260
+        505,
+        500,
+        980,
+        80
       ],
-      "w": 1240,
-      "cy": 560
+      "w": 1268,
+      "cy": 580,
+      "hold": 58.95
     },
     {
       "type": "clip",
-      "from": 16.5,
+      "from": 16.0,
       "to": 18.5,
-      "src": "/assets/demo-hi.zh.mp4",
-      "t0": 15.26,
-      "crop": [
-        1080,
-        1580,
-        1680,
-        310
-      ],
-      "w": 1344,
-      "cy": 580,
+      "src": "/footage/real/clean/with-plugin-fullscreen.clean.mp4",
       "head": {
         "zh": "补回原话。",
         "en": "Your answers, in your words."
-      }
+      },
+      "t0": 60.05,
+      "hold": 61.3,
+      "crop": [
+        505,
+        455,
+        980,
+        170
+      ],
+      "w": 1268,
+      "cy": 580,
+      "note": "hard cut on the 16.0 beat from the half prompt to the filled one (the box re-wraps between 59.0 and 59.93, never shown)"
     },
     {
       "type": "sql",
@@ -765,16 +769,16 @@
         "zh": "同一个 AI，答得更准。",
         "en": "Same AI. A sharper answer."
       },
-      "label": "<b>●</b> 补充后再发 · 同一个 AI 的真实回答",
+      "label": "<b>●</b> 补充后再发 · 录屏中的真实回答",
       "lines": [
         "SELECT",
-        "    DATE_FORMAT(order_date, '%Y-%m') AS order_month,",
+        "    DATE_FORMAT(order_time, '%Y-%m') AS order_month,",
         "    region,",
-        "    SUM(paid_amount) AS total_sales",
+        "    SUM(actual_paid_amount) AS total_sales",
         "FROM orders",
-        "WHERE status <> 'cancelled'",
+        "WHERE order_status <> '已取消'",
         "GROUP BY",
-        "    DATE_FORMAT(order_date, '%Y-%m'),",
+        "    DATE_FORMAT(order_time, '%Y-%m'),",
         "    region",
         "ORDER BY",
         "    order_month,",
@@ -782,33 +786,34 @@
       ],
       "hits": [
         {
-          "match": "DATE_FORMAT",
+          "match": "actual_paid_amount",
           "at": 19.0
         },
         {
-          "match": "cancelled",
+          "match": "DATE_FORMAT(order_time, '%Y-%m') AS",
           "at": 19.5
         },
         {
-          "match": "paid_amount",
+          "match": "已取消",
           "at": 20.0
         }
       ],
       "checks": [
         {
-          "text": "只写 MySQL 一种",
+          "text": "实付金额，不扣退款",
           "at": 19.0
         },
         {
-          "text": "排除已取消的订单",
+          "text": "按下单时间归月",
           "at": 19.5
         },
         {
-          "text": "汇总的是实付金额",
+          "text": "排除已取消的订单",
           "at": 20.0
         }
       ],
-      "stat": "留出集 30 题 · 两位 AI 裁判 · 补充后胜率 <strong>70%</strong> / <strong>63%</strong>"
+      "stat": "留出集 30 题 · 两位 AI 裁判 · 补充后胜率 <strong>70%</strong> / <strong>63%</strong>",
+      "note": "lines copied from the owner's ChatGPT recording (with-plugin-fullscreen, ~70 s)"
     },
     {
       "type": "axis",
@@ -851,14 +856,14 @@
       0.45
     ],
     [
-      "ui",
-      16.0,
-      0.4
-    ],
-    [
       "chime",
       25.0,
       0.35
+    ],
+    [
+      "ui",
+      16.0,
+      0.4
     ]
   ]
 }

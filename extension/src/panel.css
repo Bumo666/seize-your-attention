@@ -32,6 +32,7 @@
   --sya-control: rgba(16, 15, 15, 0.05);
   --sya-control-hover: rgba(16, 15, 15, 0.09);
   --sya-panel-bg: var(--sya-bg);
+  --sya-footer-bg: rgba(246, 244, 236, 0.96);
   --sya-edge: rgba(16, 15, 15, 0.08);
   --sya-sheen: rgba(255, 255, 255, 0.9);
   --sya-shadow: 0 1px 2px rgba(16, 15, 15, 0.06), 0 28px 64px -18px rgba(16, 15, 15, 0.35);
@@ -62,6 +63,7 @@
   --sya-control: rgba(255, 255, 255, 0.06);
   --sya-control-hover: rgba(255, 255, 255, 0.11);
   --sya-panel-bg: var(--sya-bg);
+  --sya-footer-bg: rgba(29, 28, 26, 0.96);
   --sya-edge: rgba(255, 255, 255, 0.1);
   --sya-sheen: rgba(255, 255, 255, 0.14);
   --sya-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.6), 0 32px 80px -20px rgba(0, 0, 0, 0.85);
@@ -381,7 +383,8 @@
   bottom: -12px;
   margin: 12px -16px -12px;
   padding: 10px 16px 12px;
-  background: var(--sya-panel-bg);
+  /* nearly solid: text scrolling under the buttons must not show through them */
+  background: var(--sya-footer-bg);
   -webkit-backdrop-filter: var(--sya-blur, none);
   backdrop-filter: var(--sya-blur, none);
 }
