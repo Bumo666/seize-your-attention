@@ -3,7 +3,7 @@
 // text stays sharp; ffmpeg turns them into an animated WebP (no GIF banding on the gradient background).
 // Needs `npm run build:ext` and ffmpeg on PATH.
 //
-// Stage and pacing follow Beauty4AI/Beauty_Col/dinggao-规范.md (one object, whitespace, aura, holds > moves).
+// Stage and pacing follow Beauty4AI/动效/dinggao-规范.md (one object, whitespace, aura, holds > moves).
 //
 //   node scripts/record-demo.mjs [--bg coral|white] [--out docs/img/demo.webp] [--keyframes <dir>]
 //
