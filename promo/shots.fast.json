@@ -1,18 +1,24 @@
 {
-  "_note": "28 s fast cut (docs/promo/storyboard.zh-CN.md, '28 秒快剪版'). 120 BPM grid: N01-N03 1.0 s, N04-N13 0.5 s, hard cuts; clips promo/footage/fast/<id>.mp4 made from locked first frames (all subjects trace the same question mark), the fog window reuses promo/footage/S8.mp4. The recorded demo is re-timed by demo.remap ([marker, offset s, film s] anchors). 'mark.outline' = opacity of our faint question-mark outline over the first and last nature shot. 'words' = the phrase over the nature shots. 'music' drives scripts/mix-promo.mjs. 'light' marks bright shots: the phrase over them is set dark.",
+  "_note": "28 s fast cut, cut to the score's note onsets (scripts/score-promo.py, variant B), hard cuts only. 0-4 s: one shot per motif note (0.5-0.75 s); 4-6 s: 0.5 s; 6-8 s: the sixteenth-note run, one shot per note (0.125 s = 3 frames), cycling all 13; the last one freezes (shot.freeze) and cuts to the name over black (title) as the music holds its breath; the demo then cuts in. Lanes: N01/N08 Blender (scripts/blender_shots.py), N04 code animation (scripts/draw_n04.py), the rest AI video from calibrated first frames. 'words' sit above the arc's top and step up one size on every cut (wordSize). 'mark.base' places the faint guide outline exactly on the calibration guide. push 0: the camera never moves.",
   "fps": 24,
   "size": [
     1920,
     1080
   ],
   "footageDir": "fast",
-  "push": 0.03,
+  "push": 0,
   "grade": "saturate(0.96) contrast(1.10) brightness(0.94)",
   "mark": {
     "outline": [
-      0.35,
-      0.85
-    ]
+      0.3,
+      0.7
+    ],
+    "base": {
+      "x": 9.8,
+      "y": 16.9,
+      "scale": 1.96
+    },
+    "dot": false
   },
   "tagline": {
     "zh": "先问一句，再让 AI 动手",
@@ -21,10 +27,10 @@
   "shots": [
     {
       "id": "N01",
-      "start": 0.0,
-      "end": 1.0,
+      "start": 0,
+      "end": 0.75,
       "kind": "footage",
-      "label": "寒枝孤柿",
+      "label": "烧红锻铁钩（Blender）",
       "tone": [
         "#8d9196",
         "#e6e7e6"
@@ -34,15 +40,15 @@
         "x": 0,
         "y": 0,
         "rotate": 0,
-        "start": 0.3
+        "start": 0.2
       }
     },
     {
       "id": "N02",
-      "start": 1.0,
-      "end": 2.0,
+      "start": 0.75,
+      "end": 1.5,
       "kind": "footage",
-      "label": "暮色防波堤+灯塔",
+      "label": "极光",
       "tone": [
         "#0c1230",
         "#2c3c6a"
@@ -57,10 +63,10 @@
     },
     {
       "id": "N03",
-      "start": 2.0,
-      "end": 3.0,
+      "start": 1.5,
+      "end": 2.0,
       "kind": "footage",
-      "label": "熔融琥珀玻璃",
+      "label": "火烈鸟",
       "tone": [
         "#0b0806",
         "#7a3b10"
@@ -76,10 +82,10 @@
     },
     {
       "id": "N04",
-      "start": 3.0,
-      "end": 3.5,
+      "start": 2.0,
+      "end": 2.75,
       "kind": "footage",
-      "label": "雪原冰河+橙色温泉",
+      "label": "琴头工程图（代码）",
       "tone": [
         "#a9c3d4",
         "#f4f7f8"
@@ -89,16 +95,16 @@
         "x": 0,
         "y": 0,
         "rotate": 0,
-        "start": 0.3
+        "start": 0.25
       },
       "light": true
     },
     {
       "id": "N05",
-      "start": 3.5,
-      "end": 4.0,
+      "start": 2.75,
+      "end": 3.5,
       "kind": "footage",
-      "label": "大提琴琴头蜗旋",
+      "label": "黄昏的河",
       "tone": [
         "#1d120c",
         "#6b3a22"
@@ -113,10 +119,10 @@
     },
     {
       "id": "N06",
-      "start": 4.0,
-      "end": 4.5,
+      "start": 3.5,
+      "end": 4.0,
       "kind": "footage",
-      "label": "磨砂玻璃铜饰",
+      "label": "岩浆河",
       "tone": [
         "#b9c4c6",
         "#eef2f1"
@@ -131,10 +137,10 @@
     },
     {
       "id": "N07",
-      "start": 4.5,
-      "end": 5.0,
+      "start": 4.0,
+      "end": 4.5,
       "kind": "footage",
-      "label": "茶园弯径+橙红孤树",
+      "label": "雪山发卡弯",
       "tone": [
         "#0f2a17",
         "#2f6b3a"
@@ -150,10 +156,10 @@
     },
     {
       "id": "N08",
-      "start": 5.0,
-      "end": 5.5,
+      "start": 4.5,
+      "end": 5.0,
       "kind": "footage",
-      "label": "逆光海马",
+      "label": "白色剪纸蕨芽（Blender）",
       "tone": [
         "#03101f",
         "#123a5c"
@@ -169,10 +175,10 @@
     },
     {
       "id": "N09",
-      "start": 5.5,
-      "end": 6.0,
+      "start": 5.0,
+      "end": 5.5,
       "kind": "footage",
-      "label": "晴空麦穗",
+      "label": "立交匝道",
       "tone": [
         "#2c6fb0",
         "#9cc8ec"
@@ -187,10 +193,10 @@
     },
     {
       "id": "N10",
-      "start": 6.0,
-      "end": 6.5,
+      "start": 5.5,
+      "end": 6.0,
       "kind": "footage",
-      "label": "黑沙滩浪痕+琥珀冰块",
+      "label": "盘羊",
       "tone": [
         "#08090a",
         "#3a3d40"
@@ -205,10 +211,10 @@
     },
     {
       "id": "N11",
-      "start": 6.5,
-      "end": 7.0,
+      "start": 6.0,
+      "end": 6.125,
       "kind": "footage",
-      "label": "白瓷盘蜂蜜",
+      "label": "海浪",
       "tone": [
         "#d8d6d0",
         "#fbfaf6"
@@ -224,10 +230,10 @@
     },
     {
       "id": "N12",
-      "start": 7.0,
-      "end": 7.5,
+      "start": 6.125,
+      "end": 6.25,
       "kind": "footage",
-      "label": "暮色铁艺街灯",
+      "label": "橘猫问号尾（油画）",
       "tone": [
         "#0a1636",
         "#25407a"
@@ -239,14 +245,15 @@
         "rotate": 0,
         "start": 0.3
       },
+      "src": "fast/N12A",
       "light": true
     },
     {
       "id": "N13",
-      "start": 7.5,
-      "end": 8.0,
+      "start": 6.25,
+      "end": 6.375,
       "kind": "footage",
-      "label": "线香青烟+火星",
+      "label": "香炉轻烟",
       "tone": [
         "#020202",
         "#161616"
@@ -260,14 +267,50 @@
       }
     },
     {
-      "id": "S8",
-      "start": 8.0,
-      "end": 9.5,
+      "id": "N01",
+      "start": 6.375,
+      "end": 6.5,
       "kind": "footage",
-      "label": "手指在起雾的窗上画问号",
+      "label": "烧红锻铁钩（Blender）",
       "tone": [
-        "#1a2128",
-        "#9fb3c2"
+        "#8d9196",
+        "#e6e7e6"
+      ],
+      "fit": {
+        "scale": 1.0,
+        "x": 0,
+        "y": 0,
+        "rotate": 0,
+        "start": 0.5
+      }
+    },
+    {
+      "id": "N02",
+      "start": 6.5,
+      "end": 6.625,
+      "kind": "footage",
+      "label": "极光",
+      "tone": [
+        "#0c1230",
+        "#2c3c6a"
+      ],
+      "fit": {
+        "scale": 1.0,
+        "x": 0,
+        "y": 0,
+        "rotate": 0,
+        "start": 1.0
+      }
+    },
+    {
+      "id": "N03",
+      "start": 6.625,
+      "end": 6.75,
+      "kind": "footage",
+      "label": "火烈鸟",
+      "tone": [
+        "#0b0806",
+        "#7a3b10"
       ],
       "fit": {
         "scale": 1.0,
@@ -276,46 +319,220 @@
         "rotate": 0,
         "start": 1.0
       },
-      "handoff": {
-        "out": [
-          0.0,
-          0.15
-        ],
-        "in": [
-          0.67,
-          0.8
-        ],
-        "x": -38,
-        "y": -78,
-        "scale": 1.95
+      "light": true
+    },
+    {
+      "id": "N04",
+      "start": 6.75,
+      "end": 6.875,
+      "kind": "footage",
+      "label": "琴头工程图（代码）",
+      "tone": [
+        "#a9c3d4",
+        "#f4f7f8"
+      ],
+      "fit": {
+        "scale": 1.0,
+        "x": 0,
+        "y": 0,
+        "rotate": 0,
+        "start": 0.85
       },
-      "src": "S8"
+      "light": true
+    },
+    {
+      "id": "N05",
+      "start": 6.875,
+      "end": 7.0,
+      "kind": "footage",
+      "label": "黄昏的河",
+      "tone": [
+        "#1d120c",
+        "#6b3a22"
+      ],
+      "fit": {
+        "scale": 1.0,
+        "x": 0,
+        "y": 0,
+        "rotate": 0,
+        "start": 1.0
+      }
+    },
+    {
+      "id": "N06",
+      "start": 7.0,
+      "end": 7.125,
+      "kind": "footage",
+      "label": "岩浆河",
+      "tone": [
+        "#b9c4c6",
+        "#eef2f1"
+      ],
+      "fit": {
+        "scale": 1.0,
+        "x": 0,
+        "y": 0,
+        "rotate": 0,
+        "start": 1.0
+      }
+    },
+    {
+      "id": "N07",
+      "start": 7.125,
+      "end": 7.25,
+      "kind": "footage",
+      "label": "雪山发卡弯",
+      "tone": [
+        "#0f2a17",
+        "#2f6b3a"
+      ],
+      "fit": {
+        "scale": 1.0,
+        "x": 0,
+        "y": 0,
+        "rotate": 0,
+        "start": 1.0
+      },
+      "light": true
+    },
+    {
+      "id": "N08",
+      "start": 7.25,
+      "end": 7.375,
+      "kind": "footage",
+      "label": "白色剪纸蕨芽（Blender）",
+      "tone": [
+        "#03101f",
+        "#123a5c"
+      ],
+      "fit": {
+        "scale": 1.0,
+        "x": 0,
+        "y": 0,
+        "rotate": 0,
+        "start": 0.5
+      },
+      "light": true
+    },
+    {
+      "id": "N09",
+      "start": 7.375,
+      "end": 7.5,
+      "kind": "footage",
+      "label": "立交匝道",
+      "tone": [
+        "#2c6fb0",
+        "#9cc8ec"
+      ],
+      "fit": {
+        "scale": 1.0,
+        "x": 0,
+        "y": 0,
+        "rotate": 0,
+        "start": 1.0
+      }
+    },
+    {
+      "id": "N10",
+      "start": 7.5,
+      "end": 7.625,
+      "kind": "footage",
+      "label": "盘羊",
+      "tone": [
+        "#08090a",
+        "#3a3d40"
+      ],
+      "fit": {
+        "scale": 1.0,
+        "x": 0,
+        "y": 0,
+        "rotate": 0,
+        "start": 1.0
+      }
+    },
+    {
+      "id": "N11",
+      "start": 7.625,
+      "end": 7.75,
+      "kind": "footage",
+      "label": "海浪",
+      "tone": [
+        "#d8d6d0",
+        "#fbfaf6"
+      ],
+      "fit": {
+        "scale": 1.0,
+        "x": 0,
+        "y": 0,
+        "rotate": 0,
+        "start": 1.0
+      },
+      "light": true
+    },
+    {
+      "id": "N12",
+      "start": 7.75,
+      "end": 7.875,
+      "kind": "footage",
+      "label": "橘猫问号尾（油画）",
+      "tone": [
+        "#0a1636",
+        "#25407a"
+      ],
+      "fit": {
+        "scale": 1.0,
+        "x": 0,
+        "y": 0,
+        "rotate": 0,
+        "start": 1.0
+      },
+      "src": "fast/N12A",
+      "light": true
+    },
+    {
+      "id": "N13",
+      "start": 7.875,
+      "end": 8.25,
+      "kind": "footage",
+      "label": "香炉轻烟",
+      "tone": [
+        "#020202",
+        "#161616"
+      ],
+      "fit": {
+        "scale": 1.0,
+        "x": 0,
+        "y": 0,
+        "rotate": 0,
+        "start": 1.0
+      },
+      "freeze": 0.125
     }
   ],
   "words": [
     {
-      "on": 3.0,
-      "off": 4.5,
+      "on": 4.0,
+      "off": 5.0,
       "zh": "每个好答案",
       "en": "Every great answer"
     },
     {
-      "on": 4.5,
+      "on": 5.0,
       "off": 6.0,
       "zh": "都始于",
       "en": "starts with"
     },
     {
       "on": 6.0,
-      "off": 8.0,
+      "off": 8.25,
       "zh": "先问一句。",
       "en": "one question."
     }
   ],
   "demo": {
     "start": 9.4,
-    "fadeIn": 0.35,
-    "fadeDelay": 0.1,
+    "fadeIn": 0.042,
+    "fadeDelay": 0,
     "lead": 0.3,
     "camEase": 0.6,
     "remap": [
@@ -420,5 +637,18 @@
     "vol": 0.9,
     "ticks": false,
     "note": "score B (solo violin pizzicato lead), chosen 2026-12-10; rendered by scripts/score-promo.py at commit 261dfde, kept as a fixed file"
+  },
+  "hardCuts": true,
+  "wordSize": {
+    "from": 4.0,
+    "base": 34,
+    "step": 1.045,
+    "bottom": 150
+  },
+  "title": {
+    "on": 8.25,
+    "off": 9.4,
+    "scale": 0.5,
+    "y": -60
   }
 }

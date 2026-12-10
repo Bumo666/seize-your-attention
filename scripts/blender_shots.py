@@ -139,7 +139,8 @@ def main():
         raw = os.path.join(tmp, "raw")
         os.makedirs(raw)
         subprocess.run([BLENDER, "-b", "--factory-startup", "--python", os.path.join(root, "scripts", "blender", SHOTS[sid]),
-                        "--", cj, raw, "1" if still else str(frames)], check=True, stdout=subprocess.DEVNULL)
+                        "--", cj, raw, "1" if still else str(frames)], check=True, stdout=subprocess.DEVNULL,
+                       creationflags=getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0))  # keep the PC usable; run one at a time
         files = sorted(f for f in os.listdir(raw) if f.endswith(".png"))
         assert files, "Blender wrote no frames"
         fin = os.path.join(tmp, "fin")

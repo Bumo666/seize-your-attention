@@ -75,6 +75,9 @@
     <g filter="url(#soft)">
       <path id="hook" d="M36 52 C38 40 46 30 60 27 C76 24 90 31 90 44 C90 56 76 60 66 63 C55 66 47 62 51 55 C55 48 68 54 68 66 C68 74 64 79 63 84"
             fill="none" stroke="#FFFCF0" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+      <!-- the guide every fast-cut subject was fitted to (scripts/align_question.py SEGS): the overlay over those shots -->
+      <path id="guide" d="M36 52 C38 40 46 30 60 27 C76 24 90 31 90 44 C90 56 68 57 65.5 66 C64 72 63.5 78 63.5 84"
+            fill="none" stroke="#FFFCF0" stroke-width="1.2" stroke-linecap="round" opacity="0"/>
       <path id="thick" d="M90 44 C90 52 84 57 76 60" fill="none" stroke="#100F0F" stroke-width="10" stroke-linecap="round" opacity="0"/>
       <path id="serif" d="M36 52 C35 56 33 58 30 59" fill="none" stroke="#100F0F" stroke-width="3" stroke-linecap="round" opacity="0"/>
       <circle id="dot" cx="63" cy="101" r="3.2" fill="#DA702C" opacity="0"/>
@@ -229,20 +232,23 @@
       }
       current = s.id;
     } else if (!s && current !== null) { bg.innerHTML = ""; current = null; }
-    const local = s ? (t - s.start) / (s.end - s.start) : 1;
+    // 'freeze': seconds into the shot where the picture stops (the stop frame before the title)
+    const into = s ? (s.freeze != null ? Math.min(t - s.start, s.freeze) : t - s.start) : 0;
+    const local = s ? into / (s.end - s.start) : 1;
     if (s && s.kind === "footage") {
       const f = s.fit, el = bg.firstElementChild;
       if (clips[s.id]) el.style.filter = plan.grade ?? "";
       el.style.transform = `translate(${f.x}px, ${f.y}px) rotate(${f.rotate}deg) scale(${f.scale * (1 + (plan.push ?? 0.025) * local)})`;
-      if (clips[s.id]) await seek(clips[s.id], f.start + (t - s.start));
+      if (clips[s.id]) await seek(clips[s.id], f.start + into);
     }
     $("vig").style.opacity = s && s.kind === "footage" ? "1" : "0";
 
     // 2. product
     const d = demoOf(t);
     const pace = plan.end.pace ?? 1; // < 1: the end card plays faster
-    const demoIn = ease(clamp((t - demoStart - (plan.demo.fadeDelay ?? 0.45)) / plan.demo.fadeIn));
-    const demoOut = 1 - ease(clamp((t - endStart) / (0.6 * pace)));
+    const hard = !!plan.hardCuts; // every change of picture is a straight cut: no dissolves
+    const demoIn = hard ? (t >= demoStart ? 1 : 0) : ease(clamp((t - demoStart - (plan.demo.fadeDelay ?? 0.45)) / plan.demo.fadeIn));
+    const demoOut = hard ? (t < endStart ? 1 : 0) : 1 - ease(clamp((t - endStart) / (0.6 * pace)));
     $("demo").style.opacity = String(t < demoStart ? 0 : demoIn * demoOut);
     let c = null;
     if (t >= demoStart && t < endStart + 0.7) {
@@ -266,20 +272,30 @@
       capEl.style.translate = `0 ${lerp(12, 0, ease(clamp((t - cap.on) / fi))).toFixed(2)}px`;
     } else capEl.style.opacity = "0";
     // top words over the nature shots (fast cut): one phrase at a time
-    const w = (plan.words ?? []).find((k) => t >= k.on - 0.01 && t < k.off + 0.25);
+    const w = (plan.words ?? []).find((k) => t >= k.on - 0.01 && t < k.off + (hard ? 0 : 0.25));
     const wordEl = $("word");
     if (w) {
       wordEl.textContent = w[lang];
       wordEl.classList.toggle("ink", !!(s && s.light)); // dark words over bright shots (snow, frosted glass, white plate)
-      wordEl.style.opacity = String(ease(clamp((t - w.on) / 0.25)) * (1 - ease(clamp((t - w.off) / 0.25))));
+      const z = plan.wordSize;
+      if (z) {
+        const k = plan.shots.filter((x) => x.start >= z.from - 1e-6 && x.start <= t + 1e-6).length - 1;
+        wordEl.style.fontSize = `${(z.base * Math.pow(z.step, Math.max(0, k))).toFixed(1)}px`;
+        wordEl.style.top = "auto";
+        wordEl.style.bottom = `${1080 - z.bottom}px`;
+      }
+      wordEl.style.opacity = hard ? "1" : String(ease(clamp((t - w.on) / 0.25)) * (1 - ease(clamp((t - w.off) / 0.25))));
     } else wordEl.style.opacity = "0";
 
     // 3. the question mark
-    let drawn = 0, scale = 1, dx = 0, dy = 0, hookOp = 1, dotOp = 1, dotR = 3.2, m = 0;
+    let drawn = 0, scale = 1, dx = 0, dy = 0, hookOp = 1, dotOp = 1, dotR = 3.2, m = 0, guideOp = 0;
+    const ti = plan.title; // the stop frame cuts straight to the name, over black
     const hotF = filmOf(M.hotkey.t);
     const ho = plan.shots.find((k) => k.handoff);
     const hoBase = (k) => k ? { x: k.handoff.x, y: k.handoff.y, s: k.handoff.scale } : { x: 0, y: 0, s: 1 };
-    if (t < demoStart) {
+    if (ti && t >= ti.on && t < ti.off) {
+      drawn = 1; scale = ti.scale; dy = ti.y;
+    } else if (t < demoStart) {
       // nature: drawn a little further on every cut
       const reveal = ease(clamp(local / 0.55));
       drawn = s.kind === "black" ? 0 : lerp(prevDraw(s), s.draw, reveal);
@@ -289,6 +305,11 @@
         const ns = plan.shots.filter((k) => !k.handoff), i = ns.indexOf(s);
         drawn = 1; dotOp = 1;
         hookOp = lerp(plan.mark.outline[0], plan.mark.outline[1], ns.length > 1 ? i / (ns.length - 1) : 1);
+        if (plan.mark.base) {
+          // trace the exact guide the subjects were fitted to, at its size and place
+          guideOp = hookOp; hookOp = 0; dotOp = plan.mark.dot === false ? 0 : 1;
+          ({ x: dx, y: dy, scale } = plan.mark.base);
+        }
       }
       if (s.handoff && clips[s.id]) {
         // a real hand draws the "?" on the glass: ours steps aside, then lifts off the drawing at its size
@@ -309,7 +330,7 @@
       const into = c.at(box.x + box.width * 0.5, box.y + box.height * 0.5);
       const pA = ease(clamp((t - demoStart) / 0.9));
       const pB = ease(clamp((t - (hotF - 0.55)) / 0.55));
-      const b0 = ho && clips[ho.id] ? hoBase(ho) : hoBase(null);
+      const b0 = ho && clips[ho.id] ? hoBase(ho) : ti ? { x: 0, y: ti.y, s: ti.scale } : hoBase(null);
       const tgt = [lerp(lerp(MARK_C[0] + b0.x, hover[0], pA), into[0], pB), lerp(lerp(MARK_C[1] + b0.y, hover[1], pA), into[1], pB)];
       scale = lerp(lerp(b0.s, 0.24, pA), 0.06, pB);
       dx = tgt[0] - MARK_C[0]; dy = tgt[1] - MARK_C[1];
@@ -332,6 +353,8 @@
     hook.style.strokeDashoffset = String(hookLen * (1 - drawn));
     hook.setAttribute("stroke-width", String(lerp(1.2 * Math.pow(1 / scale, 0.55), 7, m)));
     hook.setAttribute("opacity", String(hookOp));
+    $("guide").setAttribute("opacity", String(guideOp));
+    $("guide").setAttribute("stroke-width", String(1.2 * Math.pow(1 / scale, 0.55)));
     dot.setAttribute("opacity", String(dotOp));
     dot.setAttribute("r", String(dotR));
     iconMorph(m);
@@ -350,6 +373,10 @@
     $("rule").style.opacity = String(lineIn);
     $("rule").style.transform = `scaleX(${lineIn.toFixed(3)})`;
     $("oss").style.opacity = String(ossIn);
+    if (ti && t >= ti.on && t < ti.off) {
+      $("name").style.opacity = "1"; $("name").style.filter = "none"; $("name").style.transform = "none";
+      $("name").style.setProperty("--track", "-0.005em");
+    }
     $("fade").style.opacity = String(ease(clamp((t - endStart - (plan.end.duration - 0.5)) / 0.5)));
   };
 </script>
