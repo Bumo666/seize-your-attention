@@ -23,6 +23,7 @@ for k in plan["scenes"]:
     if k.get("type") != "clip" or "bake" not in k:
         continue
     b = k["bake"]
+    scale = b.get("scale", plan.get("uiScale", 1.35))
     x, y, w, h = b["crop"]
     W, H = round(w * scale / 2) * 2, round(h * scale / 2) * 2
     end = b.get("hold", b["t0"] + (k["to"] - k["from"]))
@@ -42,6 +43,8 @@ for k in plan["scenes"]:
     else:
         k.pop("hold", None)
     k["radius"] = round(b.get("radius", 0) * scale, 1)
+    if "bands" in b:  # dimming bands, given in source px of the crop
+        k["bands"] = [[round(y0 * H / h, 1), round(y1 * H / h, 1), a] for y0, y1, a in b["bands"]]
     print(f"{name}: {w}x{h} -> {W}x{H}, {b['t0']}-{end}s")
 
 plan_path.write_text(json.dumps(plan, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

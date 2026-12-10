@@ -74,6 +74,23 @@
     box-shadow: 0 4px 12px rgba(0,0,0,.55), 0 32px 80px rgba(0,0,0,.65), inset 0 1px 0 rgba(255,252,240,.12); }
   /* behind the real UI: the fog window's warm lights, darkened and out of focus (continues the 8–10.5 s shot) */
   #bokeh { position: absolute; inset: 0; background: url("/footage/real/bokeh.png") center / cover; display: none; }
+  /* 11–18.5 s, "dark-room drafting table" (Gemini round 3): the negative of the 18.5 s paper */
+  #grid { position: absolute; inset: 0; display: none;
+    background-image: linear-gradient(rgba(235,224,206,.055) 1px, transparent 1px), linear-gradient(90deg, rgba(235,224,206,.055) 1px, transparent 1px);
+    background-size: 48px 48px; background-position: 0 12px; }
+  #clip .sheen { position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+    border: 1px solid rgba(235,224,206,.14); border-top-color: rgba(255,248,236,.24);
+    background: linear-gradient(128deg, rgba(255,244,228,.06) 0%, transparent 36%); mix-blend-mode: screen; }
+  #clip .band { position: absolute; left: 0; right: 0; background: rgb(14,13,12); pointer-events: none; }
+  #marks { position: absolute; inset: 0; display: none; pointer-events: none; }
+  #marks b { position: absolute; width: 12px; height: 12px; }
+  #marks b::before, #marks b::after { content: ""; position: absolute; background: rgba(235,224,206,.24); }
+  #marks b::before { left: 5.5px; top: 0; width: 1px; height: 12px; }
+  #marks b::after { top: 5.5px; left: 0; height: 1px; width: 12px; }
+  #clip .fade { position: absolute; left: 0; right: 0; bottom: 0; pointer-events: none; background: linear-gradient(to bottom, rgba(20,19,17,0), rgba(20,19,17,.95)); }
+  #dots { position: absolute; left: 0; right: 0; top: 831px; display: none; justify-content: center; gap: 16px; }
+  #dots i { width: 8px; height: 8px; border-radius: 50%; background: rgba(107,100,90,.45); }
+  #dots i.on { background: #E06C28; }
   #clip video { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
   #head { position: absolute; left: 0; right: 0; top: 74px; text-align: center; font: 500 52px/1.25 "Noto Serif SC", serif; letter-spacing: .06em; opacity: 0; }
   #sql { position: absolute; left: 50%; top: 196px; width: 1040px; margin-left: -520px; display: none; box-sizing: border-box;
@@ -98,7 +115,7 @@
   <div class="layer" id="bg"></div>
   <div class="vignette" id="vig"></div>
   <div class="layer" id="demo"></div>
-  <div class="layer" id="scene"><div id="slate"></div><div id="bokeh"></div><div id="paper"></div><div id="clip"></div>
+  <div class="layer" id="scene"><div id="slate"></div><div id="bokeh"></div><div id="grid"></div><div id="paper"></div><div id="clip"></div><div id="marks"></div><div id="dots"><i></i><i></i><i></i></div>
     <div id="sql"></div><div id="checks"></div><div id="stat"></div><div id="axis"></div><div id="head"></div></div>
   <svg id="mark" viewBox="0 0 128 128">
     <defs>
@@ -301,21 +318,39 @@
     $("slate").style.display = paper ? "none" : "block";
     $("paper").style.display = paper ? "block" : "none";
     $("bokeh").style.display = k.bg === "bokeh" ? "block" : "none";
+    $("grid").style.display = k.grid ? "block" : "none";
+    const ud = plan.uiDots;
+    const dotsOn = ud && t >= ud.from && t < ud.to;
+    $("dots").style.display = dotsOn ? "flex" : "none";
+    if (dotsOn) [...$("dots").children].forEach((el, i) => el.classList.toggle("on", t >= ud.lit[i]));
     const head = $("head");
+    head.style.top = `${k.headY ?? 74}px`;
     head.textContent = k.head?.[lang] ?? ""; head.style.color = ink; head.style.opacity = k.head ? "1" : "0";
     // a real screen recording, cropped to one part of the interface and set big in the middle
     const box = $("clip");
     if (k.type === "clip") {
       const v = sceneClips[k.src];
-      if (box.firstChild !== v) { box.innerHTML = ""; box.append(v); }
+      if (box.firstChild !== v) {
+        box.innerHTML = ""; box.append(v);
+        for (const [y0, y1, a] of k.bands ?? []) { const b = document.createElement("div"); b.className = "band"; Object.assign(b.style, { top: `${y0 * k.w / k.crop[2]}px`, height: `${(y1 - y0) * k.w / k.crop[2]}px`, opacity: a }); box.append(b); }
+        if (k.fade) { const f = document.createElement("div"); f.className = "fade"; f.style.height = `${k.fade}px`; box.append(f); }
+        const sh = document.createElement("div"); sh.className = "sheen"; box.append(sh);
+      }
       const [x, y, w, h] = k.crop, z = k.w / w;
       Object.assign(box.style, { display: "block", width: `${w * z}px`, height: `${h * z}px`, left: `${Math.round(960 - (w * z) / 2)}px`, top: `${Math.round((k.cy ?? 560) - (h * z) / 2)}px`,
         borderRadius: `${k.radius ?? 18}px`,
-        boxShadow: "0 1px 0 rgba(255,255,255,.06) inset, 0 0 0 1px rgba(255,255,255,.07), 0 36px 80px -24px rgba(0,0,0,.85), 0 10px 24px -10px rgba(0,0,0,.6)" });
+        boxShadow: k.grid ? "0 24px 64px rgba(0,0,0,.65), 0 0 120px rgba(242,235,220,.05)"
+          : "0 1px 0 rgba(255,255,255,.06) inset, 0 0 0 1px rgba(255,255,255,.07), 0 36px 80px -24px rgba(0,0,0,.85), 0 10px 24px -10px rgba(0,0,0,.6)" });
+      // registration marks 8 px outside the four corners
+      $("marks").style.display = k.marks ? "block" : "none";
+      if (k.marks) {
+        const L = 960 - (w * z) / 2, T = (k.cy ?? 560) - (h * z) / 2, R = L + w * z, B = T + h * z;
+        $("marks").innerHTML = [[L - 14, T - 14], [R + 14, T - 14], [L - 14, B + 14], [R + 14, B + 14]].map(([cx, cy]) => `<b style="left:${Math.round(cx - 6)}px;top:${Math.round(cy - 6)}px"></b>`).join("");
+      }
       v.style.transform = `translate(${-x * z}px, ${-y * z}px) scale(${z})`;
-      v.style.filter = k.grade ?? "contrast(1.03)";
+      v.style.filter = k.grade ?? (k.grid ? "brightness(1.12) contrast(1.06) saturate(0.88) sepia(0.08)" : "contrast(1.03)");
       await seek(v, Math.min(k.t0 + (t - k.from), k.hold ?? Infinity)); // hold: freeze on a source frame
-    } else box.style.display = "none";
+    } else { box.style.display = "none"; $("marks").style.display = "none"; }
     // the answer on paper, its key lines marked one by one
     const isSql = k.type === "sql";
     for (const id of ["sql", "checks", "stat"]) $(id).style.display = isSql ? "block" : "none";
