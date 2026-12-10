@@ -1,38 +1,90 @@
-/* In-page panel styles. Injected into a Shadow DOM, so only :host and our own classes
-   matter. Colours are Flexoki (ink on paper): one warm accent, muted semantics, no
-   gradients. Light and dark both follow the system setting. */
+/* In-page panel styles. Injected into a Shadow DOM, so only :host and our own classes matter.
+
+   Look (owner, 2026-12-10: "这才是我们主要的作品"): frosted glass after Beauty4AI 液态玻璃.md,
+   coloured with Flexoki (ink on paper, one warm accent).
+   - The theme follows the PAGE, not the system: content.ts sets data-theme="dark|light" on the host
+     from the background behind the text box, so a dark chat site gets dark glass on a light desktop.
+   - Frosted, not transparent: strong blur, a tint dense enough that text always reads, a soft light
+     from the top-left corner, a 1px edge brighter at the top.
+   - Two layers: the panel, and question cards a little lighter inside it (no borders, no box-in-box).
+   - Pills for every control; one solid accent per panel (the main button). Chosen options are tinted.
+   - Without backdrop-filter, or with reduced transparency, the same look on solid colours. */
 
 :host {
   all: initial;
-  color-scheme: light dark;
+  color-scheme: light;
   --sya-bg: #fffcf0;
   --sya-bg-soft: #f2f0e5;
   --sya-text: #100f0f;
-  --sya-muted: #6f6e69;
-  --sya-line: #dad8ce;
+  --sya-strong: #100f0f;
+  --sya-muted: #575653;
+  --sya-line: rgba(16, 15, 15, 0.1);
   --sya-accent: #bc5215;
   --sya-on-accent: #fffcf0;
-  --sya-link: #205ea6;
+  --sya-tint: rgba(188, 82, 21, 0.12);
+  --sya-tint-line: rgba(188, 82, 21, 0.5);
+  --sya-tint-text: #9d4310;
+  --sya-link: #575653;
   --sya-error: #af3029;
-  --sya-shadow: 0 1px 2px rgba(16, 15, 15, 0.08), 0 10px 28px rgba(16, 15, 15, 0.18);
+  --sya-card: rgba(16, 15, 15, 0.035);
+  --sya-card-sheen: rgba(255, 255, 255, 0.6);
+  --sya-well: rgba(16, 15, 15, 0.05);
+  --sya-control: rgba(16, 15, 15, 0.05);
+  --sya-control-hover: rgba(16, 15, 15, 0.09);
+  --sya-panel-bg: var(--sya-bg);
+  --sya-edge: rgba(16, 15, 15, 0.08);
+  --sya-sheen: rgba(255, 255, 255, 0.9);
+  --sya-shadow: 0 1px 2px rgba(16, 15, 15, 0.06), 0 28px 64px -18px rgba(16, 15, 15, 0.35);
   /* Inter for Latin and digits (bundled, registered as "SYA Inter"); Source Han Sans / Noto Sans SC for
      Chinese when installed, then the platform's CJK sans. */
   --sya-font: "SYA Inter", "Inter", "Noto Sans SC", "Source Han Sans SC", "思源黑体", "PingFang SC",
     "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :host {
-    --sya-bg: #1c1b1a;
-    --sya-bg-soft: #282726;
-    --sya-text: #cecdc3;
-    --sya-muted: #878580;
-    --sya-line: #403e3c;
-    --sya-accent: #da702c;
-    --sya-on-accent: #100f0f;
-    --sya-link: #66a0c8;
-    --sya-error: #e8705f;
-    --sya-shadow: 0 1px 2px rgba(0, 0, 0, 0.5), 0 12px 32px rgba(0, 0, 0, 0.6);
+:host([data-theme="dark"]) {
+  color-scheme: dark;
+  --sya-bg: #1c1b1a;
+  --sya-bg-soft: #282726;
+  --sya-text: #dad8ce;
+  --sya-strong: #f2f0e5;
+  --sya-muted: #a3a199;
+  --sya-line: rgba(255, 255, 255, 0.08);
+  --sya-accent: #da702c;
+  --sya-on-accent: #100f0f;
+  --sya-tint: rgba(218, 112, 44, 0.18);
+  --sya-tint-line: rgba(218, 112, 44, 0.6);
+  --sya-tint-text: #f9ae77;
+  --sya-link: #b7b5ac;
+  --sya-error: #e8705f;
+  --sya-card: rgba(255, 255, 255, 0.045);
+  --sya-card-sheen: rgba(255, 255, 255, 0.06);
+  --sya-well: rgba(0, 0, 0, 0.25);
+  --sya-control: rgba(255, 255, 255, 0.06);
+  --sya-control-hover: rgba(255, 255, 255, 0.11);
+  --sya-panel-bg: var(--sya-bg);
+  --sya-edge: rgba(255, 255, 255, 0.1);
+  --sya-sheen: rgba(255, 255, 255, 0.14);
+  --sya-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.6), 0 32px 80px -20px rgba(0, 0, 0, 0.85);
+}
+
+/* ---- glass, where it works and is wanted ---- */
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  @media (prefers-reduced-transparency: no-preference) {
+    :host {
+      --sya-panel-bg:
+        radial-gradient(130% 90% at 0% 0%, rgba(255, 255, 255, 0.75), rgba(255, 255, 255, 0) 55%),
+        linear-gradient(170deg, rgba(255, 252, 240, 0.74), rgba(242, 240, 229, 0.7));
+      --sya-edge: rgba(255, 255, 255, 0.8);
+      --sya-blur: blur(32px) saturate(180%);
+    }
+    :host([data-theme="dark"]) {
+      --sya-panel-bg:
+        radial-gradient(130% 90% at 0% 0%, rgba(255, 255, 255, 0.085), rgba(255, 255, 255, 0) 55%),
+        linear-gradient(170deg, rgba(46, 44, 41, 0.66), rgba(24, 23, 22, 0.74));
+      --sya-edge: rgba(255, 255, 255, 0.12);
+      --sya-sheen: rgba(255, 255, 255, 0.2);
+      --sya-blur: blur(32px) saturate(180%) brightness(1.08);
+    }
   }
 }
 
@@ -42,6 +94,7 @@
   text-align: left;
   letter-spacing: normal;
   font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
 }
 
 .sya-panel[hidden],
@@ -57,32 +110,59 @@
   max-height: 60vh;
   overflow: auto;
   scrollbar-width: thin;
-  padding: 12px 14px 10px;
-  border-radius: 12px;
-  background: var(--sya-bg);
+  scrollbar-color: var(--sya-line) transparent;
+  padding: 14px 16px 12px;
+  border: 1px solid var(--sya-edge);
+  border-radius: 20px;
+  background: var(--sya-panel-bg);
+  -webkit-backdrop-filter: var(--sya-blur, none);
+  backdrop-filter: var(--sya-blur, none);
   color: var(--sya-text);
-  box-shadow: var(--sya-shadow);
+  box-shadow:
+    inset 0 1px 0 var(--sya-sheen),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.04),
+    var(--sya-shadow);
   font-size: 13px;
   line-height: 1.55;
+  animation: sya-in 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  transform-origin: 30% 100%;
+}
+
+.sya-panel[data-placement="below"] {
+  transform-origin: 30% 0%;
+}
+
+@keyframes sya-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 .sya-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 8px;
+  margin-bottom: 10px;
 }
 
 .sya-brand {
   color: var(--sya-muted);
   font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
 }
 
 .sya-mock-badge {
   padding: 1px 8px;
-  border: 1px solid var(--sya-accent);
+  border: 1px solid var(--sya-tint-line);
   border-radius: 999px;
-  color: var(--sya-accent);
+  background: var(--sya-tint);
+  color: var(--sya-tint-text);
   font-size: 10.5px;
   font-weight: 600;
   line-height: 1.6;
@@ -110,6 +190,7 @@
 
 .sya-dots {
   display: inline-block;
+  color: var(--sya-accent);
   letter-spacing: 0.12em;
   animation: sya-pulse 1.1s ease-in-out infinite;
 }
@@ -141,11 +222,12 @@
   font-size: 12px;
 }
 
-.sya-rewritten {
+.sya-rewritten,
+.sya-preview {
   margin: 0;
-  padding: 9px 11px;
-  border-radius: 8px;
-  background: var(--sya-bg-soft);
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--sya-well);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -171,12 +253,12 @@
 
 .sya-tag {
   justify-self: start;
-  padding: 0 7px;
-  border: 1px solid var(--sya-line);
+  padding: 0 8px;
   border-radius: 999px;
+  background: var(--sya-control);
   color: var(--sya-muted);
   font-size: 11px;
-  line-height: 1.6;
+  line-height: 1.7;
 }
 
 .sya-addition-text {
@@ -190,11 +272,12 @@
   text-decoration: underline;
   text-decoration-color: transparent;
   text-underline-offset: 2px;
-  transition: text-decoration-color 120ms ease-out;
+  transition: color 120ms ease-out, text-decoration-color 120ms ease-out;
 }
 
 .sya-source:hover,
 .sya-source:focus-visible {
+  color: var(--sya-accent);
   text-decoration-color: currentColor;
 }
 
@@ -202,7 +285,7 @@
   display: grid;
   gap: 6px;
   margin-top: 12px;
-  padding-top: 9px;
+  padding-top: 10px;
   border-top: 1px solid var(--sya-line);
 }
 
@@ -216,24 +299,25 @@
 
 .sya-actions {
   display: flex;
-  gap: 7px;
+  gap: 8px;
 }
 
 .sya-btn {
-  padding: 4px 12px;
-  border: 1px solid var(--sya-line);
-  border-radius: 8px;
-  background: transparent;
+  padding: 5px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--sya-control);
   color: var(--sya-text);
+  box-shadow: inset 0 1px 0 var(--sya-card-sheen);
   font: inherit;
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
-  transition: transform 120ms ease-out, background-color 120ms ease-out;
+  transition: transform 120ms ease-out, background-color 120ms ease-out, filter 120ms ease-out;
 }
 
 .sya-btn:hover {
-  background: var(--sya-bg-soft);
+  background: var(--sya-control-hover);
 }
 
 .sya-btn:active {
@@ -242,24 +326,26 @@
 
 .sya-btn:focus-visible,
 .sya-toast-undo:focus-visible,
-.sya-source:focus-visible {
+.sya-source:focus-visible,
+.sya-input:focus-visible,
+.sya-chip:focus-visible {
   outline: 2px solid var(--sya-accent);
   outline-offset: 2px;
 }
 
 .sya-btn:disabled {
   cursor: default;
-  opacity: 0.6;
+  opacity: 0.55;
 }
 
-.sya-btn-primary {
-  border-color: var(--sya-accent);
+.sya-btn-primary,
+.sya-btn-primary:hover {
   background: var(--sya-accent);
   color: var(--sya-on-accent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 6px 16px -8px rgba(188, 82, 21, 0.8);
 }
 
 .sya-btn-primary:hover {
-  background: var(--sya-accent);
   filter: brightness(1.07);
 }
 
@@ -283,7 +369,7 @@
   overflow-wrap: anywhere;
 }
 
-/* Question panel (elicit mode) */
+/* ---- question panel (elicit mode) ---- */
 
 .sya-panel--questions {
   max-height: 76vh;
@@ -292,17 +378,19 @@
 /* Three questions plus a preview can exceed the panel, so the actions stay in reach. */
 .sya-panel--questions .sya-footer {
   position: sticky;
-  bottom: 0;
-  padding-bottom: 10px;
-  margin-bottom: -10px;
-  background: var(--sya-bg);
+  bottom: -12px;
+  margin: 12px -16px -12px;
+  padding: 10px 16px 12px;
+  background: var(--sya-panel-bg);
+  -webkit-backdrop-filter: var(--sya-blur, none);
+  backdrop-filter: var(--sya-blur, none);
 }
 
 .sya-original {
   margin: 0 0 10px;
-  padding: 7px 10px;
-  border-radius: 8px;
-  background: var(--sya-bg-soft);
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--sya-well);
   color: var(--sya-muted);
   font-size: 12px;
   white-space: pre-wrap;
@@ -311,25 +399,27 @@
 
 .sya-questions {
   display: grid;
-  gap: 9px;
+  gap: 8px;
 }
 
 .sya-question {
   display: grid;
-  gap: 6px;
-  padding: 8px 10px;
-  border: 1px solid var(--sya-line);
-  border-radius: 10px;
+  gap: 8px;
+  padding: 10px 12px 12px;
+  border-radius: 14px;
+  background: var(--sya-card);
+  box-shadow: inset 0 1px 0 var(--sya-card-sheen);
+  transition: background-color 150ms ease-out, box-shadow 150ms ease-out;
 }
 
-.sya-question:focus-visible,
-.sya-input:focus-visible,
-.sya-chip:focus-visible {
-  outline: 2px solid var(--sya-accent);
-  outline-offset: 2px;
+.sya-question:focus,
+.sya-question:focus-within {
+  outline: none;
+  box-shadow: inset 0 1px 0 var(--sya-card-sheen), 0 0 0 1.5px var(--sya-tint-line);
 }
 
 .sya-question-text {
+  color: var(--sya-strong);
   font-weight: 600;
   overflow-wrap: anywhere;
 }
@@ -341,58 +431,65 @@
 }
 
 .sya-chip {
-  padding: 2px 10px;
-  border: 1px solid var(--sya-line);
+  padding: 3px 12px;
+  border: 1px solid transparent;
   border-radius: 999px;
-  background: transparent;
+  background: var(--sya-control);
   color: var(--sya-text);
   font: inherit;
   font-size: 12px;
   line-height: 1.6;
   cursor: pointer;
+  transition: background-color 120ms ease-out, transform 120ms ease-out;
 }
 
 .sya-chip:hover {
-  background: var(--sya-bg-soft);
+  background: var(--sya-control-hover);
+}
+
+.sya-chip:active {
+  transform: scale(0.97);
 }
 
 .sya-chip--on,
-.sya-chip[aria-pressed="true"] {
-  border-color: var(--sya-accent);
-  background: var(--sya-accent);
-  color: var(--sya-on-accent);
+.sya-chip[aria-pressed="true"],
+.sya-chip--on:hover,
+.sya-chip[aria-pressed="true"]:hover {
+  border-color: var(--sya-tint-line);
+  background: var(--sya-tint);
+  color: var(--sya-tint-text);
+  font-weight: 600;
 }
 
 .sya-input {
   box-sizing: border-box;
   width: 100%;
-  padding: 5px 9px;
-  border: 1px solid var(--sya-line);
-  border-radius: 8px;
-  background: var(--sya-bg);
+  padding: 6px 12px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: var(--sya-well);
   color: var(--sya-text);
   font: inherit;
   font-size: 12.5px;
+  transition: border-color 120ms ease-out;
+}
+
+.sya-input:focus {
+  border-color: var(--sya-tint-line);
+  outline: none;
 }
 
 .sya-input::placeholder {
   color: var(--sya-muted);
 }
 
+/* Which expert card asked the question: kept in the page (title tooltip on the question) but not
+   shown as a line, so the panel stays quiet. */
 .sya-why {
-  color: var(--sya-muted);
-  font-size: 11px;
-  overflow-wrap: anywhere;
+  display: none;
 }
 
-.sya-preview {
-  margin: 0;
-  padding: 9px 11px;
-  border-radius: 8px;
-  background: var(--sya-bg-soft);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
+/* ---- toast ---- */
 
 .sya-toast {
   position: fixed;
@@ -402,11 +499,14 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 8px 12px;
-  border-radius: 10px;
-  background: var(--sya-bg);
+  padding: 8px 10px 8px 14px;
+  border: 1px solid var(--sya-edge);
+  border-radius: 999px;
+  background: var(--sya-panel-bg);
+  -webkit-backdrop-filter: var(--sya-blur, none);
+  backdrop-filter: var(--sya-blur, none);
   color: var(--sya-text);
-  box-shadow: var(--sya-shadow);
+  box-shadow: inset 0 1px 0 var(--sya-sheen), var(--sya-shadow);
   font-size: 12.5px;
   line-height: 1.4;
 }
@@ -416,10 +516,10 @@
 }
 
 .sya-toast-undo {
-  padding: 2px 9px;
-  border: 1px solid var(--sya-line);
-  border-radius: 8px;
-  background: var(--sya-bg-soft);
+  padding: 3px 11px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--sya-control);
   color: var(--sya-text);
   font: inherit;
   font-size: 12px;
@@ -428,202 +528,19 @@
 }
 
 .sya-toast-undo:hover {
-  border-color: var(--sya-accent);
+  background: var(--sya-control-hover);
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .sya-panel,
   .sya-dots {
     animation: none;
   }
 
   .sya-btn,
-  .sya-source {
-    transition: none;
-  }
-}
-
-/* ------------------------------------------------------------------------------------------
-   Frosted glass (owner's choice, 2026-12-10). Rules from Beauty4AI 液态玻璃.md:
-   frosted, not transparent (blur 28px); text always legible, so the tint stays 68-76% opaque
-   and muted text gets darker on glass (never lighter); inner cards a little
-   brighter than the panel; 1px edge light brighter at the top. Only where backdrop-filter
-   works and the user has not asked for reduced transparency; otherwise the solid styles above.
-   ------------------------------------------------------------------------------------------ */
-@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  @media (prefers-reduced-transparency: no-preference) {
-    :host {
-      --sya-glass: linear-gradient(160deg, rgba(255, 252, 240, 0.76), rgba(255, 252, 240, 0.68) 45%, rgba(255, 252, 240, 0.72));
-      --sya-glass-solid: rgba(255, 252, 240, 0.55);
-      --sya-glass-edge: rgba(255, 255, 255, 0.7);
-      --sya-glass-highlight: rgba(255, 255, 255, 0.85);
-      --sya-card: rgba(255, 255, 255, 0.46);
-      --sya-card-line: rgba(16, 15, 15, 0.09);
-      --sya-well: rgba(16, 15, 15, 0.045);
-      --sya-chip: rgba(255, 255, 255, 0.55);
-      --sya-chip-hover: rgba(255, 255, 255, 0.9);
-      --sya-glass-shadow: 0 1px 2px rgba(16, 15, 15, 0.06), 0 24px 56px -12px rgba(16, 15, 15, 0.3);
-      --sya-muted: #4f4e4a;
-    }
-    @media (prefers-color-scheme: dark) {
-      :host {
-        --sya-glass: linear-gradient(160deg, rgba(28, 27, 26, 0.8), rgba(28, 27, 26, 0.72) 45%, rgba(28, 27, 26, 0.76));
-        --sya-glass-solid: rgba(28, 27, 26, 0.55);
-        --sya-glass-edge: rgba(255, 255, 255, 0.1);
-        --sya-glass-highlight: rgba(255, 255, 255, 0.14);
-        --sya-card: rgba(255, 255, 255, 0.04);
-        --sya-card-line: rgba(255, 255, 255, 0.08);
-        --sya-well: rgba(0, 0, 0, 0.22);
-        --sya-chip: rgba(255, 255, 255, 0.06);
-        --sya-chip-hover: rgba(255, 255, 255, 0.12);
-        --sya-glass-shadow: 0 1px 2px rgba(0, 0, 0, 0.5), 0 24px 56px -12px rgba(0, 0, 0, 0.7);
-        --sya-muted: #b0aea6;
-      }
-    }
-
-    .sya-panel,
-    .sya-toast {
-      background: var(--sya-glass);
-      -webkit-backdrop-filter: blur(28px) saturate(170%);
-      backdrop-filter: blur(28px) saturate(170%);
-      border: 1px solid var(--sya-glass-edge);
-      box-shadow:
-        inset 0 1px 0 var(--sya-glass-highlight),
-        inset 0 -1px 0 rgba(255, 255, 255, 0.06),
-        var(--sya-glass-shadow);
-    }
-    .sya-panel {
-      border-radius: 16px;
-    }
-    .sya-toast {
-      border-radius: 12px;
-    }
-    .sya-panel--questions .sya-footer {
-      background: var(--sya-glass-solid);
-      -webkit-backdrop-filter: blur(14px);
-      backdrop-filter: blur(14px);
-    }
-    .sya-question {
-      background: var(--sya-card);
-      border-color: var(--sya-card-line);
-      border-radius: 12px;
-    }
-    .sya-original,
-    .sya-preview {
-      background: var(--sya-well);
-    }
-    .sya-chip {
-      background: var(--sya-chip);
-      border-color: var(--sya-card-line);
-    }
-    .sya-chip:hover {
-      background: var(--sya-chip-hover);
-    }
-    .sya-chip--on,
-    .sya-chip[aria-pressed="true"] {
-      border-color: var(--sya-accent);
-      background: var(--sya-accent);
-      color: var(--sya-on-accent);
-    }
-    .sya-input {
-      background: var(--sya-chip);
-      border-color: var(--sya-card-line);
-    }
-    .sya-input:focus {
-      background: var(--sya-chip-hover);
-    }
-  }
-}
-
-/* ------------------------------------------------------------------------------------------
-   Dark theme refinement (owner: "深色主题不好看", 2026-12-10). From Beauty4AI: Flexoki ink
-   ladder, Linear / Raycast dark systems (hairlines instead of boxes, one solid CTA, quiet
-   links) and 液态玻璃.md (top sheen, brighter inner layer, edge light).
-   - Question cards lose their border: depth comes from a slightly lighter layer and a top
-     highlight, so there is no box-inside-a-box.
-   - Chosen options are tinted, not solid: one solid accent per panel (Insert), so the primary
-     action stays the brightest thing.
-   - Source links are warm grey with a faint underline, accent on hover (no default blue).
-   ------------------------------------------------------------------------------------------ */
-@media (prefers-color-scheme: dark) {
-  :host {
-    --sya-text: #dad8ce;
-    --sya-muted: #9f9d96;
-    --sya-link: #b7b5ac;
-    --sya-line: rgba(255, 255, 255, 0.09);
-  }
-  .sya-question-text {
-    color: #e6e4d9;
-  }
+  .sya-chip,
+  .sya-source,
   .sya-question {
-    border-color: transparent;
-    background: rgba(255, 255, 255, 0.035);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.045);
-  }
-  .sya-source {
-    text-decoration-color: rgba(183, 181, 172, 0.35);
-  }
-  .sya-source:hover,
-  .sya-source:focus-visible {
-    color: var(--sya-accent);
-    text-decoration-color: currentColor;
-  }
-  .sya-chip {
-    border-color: rgba(255, 255, 255, 0.09);
-    background: rgba(255, 255, 255, 0.04);
-    color: #cecdc3;
-  }
-  .sya-chip:hover {
-    background: rgba(255, 255, 255, 0.09);
-  }
-  .sya-chip--on,
-  .sya-chip[aria-pressed="true"] {
-    border-color: rgba(218, 112, 44, 0.7);
-    background: rgba(218, 112, 44, 0.2);
-    color: #f9ae77;
-  }
-  .sya-btn {
-    border-color: rgba(255, 255, 255, 0.1);
-    background: rgba(255, 255, 255, 0.05);
-  }
-  .sya-btn:hover {
-    background: rgba(255, 255, 255, 0.1);
-  }
-  .sya-btn-primary {
-    border-color: #da702c;
-    background: #da702c;
-    color: #100f0f;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 6px 16px -8px rgba(218, 112, 44, 0.7);
-  }
-  .sya-btn-primary:hover {
-    background: #da702c;
-  }
-  .sya-input {
-    border-color: rgba(255, 255, 255, 0.07);
-    background: rgba(0, 0, 0, 0.22);
-  }
-  .sya-input:focus {
-    border-color: rgba(218, 112, 44, 0.6);
-    background: rgba(0, 0, 0, 0.28);
-  }
-  .sya-original,
-  .sya-preview {
-    background: rgba(0, 0, 0, 0.24);
-    box-shadow: inset 0 1px 0 rgba(0, 0, 0, 0.22);
-  }
-  .sya-footer {
-    border-top-color: rgba(255, 255, 255, 0.06);
-  }
-}
-
-@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  @media (prefers-reduced-transparency: no-preference) and (prefers-color-scheme: dark) {
-    :host {
-      --sya-glass:
-        linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0) 140px),
-        linear-gradient(160deg, rgba(36, 34, 32, 0.8), rgba(24, 23, 22, 0.84) 50%, rgba(30, 29, 27, 0.82));
-      --sya-glass-edge: rgba(255, 255, 255, 0.1);
-      --sya-glass-highlight: rgba(255, 255, 255, 0.16);
-      --sya-glass-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.6), 0 30px 70px -20px rgba(0, 0, 0, 0.8);
-    }
+    transition: none;
   }
 }

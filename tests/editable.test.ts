@@ -420,6 +420,41 @@ describe("panel placement", () => {
     expect(placement.top + 300).toBeLessThanOrEqual(380);
   });
 
+  it("keeps the side the open panel is on, shrinking it instead of jumping over the box", () => {
+    // A centred chat box: the loading panel fit above; the taller question panel would not.
+    const kept = placePanel({
+      target: { top: 470, bottom: 530, left: 40 },
+      panelWidth: 520,
+      panelHeight: 700,
+      viewportWidth: 1920,
+      viewportHeight: 1000,
+      prefer: "above",
+    });
+    expect(kept).toMatchObject({ above: true, top: 10, maxHeight: 450 });
+    const fits = placePanel({
+      target: { top: 470, bottom: 530, left: 40 },
+      panelWidth: 520,
+      panelHeight: 200,
+      viewportWidth: 1920,
+      viewportHeight: 1000,
+      prefer: "above",
+    });
+    expect(fits).toMatchObject({ above: true, top: 260 });
+    expect(fits.maxHeight).toBeUndefined();
+  });
+
+  it("drops a kept side that has no usable room left", () => {
+    const moved = placePanel({
+      target: { top: 60, bottom: 100, left: 40 },
+      panelWidth: 520,
+      panelHeight: 300,
+      viewportWidth: 1920,
+      viewportHeight: 1000,
+      prefer: "above",
+    });
+    expect(moved.above).toBe(false);
+  });
+
   it("caps the panel width and shrinks it on narrow screens", () => {
     expect(panelWidthFor(1440)).toBe(PANEL_MAX_WIDTH);
     expect(panelWidthFor(900)).toBe(PANEL_MAX_WIDTH);

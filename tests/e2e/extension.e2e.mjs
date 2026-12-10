@@ -227,13 +227,14 @@ try {
   check("trivial input text unchanged", (await page.inputValue("#ta")) === "你好呀在吗");
   await page.keyboard.press("Escape");
 
-  // 5. the panel says where the text goes
+  // 5. the panel no longer prints the API host (it is on the settings page; a relay address in the
+  //    panel ends up in screenshots and recordings)
   await page.fill("#ta", rough);
   await page.click("#ta");
   await trigger();
   await waitPanel("可复现的验证步骤");
   const privacy = await panelText();
-  check("panel names the API host", /只发送到 localhost:\d+/.test(privacy), privacy.slice(-120));
+  check("panel does not print the API host", !/只发送到|localhost:\d+/.test(privacy), privacy.slice(-120));
   await page.screenshot({ path: path.join(shotDir, "5-privacy-line.png") });
 
   // 6. typing after the trigger must never be overwritten
@@ -368,7 +369,7 @@ try {
     "question panel says which card asked, and common sense",
     (await page.locator(".sya-why .sya-source").count()) === 1 && /常识/.test(askPanel),
   );
-  check("question panel keeps the privacy line", /只发送到 localhost:\d+/.test(askPanel), askPanel.slice(-120));
+  check("question panel does not print the API host", !/只发送到|localhost:\d+/.test(askPanel), askPanel.slice(-120));
   check("the box is untouched while answering", (await page.inputValue("#ta")) === rough);
   await page.screenshot({ path: path.join(shotDir, "16-questions-light.png") });
 
@@ -883,8 +884,8 @@ try {
   await waitPanel("正在改写");
   check("L1 the first press shows the rewrite loader", !(await panelText()).includes("正在提问"), (await panelText()).slice(0, 120));
   check(
-    "L1 the privacy line arrives with the first press",
-    /只发送到 localhost:\d+/.test(await panelText()),
+    "L1 the loader does not print the API host",
+    !/只发送到|localhost:\d+/.test(await panelText()),
     (await panelText()).slice(-80),
   );
   await page.screenshot({ path: path.join(shotDir, "28-first-press-loader.png") });

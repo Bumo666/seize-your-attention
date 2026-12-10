@@ -116,6 +116,8 @@ let undo: UndoState | null = null;
 let toastTimer: number | null = null;
 let apiHost = "";
 let privacyEl: HTMLElement | null = null;
+/** The side of the box the open panel sits on. Kept while it is open, so it never jumps over the box as it grows. */
+let panelSide: "above" | "below" | null = null;
 let mockOn = false;
 
 const loadWindow = window as Window & { [LOADED_FLAG]?: boolean };
@@ -280,6 +282,7 @@ function showPanel(target: HTMLElement | null, model: ShowModel, reason: Fallbac
   const root = ensureUi();
   cancelCloseTimer();
   const hadFocus = root.panel.contains(deepActiveElement());
+  if (root.panel.hidden) panelSide = null; // a fresh panel picks its side again; an open one keeps it
   current = model;
   fallbackReason = reason;
   render(root, model, reason);
@@ -752,6 +755,7 @@ function ensureUi(): Ui {
   host.style.top = "0";
   host.style.zIndex = "2147483647";
 
+  host.dataset.theme = pageTheme(null);
   const shadow = host.attachShadow({ mode: "open" });
 
   const link = document.createElement("link");
@@ -806,14 +810,17 @@ function positionPanel(target: HTMLElement | null): void {
   ui.panel.style.maxHeight = "";
   const height = ui.panel.offsetHeight;
   if (target === null || !target.isConnected) {
+    ui.host.dataset.theme = pageTheme(null);
     ui.panel.style.left = `${Math.max(PANEL_MARGIN, (window.innerWidth - width) / 2)}px`;
     ui.panel.style.top = `${Math.max(PANEL_MARGIN, (window.innerHeight - height) / 3)}px`;
     ui.panel.dataset.placement = "center";
     return;
   }
 
-  const rect = target.getBoundingClientRect();
+  ui.host.dataset.theme = pageTheme(target);
+  const rect = visualBox(target);
   const placement = placePanel({
+    prefer: panelSide ?? undefined,
     target: { top: rect.top, bottom: rect.bottom, left: rect.left },
     panelWidth: width,
     panelHeight: height,
@@ -824,6 +831,43 @@ function positionPanel(target: HTMLElement | null): void {
   ui.panel.style.top = `${placement.top}px`;
   if (placement.maxHeight !== undefined) ui.panel.style.maxHeight = `${placement.maxHeight}px`;
   ui.panel.dataset.placement = placement.above ? "above" : "below";
+  panelSide = placement.above ? "above" : "below";
+}
+
+// The box as the user sees it: chat sites wrap the text field in a padded, rounded composer, and the
+// panel must clear that, not just the bare field. Climb while the ancestor stays close to the field's
+// size, keeping the outermost one that draws a background or border.
+function visualBox(target: HTMLElement): DOMRect {
+  const own = target.getBoundingClientRect();
+  let best = own;
+  let el = target.parentElement;
+  for (let i = 0; i < 6 && el !== null && el !== document.body; i += 1, el = el.parentElement) {
+    const r = el.getBoundingClientRect();
+    if (r.height > own.height + 180 || r.width > own.width + 240) break;
+    const css = getComputedStyle(el);
+    const bg = css.backgroundColor.match(/[\d.]+/g)?.map(Number) ?? [];
+    const painted = (bg.length >= 3 && (bg[3] ?? 1) > 0.05) || parseFloat(css.borderTopWidth) > 0 || css.boxShadow !== "none";
+    if (painted) best = r;
+  }
+  return best;
+}
+
+// The panel takes the page's own light or dark look, not the system's: a dark chat site on a light
+// desktop still gets the dark glass. Walk up from the box to the first solid background.
+function pageTheme(target: HTMLElement | null): "dark" | "light" {
+  const solid = (el: Element | null): number[] | null => {
+    if (el === null) return null;
+    const m = getComputedStyle(el).backgroundColor.match(/[\d.]+/g);
+    if (m === null || m.length < 3) return null;
+    const [r, g, b, a = 1] = m.map(Number);
+    return a >= 0.5 ? [r, g, b] : null;
+  };
+  // The page first (a light text box on a dark page is still a dark page), then up from the box.
+  let rgb: number[] | null = solid(document.body) ?? solid(document.documentElement);
+  for (let el: Element | null = target; el !== null && rgb === null; el = el.parentElement) rgb = solid(el);
+  if (rgb === null) return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  const [r, g, b] = rgb.map((c) => c / 255);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.45 ? "dark" : "light";
 }
 
 // Wait hint: after WAIT_HINT_MS the loading line gains "N s · Esc to cancel", so a slow model never
@@ -1083,7 +1127,9 @@ function questionBlock(question: ElicitQuestionView, labels: Labels): HTMLElemen
   });
   block.appendChild(input);
 
-  block.appendChild(whyLine(question, labels));
+  const why = whyLine(question, labels);
+  if (why.textContent) text.title = why.textContent;
+  block.appendChild(why);
 
   refs?.questions.set(question.id, { block, chips });
   return block;
@@ -1205,7 +1251,9 @@ function footer(buttons: HTMLElement[], hint: string): HTMLElement {
 
   const privacy = document.createElement("div");
   privacy.className = "sya-privacy";
-  privacy.textContent = privacyLine(apiHost, lang, mockOn);
+  // Only the mock-mode notice is shown here; the API host is named on the settings page instead
+  // (a relay's address in the panel leaks into screenshots and recordings, and means little to most people).
+  privacy.textContent = mockOn ? privacyLine(apiHost, lang, mockOn) : "";
   privacyEl = privacy;
   container.appendChild(privacy);
 

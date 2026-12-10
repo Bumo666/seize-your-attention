@@ -20,6 +20,8 @@ export interface PlacementInput {
   viewportWidth: number;
   viewportHeight: number;
   margin?: number;
+  /** The side the open panel is already on: kept while there is usable room, so the panel does not jump. */
+  prefer?: "above" | "below";
 }
 
 export interface Placement {
@@ -42,6 +44,14 @@ export function placePanel(input: PlacementInput): Placement {
   const left = clamp(target.left, margin, Math.max(margin, viewportWidth - panelWidth - margin));
 
   const aboveTop = target.top - panelHeight - margin;
+  if (input.prefer !== undefined) {
+    const above = input.prefer === "above";
+    const room = Math.floor(above ? target.top - margin * 2 : viewportHeight - target.bottom - margin * 2);
+    if (room >= PANEL_MIN_HEIGHT) {
+      if (panelHeight <= room) return { left, top: above ? aboveTop : target.bottom + margin, above };
+      return { left, top: above ? margin : target.bottom + margin, above, maxHeight: room };
+    }
+  }
   if (aboveTop >= margin) return { left, top: aboveTop, above: true };
 
   const belowTop = target.bottom + margin;
