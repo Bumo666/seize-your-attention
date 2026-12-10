@@ -162,3 +162,23 @@ Latency median 7.1 s, p90 9.2 s. Judges agree on 87% of B vs A pairs.
   It is still clearly above the noise floor (50–56%) and both judges agree; the CI lower bound touches 50% for judge 2.
 - Intake cards help but the B-vs-C CIs include 50%: on dev alone "cards beat no cards" is suggestive, not proven.
 - Config frozen here. Next: one holdout run with the same config (`--set holdout`); that is the number to quote.
+
+## 2026-12-10 · elicit-v2-holdout — final, config frozen at v2c
+
+30 real + 10 trivial holdout prompts, never used while tuning. No failed calls (judge-2 timeout 90 s).
+
+| Comparison | Judge 1 (Step-5) | Judge 2 (gpt-6.2-sol) |
+|---|---|---|
+| B vs A | 16/10/4, 70.0% [56.7, 81.7] | 14/10/6, 63.3% [50.0, 76.7] |
+| B vs A′ (same-run answers) | 16/8/6, 66.7% [53.3, 80.0] | 18/5/7, 68.3% [53.3, 81.7] |
+| B (intake cards) vs C (no cards) | 14/5/11, 55.0% [38.3, 71.7] | 12/5/13, 48.3% [31.7, 65.0] |
+| A′ vs A (noise floor) | 48.3% [36.7, 60.0] | 45.0% [28.3, 61.7] |
+| O vs A (oracle) | 100% | 96.7% |
+| Gap closed (non-identical) | 46.2% | 33.0% |
+
+Questions: B 2.17/prompt, answerable 70.8%, key-fact hit 37.8%. 9/10 trivial prompts got zero questions. Latency median 6.6 s, p90 7.9 s.
+
+### Conclusion (Claude)
+- **Asking works.** B beats A on both judges, with the CI lower bound at or above 50% and the noise floor at 45–48%. B vs A′, both answered in the same run, gives the same picture (67–68%). These are the résumé numbers.
+- **Cards do not add measurable value over model-only asking.** B vs C is 55% and 48%, with CIs centred on a tie. The dev hint (61–64%) did not replicate. The README says so explicitly, and the cards are kept for traceability (each question cites its checklist item), not as a quality claim.
+- Next research question, if any: whether cards help on weaker elicitor models, or for the coding-agent prompts planned in step (2).

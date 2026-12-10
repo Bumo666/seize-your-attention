@@ -92,7 +92,19 @@ Each prompt carries 3–5 **hidden facts** known only to the user. A simulated u
 | O | oracle: original + all hidden facts (upper bound) |
 | A′ | the original answered a second time (noise floor) |
 
-<!-- RESULTS TABLE: filled from eval/RESULTS.md after the elicit-v2 run -->
+**Holdout results** (30 real prompts never used while tuning; config frozen before the run; elicitor, worker and simulated user: Step-5; win rate counts ties as half, 95% paired-bootstrap CI):
+
+| Comparison | Judge 1 (Step-5) | Judge 2 (gpt-6.2-sol) |
+|---|---|---|
+| **B vs A** — asking vs. your original | **70.0%** [56.7, 81.7] | **63.3%** [50.0, 76.7] |
+| B vs A′ — both answered in the same run | 66.7% [53.3, 80.0] | 68.3% [53.3, 81.7] |
+| A′ vs A — noise floor | 48.3% | 45.0% |
+| O vs A — oracle ceiling | 100% | 96.7% |
+| B vs C — intake cards vs. no cards | 55.0% [38.3, 71.7] | 48.3% [31.7, 65.0] |
+
+- Asking 0–3 questions and appending the answers clearly beats the original prompt, well above the noise floor, and both judges agree.
+- It closes about 33–46% of the gap to the oracle. 9 of 10 trivial prompts got no questions; median latency is 6.6 s.
+- **What did not hold up:** on the holdout set, the intake cards did **not** beat letting the model choose questions on its own (B vs C is a tie). The cards still make every question traceable to a cited checklist item, but we do not claim they improve answers.
 
 All runs, raw results, and the mistakes we found in our own evaluation are documented in [`eval/RESULTS.md`](eval/RESULTS.md).
 
