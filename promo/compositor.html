@@ -243,11 +243,22 @@
     // 3. the question mark
     let drawn = 0, scale = 1, dx = 0, dy = 0, hookOp = 1, dotOp = 1, dotR = 3.2, m = 0;
     const hotF = filmOf(M.hotkey.t);
+    const ho = plan.shots.find((k) => k.handoff);
+    const hoBase = (k) => k ? { x: k.handoff.x, y: k.handoff.y, s: k.handoff.scale } : { x: 0, y: 0, s: 1 };
     if (t < demoStart) {
       // nature: drawn a little further on every cut
       const reveal = ease(clamp(local / 0.55));
       drawn = s.kind === "black" ? 0 : lerp(prevDraw(s), s.draw, reveal);
       dotOp = s.kind === "black" ? ease(clamp((t - 0.4) / 0.7)) : 1;
+      if (s.handoff && clips[s.id]) {
+        // a real hand draws the "?" on the glass: ours steps aside, then lifts off the drawing at its size
+        const h = s.handoff;
+        const outA = 1 - ease(clamp((local - h.out[0]) / (h.out[1] - h.out[0])));
+        const inA = ease(clamp((local - h.in[0]) / (h.in[1] - h.in[0])));
+        drawn = 1;
+        if (local < h.in[0]) { hookOp = outA; dotOp = outA; }
+        else { hookOp = inA; dotOp = inA; dx = h.x; dy = h.y; scale = h.scale; }
+      }
     } else if (t < hotF + 0.5) {
       // bridge: shrink, hover over the chat box while the words are typed, then drop into it as the panel is called
       drawn = 1;
@@ -258,8 +269,9 @@
       const into = c.at(box.x + box.width * 0.5, box.y + box.height * 0.5);
       const pA = ease(clamp((t - demoStart) / 0.9));
       const pB = ease(clamp((t - (hotF - 0.55)) / 0.55));
-      const tgt = [lerp(lerp(MARK_C[0], hover[0], pA), into[0], pB), lerp(lerp(MARK_C[1], hover[1], pA), into[1], pB)];
-      scale = lerp(lerp(1, 0.24, pA), 0.06, pB);
+      const b0 = ho && clips[ho.id] ? hoBase(ho) : hoBase(null);
+      const tgt = [lerp(lerp(MARK_C[0] + b0.x, hover[0], pA), into[0], pB), lerp(lerp(MARK_C[1] + b0.y, hover[1], pA), into[1], pB)];
+      scale = lerp(lerp(b0.s, 0.24, pA), 0.06, pB);
       dx = tgt[0] - MARK_C[0]; dy = tgt[1] - MARK_C[1];
       hookOp = 1 - ease(clamp((t - hotF + 0.12) / 0.22));
       const burst = clamp((t - hotF + 0.05) / 0.45);
