@@ -13,7 +13,9 @@ in the middle of the frame at about 70 % of the frame height, leaving calm space
       finds where the subject's curve lies (matching the guide stroke against the image's contrast with its own
       background) and moves the image with a uniform scale and a translation only, so the curve sits on the
       guide; output 1920 x 1080 <name>-首帧.png and a <name>.check.png with the guide drawn on top.
-      --nudge adds a manual correction in output pixels / as a factor, after looking at the check image.
+      --nudge adds a manual correction in output pixels / as a factor, after looking at the check image;
+      --fit scale,dx,dy skips the search and states where the subject's curve is (scale and offset from the guide,
+      in output pixels), for subjects the search cannot read (faint aurora, busy texture).
 """
 import os, sys
 import numpy as np
@@ -29,7 +31,7 @@ ANCHOR = (63, 65.5)  # this unit point sits at (50 %, 52 %) of the frame
 WIDTH = {"thin": 26, "mid": 60, "thick": 110}  # stroke width in output px
 LIGHT, DARK = (200, 200, 200), (60, 60, 60)
 ZOOM_LIMIT = 1.10  # up to 10 % short: zoom in a little
-PAD_LIMIT = 1.25  # up to 25 % short at an edge is filled by extending the edge pixels (blurred); beyond that the image is zoomed
+PAD_LIMIT = 1.45  # up to 45 % short at an edge is filled by mirroring the picture's edge; beyond that the image is zoomed
 
 
 def curve(w, h, scale=1.0, dx=0.0, dy=0.0, n=400):
@@ -120,9 +122,9 @@ def find(im, tier):
     return v, s, ix * OUT_W / w, iy * OUT_W / w
 
 
-def align(path, out_dir, tier, nudge=(0, 0, 1)):
+def align(path, out_dir, tier, nudge=(0, 0, 1), fit=None):
     im = Image.open(path).convert("RGB")
-    v, s, dx, dy = find(im, tier)
+    v, s, dx, dy = (0.0, *fit) if fit else find(im, tier)
     # source fitted to 1920 wide; the subject's curve is the guide scaled by s and moved by (dx, dy) about the guide
     base = OUT_W / im.width
     k = base / s * nudge[2]
@@ -142,21 +144,15 @@ def align(path, out_dir, tier, nudge=(0, 0, 1)):
     big = im.resize((round(im.width * k), round(im.height * k)), Image.LANCZOS)
     left, top = round(sx * k - gx - nudge[0]), round(sy * k - gy - nudge[1])
     if 1.0001 < need <= PAD_LIMIT:
-        # a little short at an edge: fill the gap from the picture's own edge (the calm part of these frames),
-        # so the subject keeps the guide size
-        warn = f"  (edge extended and blurred, up to {max(-left, -top, left + OUT_W - big.width, top + OUT_H - big.height)} px)"
-        # extend the picture's own edge pixels outward, blur the extension, keep the real picture sharp
+        # short at an edge: fill the gap from the picture's own edge (the calm part of these frames), so the
+        # subject keeps the guide size
+        warn = f"  (edge mirrored, up to {max(-left, -top, left + OUT_W - big.width, top + OUT_H - big.height)} px)"
+        # mirror the picture's own edge outward: rock, sky, water and paper continue naturally, unlike a smear
         x0, y0 = max(0, left), max(0, top)
         x1, y1 = min(big.width, left + OUT_W), min(big.height, top + OUT_H)
-        part = np.asarray(big.crop((x0, y0, x1, y1)), float)
+        part = np.asarray(big.crop((x0, y0, x1, y1)))
         pads = ((y0 - top, top + OUT_H - y1), (x0 - left, left + OUT_W - x1), (0, 0))
-        ext = np.pad(part, pads, mode="edge")
-        soft = np.asarray(Image.fromarray(ext.astype(np.uint8)).filter(ImageFilter.GaussianBlur(24)), float)
-        mask = np.zeros(ext.shape[:2])
-        mask[pads[0][0] : pads[0][0] + part.shape[0], pads[1][0] : pads[1][0] + part.shape[1]] = 1
-        mask = np.asarray(Image.fromarray((mask * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(6)), float)[..., None] / 255
-        mask = np.minimum(mask * 2, 1)  # feather only just inside the real edge
-        out = Image.fromarray((ext * mask + soft * (1 - mask)).astype(np.uint8))
+        out = Image.fromarray(np.pad(part, pads, mode="symmetric"))
     else:
         out = big.crop((left, top, left + OUT_W, top + OUT_H))
     name = os.path.splitext(os.path.basename(path))[0].replace("-原图", "")
@@ -184,6 +180,7 @@ if __name__ == "__main__":
     opt = lambda k, d: a[a.index(k) + 1] if k in a else d
     out, tier = opt("--out", None), opt("--tier", "mid")
     nudge = tuple(float(x) for x in opt("--nudge", "0,0,1").split(","))
-    files = [f for i, f in enumerate(a[1:], 1) if not f.startswith("--") and a[i - 1] not in ("--out", "--tier", "--nudge")]
+    fit = tuple(float(x) for x in opt("--fit", "").split(",")) if "--fit" in a else None
+    files = [f for i, f in enumerate(a[1:], 1) if not f.startswith("--") and a[i - 1] not in ("--out", "--tier", "--nudge", "--fit")]
     for f in files:
-        align(f, out or os.path.join(os.path.dirname(f) or ".", "aligned"), tier, nudge)
+        align(f, out or os.path.join(os.path.dirname(f) or ".", "aligned"), tier, nudge, fit)
