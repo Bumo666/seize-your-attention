@@ -14,7 +14,8 @@
     "sya": "node src/cli/sya.ts",
     "demo": "node scripts/demo-server.ts",
     "test:e2e": "npm run build:ext && node tests/e2e/extension.e2e.mjs",
-    "pack:ext": "npm run build:ext && node scripts/pack-extension.mjs"
+    "pack:ext": "npm run build:ext && node scripts/pack-extension.mjs",
+    "test:sites": "npm run build:ext && node tests/sites/real-sites.mjs"
   },
   "keywords": [],
   "author": "Bumo666",

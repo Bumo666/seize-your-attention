@@ -4,6 +4,8 @@
 export const PANEL_MARGIN = 10;
 export const PANEL_MAX_WIDTH = 520;
 export const PANEL_MIN_WIDTH = 280;
+/** Below this much room on either side, shrinking the panel would make it useless; overlap instead. */
+export const PANEL_MIN_HEIGHT = 160;
 
 export interface BoxLike {
   top: number;
@@ -24,6 +26,8 @@ export interface Placement {
   left: number;
   top: number;
   above: boolean;
+  /** Set when the panel must shrink (and scroll inside) to stay clear of the box. */
+  maxHeight?: number;
 }
 
 export function panelWidthFor(viewportWidth: number, margin: number = PANEL_MARGIN): number {
@@ -43,8 +47,19 @@ export function placePanel(input: PlacementInput): Placement {
   const belowTop = target.bottom + margin;
   if (belowTop + panelHeight <= viewportHeight - margin) return { left, top: belowTop, above: false };
 
-  // Neither side fits: keep the side with more room and stay inside the viewport.
-  const above = target.top - margin >= viewportHeight - margin - target.bottom;
+  // Neither side fits (a box in the middle of a short window): take the side with more room and
+  // shrink the panel to it, so the panel never covers the box the user is typing in.
+  const roomAbove = target.top - margin * 2;
+  const roomBelow = viewportHeight - target.bottom - margin * 2;
+  const above = roomAbove >= roomBelow;
+  const room = Math.floor(Math.max(roomAbove, roomBelow));
+  if (room >= PANEL_MIN_HEIGHT) {
+    return above
+      ? { left, top: margin, above, maxHeight: room }
+      : { left, top: target.bottom + margin, above, maxHeight: room };
+  }
+
+  // Too little room anywhere: stay inside the viewport, even if that means covering the box.
   const maxTop = Math.max(margin, viewportHeight - panelHeight - margin);
   return { left, top: clamp(above ? aboveTop : belowTop, margin, maxTop), above };
 }

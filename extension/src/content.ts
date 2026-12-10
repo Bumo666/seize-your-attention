@@ -378,16 +378,19 @@ async function writeBack(write: WriteBack): Promise<void> {
     return;
   }
 
-  const appendRun = write.kind === "append" && kindOf(target) === "contenteditable";
-  const ok =
+  const richAppend = write.kind === "append" && kindOf(target) === "contenteditable";
+  const result =
     write.kind === "append"
       ? insertEditableText(target, write.payload)
       : replaceEditableText(target, write.payload);
+  const ok = result !== false;
+  // Only the bare-node fallback needs removing by hand; a native append is on the undo stack.
+  const appendRun = result === "run";
   const landed = await settle(target);
 
   // A rich editor's innerText puts a line break (or nothing) between the last existing block
   // and a new text run, so accept those renderings of the same appended text.
-  const expected = appendRun
+  const expected = richAppend
     ? [`${draft}${write.payload}`, `${draft}\n${write.payload}`]
     : [write.expected];
   if (!ok || !expected.some((text) => holdsRewrite(landed, text))) {
@@ -779,6 +782,8 @@ function positionPanel(target: HTMLElement | null): void {
   const width = panelWidthFor(window.innerWidth);
   ui.panel.style.width = `${width}px`;
 
+  // Measure the natural height (CSS caps only), not the height a previous placement squeezed it to.
+  ui.panel.style.maxHeight = "";
   const height = ui.panel.offsetHeight;
   if (target === null || !target.isConnected) {
     ui.panel.style.left = `${Math.max(PANEL_MARGIN, (window.innerWidth - width) / 2)}px`;
@@ -797,6 +802,7 @@ function positionPanel(target: HTMLElement | null): void {
   });
   ui.panel.style.left = `${placement.left}px`;
   ui.panel.style.top = `${placement.top}px`;
+  if (placement.maxHeight !== undefined) ui.panel.style.maxHeight = `${placement.maxHeight}px`;
   ui.panel.dataset.placement = placement.above ? "above" : "below";
 }
 

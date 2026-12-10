@@ -638,7 +638,8 @@ try {
   check("H1 cc-number value untouched", (await page.inputValue("#cc")) === "4111 1111");
   await page.keyboard.press("Escape");
 
-  // H2: ask mode appends to a rich editor and leaves every existing node byte-identical.
+  // H2: ask mode appends to a rich editor through the browser's own typing path (so editors
+  // that keep a model see it), and the existing formatting is kept.
   await setSettings("test-key", "ask");
   await page.goto(base);
   await page.bringToFront();
@@ -654,7 +655,13 @@ try {
   await page.keyboard.press("Control+Enter");
   await page.waitForTimeout(500);
   const richAfter = await page.evaluate(() => document.getElementById("rich").innerHTML);
-  check("H2 rich editor keeps its exact innerHTML prefix", richAfter.startsWith(richBefore), richAfter.slice(0, 160));
+  const firstBlock = richBefore.slice(0, richBefore.indexOf("</p>") + 4);
+  check("H2 rich editor keeps the earlier blocks byte-identical", richAfter.startsWith(firstBlock), richAfter.slice(0, 160));
+  check(
+    "H2 the sentence continues the last line (no new paragraph)",
+    (await page.evaluate(() => document.getElementById("rich").innerText)).trimEnd().split("\n").pop().startsWith("first item"),
+    await page.evaluate(() => document.getElementById("rich").innerText),
+  );
   check(
     "H2 bold, link and code survive",
     richAfter.includes("<b>fix</b>") &&

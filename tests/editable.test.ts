@@ -384,16 +384,40 @@ describe("panel placement", () => {
     expect(placement.left).toBe(900 - 420 - 10);
   });
 
-  it("stays inside the viewport when neither side fits", () => {
-    const placement = placePanel({
+  it("shrinks the panel to the roomier side instead of covering the box when neither side fits", () => {
+    // box in the middle of a short window: 280 px above, 300 px below
+    const below = placePanel({
       target: { top: 300, bottom: 380, left: 40 },
       panelWidth: 420,
       panelHeight: 600,
       viewportWidth: 900,
       viewportHeight: 700,
     });
+    expect(below).toMatchObject({ above: false, top: 390, maxHeight: 300 });
+    expect(below.top + (below.maxHeight ?? 0)).toBeLessThanOrEqual(700 - 10);
+
+    const above = placePanel({
+      target: { top: 466, bottom: 520, left: 40 },
+      panelWidth: 420,
+      panelHeight: 470,
+      viewportWidth: 1280,
+      viewportHeight: 860,
+    });
+    expect(above).toMatchObject({ above: true, top: 10, maxHeight: 446 });
+    expect(above.top + (above.maxHeight ?? 0)).toBeLessThanOrEqual(466 - 10);
+  });
+
+  it("stays inside the viewport (and may cover the box) when there is almost no room anywhere", () => {
+    const placement = placePanel({
+      target: { top: 120, bottom: 260, left: 40 },
+      panelWidth: 420,
+      panelHeight: 300,
+      viewportWidth: 900,
+      viewportHeight: 380,
+    });
+    expect(placement.maxHeight).toBeUndefined();
     expect(placement.top).toBeGreaterThanOrEqual(10);
-    expect(placement.top + 600).toBeLessThanOrEqual(700);
+    expect(placement.top + 300).toBeLessThanOrEqual(380);
   });
 
   it("caps the panel width and shrinks it on narrow screens", () => {

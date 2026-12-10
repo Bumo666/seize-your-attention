@@ -113,15 +113,21 @@ export function replaceEditableText(element: HTMLElement, text: string): boolean
 }
 
 /**
- * Append `text` at the end without touching what is already there (ask mode). The existing
- * nodes keep their formatting, links and code; the new text only grows the end of the box.
+ * How an append landed: "native" went through the browser's editing pipeline (the editor saw
+ * it as typing, and native undo can take it back); "run" is the bare text node fallback.
  */
-export function insertEditableText(element: HTMLElement, text: string): boolean {
+export type AppendResult = "native" | "run" | false;
+
+/**
+ * Append `text` at the end without touching what is already there (ask mode). The existing
+ * text keeps its formatting, links and code; the new text only grows the end of the box.
+ */
+export function insertEditableText(element: HTMLElement, text: string): AppendResult {
   const kind = kindOf(element);
   if (kind === null) return false;
   element.focus();
   if (kind === "contenteditable") return appendContentEditable(element, text);
-  return appendFormField(element as HTMLTextAreaElement | HTMLInputElement, kind, text);
+  return appendFormField(element as HTMLTextAreaElement | HTMLInputElement, kind, text) ? "native" : false;
 }
 
 // Selecting the element's contents and inserting replaces the text through the browser's
@@ -140,7 +146,39 @@ function replaceContentEditable(element: HTMLElement, text: string): boolean {
   return true;
 }
 
-function appendContentEditable(element: HTMLElement, text: string): boolean {
+// Rich editors (ProseMirror, Quill, Lexical, Slate) keep their own model of the text. A text
+// node added behind their back is re-parsed as a new paragraph, reverted, or never reaches the
+// model and is lost on send (seen on real sites). So the caret goes after the last character of
+// the existing text and the browser types the suffix in, exactly as if the person had; the bare
+// node is only the fallback for boxes where the browser refuses to edit.
+function appendContentEditable(element: HTMLElement, text: string): AppendResult {
+  const doc = element.ownerDocument;
+  const last = lastTextNode(element);
+  if (last !== null) {
+    const caret = doc.createRange();
+    caret.setStart(last, last.length);
+    caret.collapse(true);
+    const selection = doc.defaultView?.getSelection() ?? null;
+    if (selection !== null) {
+      selection.removeAllRanges();
+      selection.addRange(caret);
+      if (doc.execCommand("insertText", false, text)) return "native";
+    }
+  }
+  return appendRun(element, text) ? "run" : false;
+}
+
+/** The last text node that holds something other than whitespace (layout whitespace between blocks is skipped). */
+function lastTextNode(element: HTMLElement): Text | null {
+  const walker = element.ownerDocument.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+  let found: Text | null = null;
+  for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+    if ((node.textContent ?? "").trim() !== "") found = node as Text;
+  }
+  return found;
+}
+
+function appendRun(element: HTMLElement, text: string): boolean {
   const doc = element.ownerDocument;
   const run = doc.createTextNode(text);
   const range = doc.createRange();
