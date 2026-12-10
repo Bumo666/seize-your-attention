@@ -37,6 +37,7 @@ const PAGE = `<!doctype html><meta charset="utf-8"><title>SYA test</title>
 <p>single-line input</p><input id="inp" type="text" style="width:100%">
 <p>rich editor</p>
 <div id="rich" contenteditable="true" style="border:1px solid #999;padding:8px"><p>Please <b>fix</b> the <a href="https://example.com/parser">parser</a> and keep <code>API</code> stable</p><ul><li>first item</li></ul></div>
+<div id="richcode" contenteditable="true" style="border:1px solid #999;padding:8px"><p>重构 <b>parser</b> 里的 <code>parse()</code></p></div>
 </body>`;
 const server = http.createServer((req, res) => {
   if (req.method === "POST" && req.url?.endsWith("/chat/completions")) {
@@ -671,6 +672,33 @@ try {
   );
   check("H2 the answered sentence is appended", richAfter.includes("数据库是 MySQL"), richAfter.slice(-80));
   await page.screenshot({ path: path.join(shotDir, "27-rich-append.png") });
+
+  // H3: a draft ending in `code` must not turn the appended answer into code, and both Undo
+  // (toast) and Ctrl+Z put the editor back byte-for-byte.
+  for (const how of ["toast", "ctrl+z"]) {
+    await page.goto(base);
+    await page.bringToFront();
+    const codeBefore = await page.evaluate(() => document.getElementById("richcode").innerHTML);
+    await page.click("#richcode");
+    await trigger();
+    await waitPanel("用什么数据库？");
+    await page.locator(".sya-chip", { hasText: "MySQL" }).click();
+    await page.keyboard.press("Control+Enter");
+    await page.waitForTimeout(500);
+    const codeAfter = await page.evaluate(() => document.getElementById("richcode").innerHTML);
+    if (how === "toast") {
+      check("H3 the draft's code and bold are kept", codeAfter.includes("<b>parser</b>") && codeAfter.includes("<code>parse()</code>"), codeAfter);
+      check("H3 the appended answer is outside the code", /<\/code>[^<]*数据库是 MySQL/.test(codeAfter), codeAfter);
+      await page.locator(".sya-toast-undo").click();
+    } else {
+      await page.click("#richcode");
+      await page.keyboard.press("Control+End");
+      await page.keyboard.press("Control+z");
+    }
+    await page.waitForTimeout(300);
+    const codeUndone = await page.evaluate(() => document.getElementById("richcode").innerHTML);
+    check(`H3 undo via ${how} restores the exact draft`, codeUndone === codeBefore, codeUndone);
+  }
 
   // H2: nothing answered means the composed prompt equals the original, so nothing is written.
   await page.goto(base);

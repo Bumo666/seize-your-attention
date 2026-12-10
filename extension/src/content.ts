@@ -71,6 +71,8 @@ interface UndoState {
   rewritten: string;
   /** The text run we appended in ask mode, so undo can remove exactly that run. */
   appendPayload: string | null;
+  /** Native undo steps that take our write back (2 when the append also cleared formatting). */
+  undoSteps: number;
   expiresAt: number;
   timer: number;
   lang: Lang;
@@ -403,7 +405,7 @@ async function writeBack(write: WriteBack): Promise<void> {
   }
 
   closePanel();
-  startUndo(target, draft, landed, write.asked, appendRun ? write.payload : null);
+  startUndo(target, draft, landed, write.asked, appendRun ? write.payload : null, result === "native-unformatted" ? 2 : 1);
 }
 
 function settle(target: HTMLElement): Promise<string> {
@@ -433,6 +435,7 @@ function startUndo(
   rewritten: string,
   asked: boolean,
   appendPayload: string | null,
+  undoSteps = 1,
 ): void {
   clearUndo();
   const timer = window.setTimeout(() => clearUndo(), UNDO_WINDOW_MS);
@@ -441,6 +444,7 @@ function startUndo(
     original,
     rewritten,
     appendPayload,
+    undoSteps,
     expiresAt: Date.now() + UNDO_WINDOW_MS,
     timer,
     lang,
@@ -477,7 +481,7 @@ function performUndo(): void {
   // so remove that run; everything else goes through native undo (formatting included).
   active.target.focus();
   if (active.appendPayload === null || !removeAppendedRun(active.target, active.appendPayload)) {
-    active.target.ownerDocument.execCommand("undo");
+    nativeUndo(active);
   }
   if (!holdsExactly(readEditableText(active.target), active.original)) {
     replaceEditableText(active.target, active.original);
@@ -485,6 +489,14 @@ function performUndo(): void {
   clearUndo();
   const restored = holdsExactly(readEditableText(active.target), active.original);
   showToast(restored ? labels.restored : labels.keptEdits, false);
+}
+
+function nativeUndo(active: UndoState): void {
+  const doc = active.target.ownerDocument;
+  for (let step = 0; step < active.undoSteps; step += 1) {
+    doc.execCommand("undo");
+    if (holdsExactly(readEditableText(active.target), active.original)) return;
+  }
 }
 
 function isUndoKey(event: KeyboardEvent): boolean {
@@ -509,6 +521,14 @@ function onKeyDown(event: KeyboardEvent): void {
     const holds = active.target.isConnected && holdsExactly(readEditableText(active.target), active.rewritten);
     if (holds && active.appendPayload !== null && removeAppendedRun(active.target, active.appendPayload)) {
       swallow(event);
+      clearUndo();
+      return;
+    }
+    // An append that also cleared inherited formatting is two native steps; one Ctrl+Z must
+    // still put the draft back, so take both here.
+    if (holds && active.undoSteps > 1) {
+      swallow(event);
+      nativeUndo(active);
       clearUndo();
       return;
     }

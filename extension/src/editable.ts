@@ -114,9 +114,10 @@ export function replaceEditableText(element: HTMLElement, text: string): boolean
 
 /**
  * How an append landed: "native" went through the browser's editing pipeline (the editor saw
- * it as typing, and native undo can take it back); "run" is the bare text node fallback.
+ * it as typing, and one native undo takes it back); "native-unformatted" also cleared the bold
+ * or code it would have inherited (two native undo steps); "run" is the bare text node fallback.
  */
-export type AppendResult = "native" | "run" | false;
+export type AppendResult = "native" | "native-unformatted" | "run" | false;
 
 /**
  * Append `text` at the end without touching what is already there (ask mode). The existing
@@ -162,10 +163,41 @@ function appendContentEditable(element: HTMLElement, text: string): AppendResult
     if (selection !== null) {
       selection.removeAllRanges();
       selection.addRange(caret);
-      if (doc.execCommand("insertText", false, text)) return "native";
+      const before = last.length;
+      if (doc.execCommand("insertText", false, text)) {
+        return unformatAppended(element, last, before, selection) ? "native-unformatted" : "native";
+      }
     }
   }
   return appendRun(element, text) ? "run" : false;
+}
+
+// Inline formatting a typed suffix would inherit from the end of the draft. Links are left out:
+// browsers already type outside a link's end.
+const INLINE_FORMAT = new Set([
+  "B", "STRONG", "I", "EM", "U", "S", "STRIKE", "DEL", "INS", "CODE", "KBD", "SAMP", "TT",
+  "SUB", "SUP", "MARK", "SMALL", "BIG", "FONT",
+]);
+
+// A draft that ends in bold or `code` would make the typed answer bold or code too. Select just
+// the characters we typed and clear their inline formatting through the same editing pipeline;
+// the draft's own formatting is untouched (verified in Chromium: <code>API</code>。X).
+function unformatAppended(element: HTMLElement, node: Text, from: number, selection: Selection): boolean {
+  if (!node.isConnected || node.length <= from) return false;
+  let formatted = false;
+  for (let el = node.parentElement; el !== null && el !== element; el = el.parentElement) {
+    if (INLINE_FORMAT.has(el.tagName)) formatted = true;
+  }
+  if (!formatted) return false;
+  const doc = element.ownerDocument;
+  const typed = doc.createRange();
+  typed.setStart(node, from);
+  typed.setEnd(node, node.length);
+  selection.removeAllRanges();
+  selection.addRange(typed);
+  const cleared = doc.execCommand("removeFormat");
+  selection.collapseToEnd();
+  return cleared;
 }
 
 /** The last text node that holds something other than whitespace (layout whitespace between blocks is skipped). */
