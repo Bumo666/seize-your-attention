@@ -25,9 +25,21 @@
   #mark { position: absolute; left: 50%; top: 50%; width: 640px; height: 640px; margin: -330px 0 0 -320px; overflow: visible; }
   #tile { transform-origin: 64px 64px; }
   .end { position: absolute; left: 0; right: 0; text-align: center; font-family: "Promo Inter", "Noto Sans SC", sans-serif; }
-  #name { top: 742px; font-weight: 600; font-size: 40px; letter-spacing: -.01em; color: #fffcf0; }
-  #line { top: 802px; font-weight: 400; font-size: 22px; letter-spacing: .06em; color: rgba(255,252,240,.62); }
+  #name { top: 676px; font-weight: 600; font-size: 40px; letter-spacing: -.01em; color: #fffcf0; }
+  #line { top: 736px; font-weight: 400; font-size: 22px; letter-spacing: .06em; color: rgba(255,252,240,.62); }
   #oss { bottom: 18px; font-weight: 500; font-size: 18px; letter-spacing: .16em; color: rgba(255,252,240,.55); text-transform: uppercase; }
+  /* end-card type options (?type=serif|light|tagline), owner asked for more refined type on 2026-12-10 */
+  body.type-serif #name { font-family: "Noto Serif SC", serif; font-weight: 500; font-size: 56px; letter-spacing: var(--track, 0em); top: 664px; color: #f6f1e4;
+    font-kerning: normal; font-feature-settings: "kern", "liga"; text-rendering: geometricPrecision; }
+  body.type-serif #line { font-family: "Noto Serif SC", serif; font-weight: 400; font-size: 20px; letter-spacing: 0.3em; top: 788px; color: rgba(246,241,228,.56); padding-left: .3em; }
+  body.type-serif.en #line { letter-spacing: 0.12em; font-size: 22px; padding-left: .12em; }
+  body.type-serif #line .latin { letter-spacing: .04em; margin: 0 .3em 0 .1em; }
+  body.type-serif #line .gap { display: inline-block; width: .9em; }
+  body.type-serif #rule { position: absolute; left: 50%; top: 764px; width: 28px; height: 1px; margin-left: -14px; background: #DA702C; opacity: 0; }
+  body.type-light #name { font-weight: 250; font-size: 50px; letter-spacing: 0.01em; top: 668px; }
+  body.type-light #line { font-family: "Noto Sans SC", sans-serif; font-weight: 300; font-size: 18px; letter-spacing: 0.52em; top: 744px; color: rgba(255,252,240,.55); }
+  body.type-tagline #line { font-family: "Noto Serif SC", serif; font-weight: 500; font-size: 46px; letter-spacing: 0.04em; top: 662px; color: #fffcf0; }
+  body.type-tagline #name { font-weight: 500; font-size: 15px; letter-spacing: 0.32em; text-transform: uppercase; top: 742px; color: rgba(255,252,240,.55); }
 </style>
 </head>
 <body>
@@ -49,11 +61,15 @@
   </svg>
   <div class="end" id="name" style="opacity:0">Seize Your Attention</div>
   <div class="end" id="line" style="opacity:0"></div>
+  <div id="rule"></div>
   <div class="end" id="oss" style="opacity:0">Open source · MIT</div>
 </div>
 <script>
   const q = new URLSearchParams(location.search);
   const lang = q.get("lang") === "en" ? "en" : "zh";
+  const type = q.get("type") || "serif";
+  if (type !== "base") document.body.classList.add(`type-${type}`);
+  document.body.classList.add(lang);
   let plan = null, clips = {}, current = null;
   const ease = (t) => t * t * t * (t * (t * 6 - 15) + 10); // smootherstep
   const clamp = (x) => Math.max(0, Math.min(1, x));
@@ -66,7 +82,11 @@
 
   window.setup = async (shots, available) => {
     plan = shots;
-    document.getElementById("line").textContent = plan.tagline[lang];
+    const tag = plan.tagline[lang];
+    const lineEl = document.getElementById("line");
+    if (document.body.classList.contains("type-serif") && lang === "zh") {
+      lineEl.innerHTML = tag.replace(/([A-Za-z]+)/g, '<span class="latin">$1</span>').replace(/[，,]\s*/g, '<span class="gap"></span>');
+    } else lineEl.textContent = tag;
     for (const s of plan.shots) {
       if (s.kind === "footage" && available.includes(s.id)) {
         const v = document.createElement("video");
@@ -136,10 +156,18 @@
     for (const id of ["thick", "serif"]) document.getElementById(id).setAttribute("opacity", String(clamp((m - 0.6) / 0.4)));
     const textIn = s.kind === "morph" ? ease(clamp((local - 0.45) / 0.3)) : 0;
     const scaleMark = s.kind === "morph" ? lerp(1, 0.5, ease(clamp((local - 0.3) / 0.4))) : 1;
-    mark.style.transform = s.kind === "product" ? "translate(-680px, -330px) scale(0.18)" : `translateY(${lerp(0, -120, ease(clamp((local - 0.3) / 0.4)) * (s.kind === "morph" ? 1 : 0))}px) scale(${scaleMark})`;
+    mark.style.transform = s.kind === "product" ? "translate(-680px, -330px) scale(0.18)" : `translateY(${lerp(0, -60, ease(clamp((local - 0.3) / 0.4)) * (s.kind === "morph" ? 1 : 0))}px) scale(${scaleMark})`;
     mark.style.display = s.kind === "product" ? "none" : "";
-    document.getElementById("name").style.opacity = String(textIn);
-    document.getElementById("line").style.opacity = String(textIn * 0.9);
+    const nameEl = document.getElementById("name"), lineEl = document.getElementById("line"), rule = document.getElementById("rule");
+    const lineIn = s.kind === "morph" ? ease(clamp((local - 0.55) / 0.25)) : 0;
+    nameEl.style.opacity = String(textIn);
+    nameEl.style.setProperty("--track", `${lerp(0.08, -0.005, textIn).toFixed(4)}em`);
+    nameEl.style.filter = `blur(${lerp(6, 0, textIn).toFixed(2)}px)`;
+    nameEl.style.transform = `translateY(${lerp(10, 0, textIn).toFixed(2)}px)`;
+    lineEl.style.opacity = String(lineIn * 0.95);
+    lineEl.style.filter = `blur(${lerp(4, 0, lineIn).toFixed(2)}px)`;
+    rule.style.opacity = String(lineIn);
+    rule.style.transform = `scaleX(${lerp(0, 1, lineIn).toFixed(3)})`;
     // product: the real panel on our demo stage, slow push-in, open-source line at the bottom
     if (s.kind === "product") {
       el.style.transform = `scale(${lerp(1.0, 1.04, local)})`;

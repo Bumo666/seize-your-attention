@@ -18,6 +18,7 @@ const arg = (name, fallback) => {
   return i > 0 ? process.argv[i + 1] : fallback;
 };
 const lang = arg("lang", "zh");
+const type = arg("type", "");
 const stills = arg("stills", null);
 const audio = arg("audio", null);
 const out = path.resolve(arg("out", path.join(root, "dist", "promo", `promo.${lang}.mp4`)));
@@ -60,12 +61,12 @@ const browser = await chromium.launch({ channel: "chromium" });
 const page = await browser.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: 1 });
 const frameDir = fs.mkdtempSync(path.join(os.tmpdir(), "sya-promo-"));
 try {
-  await page.goto(`${base}/compositor.html?lang=${lang}`);
+  await page.goto(`${base}/compositor.html?lang=${lang}${type ? `&type=${type}` : ""}`);
   await page.evaluate(([p, a]) => window.setup(p, a), [plan, available]);
   if (stills) {
     fs.mkdirSync(path.resolve(stills), { recursive: true });
     for (const s of plan.shots) {
-      await page.evaluate((t) => window.renderAt(t), s.start + (s.end - s.start) * 0.7);
+      await page.evaluate((t) => window.renderAt(t), s.start + (s.end - s.start) * (s.kind === "morph" ? 0.95 : 0.7));
       await page.screenshot({ path: path.join(path.resolve(stills), `${s.id}.png`) });
     }
     console.log(`stills → ${path.resolve(stills)} (footage: ${available.join(", ") || "none"})`);
