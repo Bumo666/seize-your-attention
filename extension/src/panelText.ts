@@ -42,6 +42,10 @@ export interface Labels {
   unreadableReply: string;
   networkFailed: string;
   asking: string;
+  /** Shown under the loading line after a few seconds; {s} is the whole seconds waited. */
+  waitHint: string;
+  /** Replaces waitHint once the wait is long. */
+  waitSlow: string;
   alreadyClear: string;
   previewTitle: string;
   orType: string;
@@ -102,6 +106,8 @@ const EN: Labels = {
   unreadableReply: "The model's reply could not be read. Try again or switch models in Settings.",
   networkFailed: "Could not reach the model endpoint. Check the Base URL and your network.",
   asking: "Asking…",
+  waitHint: "{s} s · Esc to cancel",
+  waitSlow: "{s} s · Some models think for a while first · Esc to cancel",
   alreadyClear: "Already clear — nothing to add",
   previewTitle: "What will be sent",
   orType: "or type…",
@@ -156,6 +162,8 @@ const ZH: Labels = {
   unreadableReply: "无法读取模型的回复，请重试或到设置里更换模型。",
   networkFailed: "无法连接模型接口，请检查接口地址和网络。",
   asking: "正在提问…",
+  waitHint: "已等 {s} 秒 · Esc 取消",
+  waitSlow: "已等 {s} 秒 · 有些模型会先思考一会儿 · Esc 取消",
   alreadyClear: "已经很清楚了，不需要补充",
   previewTitle: "最终发送的内容",
   orType: "或者自己写…",

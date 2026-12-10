@@ -254,6 +254,7 @@ function handleRead(requestId: string): { ok: boolean; text?: string } {
     return { ok: false };
   }
 
+  waitStartedAt = 0;
   showPanel(target, mode === "rewrite" ? loadingPanelModel() : loadingElicitModel(text));
   return { ok: true, text };
 }
@@ -292,6 +293,8 @@ function showPanel(target: HTMLElement | null, model: ShowModel, reason: Fallbac
 
 function closePanel(): void {
   cancelCloseTimer();
+  stopWaitTicker();
+  waitStartedAt = 0;
   stopPositionTracking();
   const wasLoading = current !== null && current.status === "loading";
   const returnTo = pending?.target ?? null;
@@ -797,7 +800,51 @@ function positionPanel(target: HTMLElement | null): void {
   ui.panel.dataset.placement = placement.above ? "above" : "below";
 }
 
+// Wait hint: after WAIT_HINT_MS the loading line gains "N s · Esc to cancel", so a slow model never
+// looks frozen; after WAIT_SLOW_MS it also says some models think first.
+const WAIT_HINT_MS = 3000;
+const WAIT_SLOW_MS = 15000;
+let waitStartedAt = 0;
+let waitTicker: number | null = null;
+
+function stopWaitTicker(): void {
+  if (waitTicker !== null) window.clearInterval(waitTicker);
+  waitTicker = null;
+}
+
+function loadingStatus(text: string, labels: Labels): HTMLElement {
+  const box = document.createElement("div");
+  box.className = "sya-wait";
+  const status = document.createElement("div");
+  status.className = "sya-status sya-status--loading";
+  const dots = document.createElement("span");
+  dots.className = "sya-dots";
+  dots.textContent = "···";
+  const label = document.createElement("span");
+  label.textContent = text;
+  status.append(dots, label);
+  const hint = document.createElement("div");
+  hint.className = "sya-wait-hint";
+  hint.setAttribute("aria-hidden", "true"); // a per-second counter is noise for screen readers
+  hint.hidden = true;
+  box.append(status, hint);
+
+  if (waitStartedAt === 0) waitStartedAt = Date.now();
+  const tick = (): void => {
+    const waited = Date.now() - waitStartedAt;
+    if (waited < WAIT_HINT_MS) return;
+    const template = waited >= WAIT_SLOW_MS ? labels.waitSlow : labels.waitHint;
+    hint.textContent = template.replace("{s}", String(Math.floor(waited / 1000)));
+    hint.hidden = false;
+  };
+  tick();
+  waitTicker = window.setInterval(tick, 1000);
+  return box;
+}
+
 function render(root: Ui, model: ShowModel, reason: FallbackReason | null): void {
+  stopWaitTicker();
+  if (model.status !== "loading") waitStartedAt = 0;
   clear(root.panel);
   privacyEl = null;
   refs = null;
@@ -819,15 +866,7 @@ function render(root: Ui, model: ShowModel, reason: FallbackReason | null): void
   }
 
   if (model.status === "loading") {
-    const status = document.createElement("div");
-    status.className = "sya-status sya-status--loading";
-    const dots = document.createElement("span");
-    dots.className = "sya-dots";
-    dots.textContent = "···";
-    const label = document.createElement("span");
-    label.textContent = labels.rewriting;
-    status.append(dots, label);
-    root.panel.appendChild(status);
+    root.panel.appendChild(loadingStatus(labels.rewriting, labels));
     root.panel.appendChild(footer([dismissButton(labels)], labels.dismissHint));
     return;
   }
@@ -903,15 +942,7 @@ function render(root: Ui, model: ShowModel, reason: FallbackReason | null): void
 
 function renderElicit(root: Ui, model: ElicitPanelModel, reason: FallbackReason | null, labels: Labels): void {
   if (model.status === "loading") {
-    const status = document.createElement("div");
-    status.className = "sya-status sya-status--loading";
-    const dots = document.createElement("span");
-    dots.className = "sya-dots";
-    dots.textContent = "···";
-    const label = document.createElement("span");
-    label.textContent = labels.asking;
-    status.append(dots, label);
-    root.panel.appendChild(status);
+    root.panel.appendChild(loadingStatus(labels.asking, labels));
     root.panel.appendChild(footer([dismissButton(labels)], labels.dismissHint));
     return;
   }

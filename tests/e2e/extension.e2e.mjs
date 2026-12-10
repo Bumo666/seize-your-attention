@@ -859,6 +859,42 @@ try {
   await page.keyboard.press("Escape");
   await page.waitForTimeout(200);
 
+  // L3: a slow model shows a wait hint after 3 s ("已等 N 秒 · Esc 取消"), and the hint
+  // is gone once the questions arrive; the clock restarts on the next press.
+  await setSettings("test-key", "ask");
+  await page.goto(base);
+  await page.bringToFront();
+  await page.fill(field, roughZh);
+  await page.click(field);
+  responseDelayMs = 4500;
+  const slowRun = trigger();
+  await waitPanel("正在提问");
+  check("L3 no wait hint in the first seconds", !(await panelText()).includes("Esc 取消"), (await panelText()).slice(0, 120));
+  await page.waitForTimeout(3600);
+  check("L3 the wait hint appears after 3 s", /已等 3 秒 · Esc 取消/.test(await panelText()), (await panelText()).slice(0, 160));
+  await page.screenshot({ path: path.join(shotDir, "28b-wait-hint.png") });
+  responseDelayMs = 0;
+  await waitPanel("用什么数据库？");
+  await slowRun;
+  check("L3 the wait hint is gone once questions arrive", !(await panelText()).includes("Esc 取消"), (await panelText()).slice(0, 120));
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(200);
+  await page.fill(field, roughZh);
+  await page.click(field);
+  responseDelayMs = 1200;
+  const quickRun = trigger();
+  await waitPanel("正在提问");
+  await page.waitForTimeout(600);
+  check("L3 the clock restarts on the next press", !(await panelText()).includes("已等"), (await panelText()).slice(0, 120));
+  responseDelayMs = 0;
+  await waitPanel("用什么数据库？");
+  await quickRun;
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(200);
+  await setSettings("test-key", "rewrite");
+  await page.goto(base);
+  await page.bringToFront();
+
   // L2: every panel button is keyboard reachable, and Enter on a focused button activates
   // that button instead of accepting the rewrite.
   await page.fill(field, roughZh);
