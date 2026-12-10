@@ -662,103 +662,184 @@
       "type": "clip",
       "from": 11.0,
       "to": 12.5,
-      "src": "/footage/real/clean/with-plugin-fullscreen.clean.mp4",
+      "src": "/footage/real/baked/ui-11.00.mp4",
       "head": {
         "zh": "只说了一半。",
         "en": "Half a thought."
       },
-      "t0": 1.9,
-      "hold": 3.6,
+      "t0": 0,
       "crop": [
-        505,
-        500,
-        980,
-        80
+        0,
+        0,
+        1296,
+        90
       ],
-      "w": 1268,
-      "cy": 580
+      "w": 1296,
+      "cy": 560,
+      "bake": {
+        "t0": 1.9,
+        "hold": 3.6,
+        "crop": [
+          513,
+          507,
+          960,
+          67
+        ],
+        "radius": 33,
+        "src": "/footage/real/clean/with-plugin-fullscreen.clean.mp4"
+      },
+      "bg": "bokeh",
+      "hold": 1.7,
+      "radius": 44.6
     },
     {
       "type": "clip",
       "from": 12.5,
       "to": 13.5,
-      "src": "/footage/real/clean/with-plugin-fullscreen.clean.mp4",
-      "t0": 23.45,
+      "src": "/footage/real/baked/ui-12.50.mp4",
+      "t0": 0,
       "crop": [
-        530,
-        112,
-        620,
-        165
+        0,
+        0,
+        816,
+        204
       ],
-      "w": 1100,
-      "cy": 580
+      "w": 816,
+      "cy": 560,
+      "bake": {
+        "t0": 23.45,
+        "crop": [
+          531,
+          119,
+          604,
+          151
+        ],
+        "radius": 15,
+        "src": "/footage/real/clean/with-plugin-fullscreen.clean.mp4"
+      },
+      "bg": "bokeh",
+      "radius": 20.2
     },
     {
       "type": "clip",
       "from": 13.5,
       "to": 14.5,
-      "src": "/footage/real/clean/with-plugin-fullscreen.clean.mp4",
-      "t0": 31.749999999999996,
+      "src": "/footage/real/baked/ui-13.50.mp4",
+      "t0": 0,
       "crop": [
-        530,
-        270,
-        620,
-        165
+        0,
+        0,
+        816,
+        202
       ],
-      "w": 1100,
-      "cy": 580
+      "w": 816,
+      "cy": 560,
+      "bake": {
+        "t0": 31.75,
+        "crop": [
+          531,
+          277,
+          604,
+          150
+        ],
+        "radius": 15,
+        "src": "/footage/real/clean/with-plugin-fullscreen.clean.mp4"
+      },
+      "bg": "bokeh",
+      "radius": 20.2
     },
     {
       "type": "clip",
       "from": 14.5,
       "to": 15.5,
-      "src": "/footage/real/clean/with-plugin-fullscreen.clean.mp4",
-      "t0": 46.02,
+      "src": "/footage/real/baked/ui-14.50.mp4",
+      "t0": 0,
       "crop": [
-        530,
-        167,
-        620,
-        200
+        0,
+        0,
+        816,
+        264
       ],
-      "w": 1100,
-      "cy": 580
+      "w": 816,
+      "cy": 560,
+      "bake": {
+        "t0": 46.02,
+        "crop": [
+          531,
+          169,
+          604,
+          195
+        ],
+        "radius": 15,
+        "src": "/footage/real/clean/with-plugin-fullscreen.clean.mp4"
+      },
+      "bg": "bokeh",
+      "radius": 20.2
     },
     {
       "type": "clip",
       "from": 15.5,
       "to": 16.0,
-      "src": "/footage/real/clean/with-plugin-fullscreen.clean.mp4",
-      "t0": 58.4,
+      "src": "/footage/real/baked/ui-15.50.mp4",
+      "t0": 0,
       "crop": [
-        505,
-        500,
-        980,
-        80
+        0,
+        0,
+        1296,
+        90
       ],
-      "w": 1268,
-      "cy": 580,
-      "hold": 58.95
+      "w": 1296,
+      "cy": 560,
+      "bake": {
+        "t0": 58.4,
+        "hold": 58.95,
+        "crop": [
+          513,
+          507,
+          960,
+          67
+        ],
+        "radius": 33,
+        "src": "/footage/real/clean/with-plugin-fullscreen.clean.mp4"
+      },
+      "bg": "bokeh",
+      "hold": 0.55,
+      "radius": 44.6
     },
     {
       "type": "clip",
       "from": 16.0,
       "to": 18.5,
-      "src": "/footage/real/clean/with-plugin-fullscreen.clean.mp4",
+      "src": "/footage/real/baked/ui-16.00.mp4",
       "head": {
         "zh": "补回原话。",
         "en": "Your answers, in your words."
       },
-      "t0": 60.05,
-      "hold": 61.3,
+      "t0": 0,
       "crop": [
-        505,
-        455,
-        980,
-        170
+        0,
+        0,
+        1298,
+        216
       ],
-      "w": 1268,
-      "cy": 580,
-      "note": "hard cut on the 16.0 beat from the half prompt to the filled one (the box re-wraps between 59.0 and 59.93, never shown)"
+      "w": 1298,
+      "cy": 560,
+      "note": "hard cut on the 16.0 beat from the half prompt to the filled one (the box re-wraps between 59.0 and 59.93, never shown)",
+      "bake": {
+        "t0": 60.05,
+        "hold": 61.3,
+        "crop": [
+          512,
+          460,
+          962,
+          160
+        ],
+        "radius": 28,
+        "src": "/footage/real/clean/with-plugin-fullscreen.clean.mp4"
+      },
+      "bg": "bokeh",
+      "hold": 1.25,
+      "radius": 37.8
     },
     {
       "type": "sql",
@@ -865,5 +946,6 @@
       16.0,
       0.4
     ]
-  ]
+  ],
+  "uiScale": 1.35
 }
