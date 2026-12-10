@@ -54,3 +54,4 @@
 | 2026-12-07 | Gemini 4 Carbon（agy，accept-edits） | P0 规则卡 | status SUCCESS，约 21.7 万 token；交付 48 张卡（anthropic 24 + pstack 24）+ INDEX.md。Claude 复核：字段/类型/id/权重全合格，10 类任务均 ≥ 11 张，与 Anthropic 原文无连续 8 词重合；抽读 4 张内容合格 | 中文 add_zh 偏书面；几张 weight 1 的“代理执行类”卡对普通聊天用处小，等评测数据再决定去留 |
 | 2026-12-07 | Step-5（dsh） | P2a 评测题 | 交付 `eval/prompts.jsonl` 70 条，格式与数量全对；Claude 修 2 条英文题里的中文 must_keep。首次调用因 dsh 默认模型被改报 NO_ADAPTER，加 `step5-default.patch.yml` 解决 | 无 |
 | 2026-12-07 | Claude（+ web-fetch 子代理） | P-000 立项调研 | 确认 pstack 为 MIT；Anthropic 文档只能提炼+链接；调研到 4–6 个同类插件，差异化定为“有出处 + 意图守恒 + 量化评测” | 外壳形态、技术栈待作者选 |
+| 2026-12-10 | Claude + 作者 | 宣传片 Flow 镜头 | 纯黑统一版不如第 1 版美观，改为“自然场景 + 剪辑统一”（fit 对位、统一调色、S8 手画问号交接）；作者逐个生成 S1–S8，Claude 逐个对位并出小样，八个镜头全部到位，出中英完整成片 v3（45.7 s / 48.0 s）。仓库经公开前检查后改为公开。 | 作者看 v3 成片；配乐、标语、发布渠道待定 |

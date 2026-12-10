@@ -35,14 +35,14 @@
 | 镜头 | 时间（秒） | 画面 | 和问号对齐的线 | 问号进度 |
 |---|---|---|---|---|
 | S0 | 0.0–1.2 | 黑场，橙点慢慢亮起 | — | 0% |
-| S1 | 1.2–3.2 | 铅笔尖悬在白纸上方，将落未落 | 笔尖正好落在橙点的位置 | 8% |
-| S2 | 3.2–5.0 | 俯拍一杯拿铁，奶泡拉花的漩涡 | 漩涡外沿对上问号的上弧 | 22% |
-| S3 | 5.0–6.6 | 木桌上自然卷曲的充电线 | 线的弯钩对上问号上弧向右下的转弯 | 36% |
-| S4 | 6.6–8.0 | 一滴墨在清水里卷起烟丝 | 烟丝的回卷对上问号中间的小圈 | 50% |
-| S5 | 8.0–9.2 | 从上往下看旋转楼梯 | 扶手的弧线对上问号的整个上半部 | 64% |
-| S6 | 9.2–10.2 | 逆光下正在舒展的蕨菜嫩芽 | 卷芽本身就是问号的钩 | 78% |
-| S7 | 10.2–11.2 | 海螺螺纹特写，慢慢转动 | 螺纹外圈对上问号的弧 | 90% |
-| S8 | 11.2–14.0 | 一根手指在起雾的玻璃窗上画出问号 | 手指画的问号正好与叠加的问号重合 | 100% |
+| S1 | 1.2–3.2 | 叶尖上一滴将落未落的水（原定铅笔：AI 画不好写字动作，换掉） | 水滴正好落在橙点的位置 | 8% |
+| S2 | 3.2–5.0 | 木桌上一杯拿铁，心形拉花，热气上飘 | 心形的两个圆顶在问号上弧下面 | 22% |
+| S3 | 5.0–6.6 | 木桌上一根立成圆环的白色充电线 | 圆环把整个问号框在里面 | 36% |
+| S4 | 6.6–8.0 | 窗台上一杯清水，墨滴散开成烟丝（用散开后的一段） | 问号上弧落在墨水的“蘑菇头”上 | 50% |
+| S5 | 8.0–9.2 | 从上往下看木质旋转楼梯 | 问号在扶手弧线里，橙点落在楼梯井口上方 | 64% |
+| S6 | 9.2–10.2 | 森林里逆光舒展的蕨菜卷芽 | 卷芽包住问号的钩 | 78% |
+| S7 | 10.2–11.2 | 灰色背景上的贝壳螺纹特写 | 螺纹顺着问号的弧 | 90% |
+| S8 | 11.2–14.0 | 手指在起雾、挂水珠的窗上画问号，背后城市灯光虚化 | 手画时叠加问号淡出；画完后叠加问号从玻璃上的问号原位浮出（handoff），再缩小飞向聊天框 | 100% |
 | 桥 | 13.0–约 19 | 雾窗淡出，产品聊天框淡入（镜头推近到聊天框）；问号缩小悬在框上方，用户打字“用sql把每个月销售额汇总出来…”；按下快捷键的一刻问号落进框里，橙点化成光晕 | — | — |
 | 产品 | 约 19–37 | 真实面板：提问 → 点选 → 补进原话 → 发送 → 前后两份 SQL 对比。字幕依次是“话只说了一半”“它先问清缺的那几件事”“点一下，就答完”“答案补进你的原话”“同一个 AI，答得更准” | — | — |
 | 落版 | 最后 8.5 秒 | 黑场上问号重画一遍 → 变成插件图标 → 片名、橙色细线、标语 → “Open source · MIT”，定格约 4 秒 | — | — |
@@ -53,24 +53,33 @@
 
 ## 给 Flow 的提示词（S1–S8）
 
-**怎么生成**
-- 每条提示词都是英文，在 Flow 里选 16:9、8 秒、文生视频。每条生成 2–4 个版本，挑曲线最清楚、最居中的一个，下载为 MP4。
-- 如果画面里的曲线不在正中，不用重新生成：在 `promo/shots.json` 里改对应镜头的 `fit` 参数（缩放、位移、旋转、从第几秒开始）就能对齐。
+**三版提示词的教训（2026-12-10）**
+- 第 1 版：每条各写各的场景。画面很美，但光线、主体位置、大小都不统一，接不上。
+- 第 2 版：统一成纯黑背景、棚拍。统一了，但没了氛围，作者觉得不如第 1 版好看。
+- 第 3 版（定稿）：回到真实自然场景，只统一几条规矩（见下面的共用结尾），对位和调色交给剪辑。
+- 剪辑里统一的部分：`shots.json` 里每个镜头的 `fit`（缩放、位移、从第几秒开始）把曲线对到问号上；顶层 `grade` 给所有 Flow 镜头套同一套调色（偏暖、低饱和、阴影深）；S8 的 `handoff` 让叠加问号和手画问号交接。
+- 一次只做一个镜头：生成 → 放进 `promo/footage/` → 对位 → 渲染小段（`render-promo.mjs --from/--to`）给作者看 → 满意再做下一个。
+- AI 画不好“握笔写字”这类精细手部动作（S1 铅笔线不从笔尖出来、笔会自己悬空），这类镜头换成简单的自然动作。
+- Flow 有时带黑边和角落水印字样（S1 的“24 fps”），用 `fit.scale` 放大裁掉。
 
-**每条提示词共用的结尾**，直接接在各条后面：
+**怎么生成**：每条提示词是英文，在 Flow 里选 16:9、文生视频，生成 2–4 个版本，挑曲线最居中的一个，下载后改名 `S<n>.mp4` 放进 `promo/footage/`（该目录不进仓库）。
 
-> Cinematic macro shot, 16:9, very slow push-in, shallow depth of field, soft natural light, muted warm palette with deep shadows, calm and quiet mood. The curve described above sits exactly in the centre of the frame and fills about the middle 45% of the frame height. No text, no logos, no brand names, no human faces. Photorealistic, 24 fps.
+**每条共用的结尾**：
 
-| 镜头 | 提示词 |
+> Shallow depth of field: the real surroundings stay but melt into soft, warm bokeh. Low golden backlight from the upper left. The subject's spiral or curve sits at the center of the frame and fills the middle third of the frame height. Very slow push-in. Muted, warm, low-saturation color with deep shadows, natural film look. Photorealistic, 16:9, 24 fps. No text, no logos, no faces.
+
+| 镜头 | 提示词（接共用结尾） |
 |---|---|
-| S1 | A sharpened graphite pencil held by a relaxed hand hovers a few millimetres above a blank sheet of off-white paper, about to touch it, then pauses. The pencil tip is the focal point at the lower centre of the frame. |
-| S2 | Top-down view of a ceramic cup of latte on a dark wooden table. The milk foam forms a single smooth spiral swirl whose outer edge curves like the upper arc of a question mark, opening to the lower right. |
-| S3 | A white phone charging cable lies loosely on a warm oak desk, its end curling into one smooth hook shape, like the top of a question mark. Morning light from the left. |
-| S4 | A single drop of dark blue ink falls into clear water in a glass tank and blooms into a slow curling plume that loops back on itself once, against a dark background. |
-| S5 | Looking straight down a white spiral staircase from the top floor, the handrail forming one elegant curve that sweeps around the centre of the frame. |
-| S6 | A young fern frond slowly uncurling in a forest, backlit by soft sun. Its tightly coiled tip forms a natural spiral hook in the centre of the frame. Gentle movement, dew drops. |
-| S7 | Extreme close-up of a pale seashell's spiral, slowly rotating, its outer whorl tracing a smooth curve around the centre of the frame. Neutral grey background. |
-| S8 | A fingertip draws a single question mark on a fogged-up window pane, one continuous stroke, then lifts away. City lights blurred behind the glass at dusk. The drawn question mark is centred in the frame. |
+| S1 | A single clear drop of water hangs from the tip of a green leaf, swelling slowly, about to fall; the drop sits just below the center of the frame. |
+| S2 | Top-down view of a ceramic cup of latte on a dark wooden table by a window. The milk foam forms one smooth spiral swirl. |
+| S3 | A white charging cable lies on a warm oak desk, its end curling into one smooth open hook. |
+| S4 | A drop of dark ink falls into a glass of water on a windowsill and curls into one slow spiral plume. |
+| S5 | Looking straight down an old spiral staircase, the polished wooden handrail forming one sweeping spiral. |
+| S6 | A young fern frond in a forest, its tightly coiled tip slowly uncurling, dew drops catching the light. |
+| S7 | Close-up of a pale seashell on wet sand at the shoreline, its spiral whorls slowly turning toward the camera. |
+| S8 | A fingertip draws one question mark in the condensation on a window at dusk, a single continuous stroke, then lifts away. City lights glow softly behind the glass. The drawn question mark is centered and large in the frame. |
+
+S6、S7 实际用的是第 1 版生成的镜头（森林蕨菜、灰底贝壳），靠剪辑统一后可以直接用。
 
 ## 声音（成片阶段）
 

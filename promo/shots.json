@@ -102,11 +102,11 @@
         "#b9b2a5"
       ],
       "fit": {
-        "scale": 1,
+        "scale": 1.0,
         "x": 0,
         "y": 0,
         "rotate": 0,
-        "start": 1.0
+        "start": 1.2
       }
     },
     {
