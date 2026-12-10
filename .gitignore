@@ -7,3 +7,5 @@ extension/dist/
 test-results/
 playwright-report/
 eval/runs/*/cache/
+promo/footage/
+promo/audio/
