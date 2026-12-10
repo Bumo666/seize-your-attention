@@ -36,8 +36,8 @@
 |---|---|---|---|---|
 | S0 | 0.0–1.2 | 黑场，橙点慢慢亮起 | — | 0% |
 | S1 | 1.2–3.2 | 叶尖上一滴将落未落的水（原定铅笔：AI 画不好写字动作，换掉） | 水滴正好落在橙点的位置 | 8% |
-| S2 | 3.2–5.0 | 木桌上一杯拿铁，心形拉花，热气上飘 | 心形的两个圆顶在问号上弧下面 | 22% |
-| S3 | 5.0–6.6 | 木桌上一根立成圆环的白色充电线 | 圆环把整个问号框在里面 | 36% |
+| S2 | 3.2–5.0 | 暮色湖面上一只白天鹅，长颈弯成问号上半弧（2026-12-10 替换拿铁：心形拉花不像问号） | 颈部弧线对上问号上弧 | 22% |
+| S3 | 5.0–6.6 | 侧面看一道海浪卷成空心的钩（替换充电线：圆环不像问号钩） | 浪卷对上问号的钩 | 36% |
 | S4 | 6.6–8.0 | 窗台上一杯清水，墨滴散开成烟丝（用散开后的一段） | 问号上弧落在墨水的“蘑菇头”上 | 50% |
 | S5 | 8.0–9.2 | 从上往下看木质旋转楼梯 | 问号在扶手弧线里，橙点落在楼梯井口上方 | 64% |
 | S6 | 9.2–10.2 | 森林里逆光舒展的蕨菜卷芽 | 卷芽包住问号的钩 | 78% |
@@ -71,8 +71,8 @@
 | 镜头 | 提示词（接共用结尾） |
 |---|---|
 | S1 | A single clear drop of water hangs from the tip of a green leaf, swelling slowly, about to fall; the drop sits just below the center of the frame. |
-| S2 | Top-down view of a ceramic cup of latte on a dark wooden table by a window. The milk foam forms one smooth spiral swirl. |
-| S3 | A white charging cable lies on a warm oak desk, its end curling into one smooth open hook. |
+| S2 | A white swan glides on a dark, still lake at golden dusk, its long neck curving into one smooth arch like the top of a question mark. The arch of the neck is centered in the frame; a small warm reflection glows on the water below it. |
+| S3 | Side view of a single translucent ocean wave curling into one smooth hollow hook at golden hour, sunlight glowing through the thin lip of water. The curl of the wave is centered in the frame. |
 | S4 | A drop of dark ink falls into a glass of water on a windowsill and curls into one slow spiral plume. |
 | S5 | Looking straight down an old spiral staircase, the polished wooden handrail forming one sweeping spiral. |
 | S6 | A young fern frond in a forest, its tightly coiled tip slowly uncurling, dew drops catching the light. |
