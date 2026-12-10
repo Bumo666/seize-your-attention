@@ -21,7 +21,7 @@
 <p align="center">
   <img src="docs/img/demo.en.webp" alt="Seize Your Attention asking three questions about a rough SQL prompt and appending the answers" width="800" />
   <br />
-  <sub>The questions are a real Step-5 reply, recorded once and replayed on a demo stage (<a href="scripts/record-demo.mjs">scripts/record-demo.mjs</a>, <a href="demo/recorded-reply.en.json">recorded reply</a>). Your text stays as typed; only your answers are appended.</sub>
+  <sub>The questions are a real Step-5 reply, recorded once and replayed on a demo stage (<a href="scripts/record-demo.mjs">scripts/record-demo.mjs</a>, <a href="demo/recorded-reply.en.json">recorded reply</a>). The two SQL answers at the end are that model's real replies to the prompt as typed and after asking (<a href="demo/recorded-answers.en.json">recorded answers</a>). Your text stays as typed; only your answers are appended.</sub>
 </p>
 
 <details>
@@ -110,7 +110,12 @@ All runs, raw results, and the mistakes we found in our own evaluation are docum
 
 ## Quick start
 
-Try it locally — no API key required:
+There are two ways to run it:
+
+- **Mock mode** shows the whole flow with canned questions from the local cards. It needs no key and makes no network calls, so start here.
+- **Real mode** asks a real model, which needs **your own** API key. The extension ships with **no** key, and it never uses anyone else's.
+
+Try mock mode locally:
 
 ```bash
 npm install
@@ -121,14 +126,14 @@ npm run demo             # demo page on http://localhost:5178
 1. Open `chrome://extensions` in Chrome or Edge and turn on **Developer mode**.
 2. Click **Load unpacked** and select `extension/dist`.
 3. Open `http://localhost:5178`, focus any prompt box, and press `Alt+Shift+S`.
-4. With no key configured, click **Try mock mode** (clearly labelled, no network).
+4. With no key configured, click **Try mock mode**. The panel is marked "Mock · no AI call".
 
 For a step-by-step walkthrough, see [`docs/demo-v0.1.md`](docs/demo-v0.1.md).
 
 ## Configuration
 
-- **Bring your own key (BYOK)**: Open the extension settings and enter any OpenAI-compatible base URL, API key, and model. Your key stays in your browser's local storage, and prompts go only to the host you entered. For the CLI, set `SYA_BASE_URL`, `SYA_API_KEY`, and `SYA_MODEL`.
-- **Mock mode**: Works without an API key and makes zero network requests. The panel clearly indicates mock mode so you can test the UI and keyboard flow offline.
+- **Mock mode (no key)**: Canned questions from the local cards, zero network requests, clearly labelled in the panel. Use it to try the panel and the keyboard flow.
+- **Real mode (your own key)**: In the extension settings, enter the base URL, API key and model of any OpenAI-compatible provider you have an account with. The key is stored only in your browser (`chrome.storage.local`, not synced). Prompts go only to the host you entered, and nothing passes through a server of ours, because there is none. For the CLI, set `SYA_BASE_URL`, `SYA_API_KEY` and `SYA_MODEL`.
 - **Ask vs. rewrite mode**: **Ask mode** (default, 53 intake cards) asks up to 3 clarifying questions and appends your answers to your original text. Classic **rewrite mode** (48 work cards) is available in settings if you prefer full prompt rewriting.
 
 ## Development

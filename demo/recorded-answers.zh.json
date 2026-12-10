@@ -1,0 +1,35 @@
+{
+  "_note": "Real answers from step-5 (the eval's worker model, same system prompt) on 2026-12-10: 'before' is the rough prompt sent as typed, 'after' is the prompt after Seize Your Attention appended the answers. Replayed by scripts/record-demo.mjs. 'notes', 'miss'/'hit' (lines to tint) and 'more' are Claude's reading of the two real answers; the stat line is the holdout result in eval/RESULTS.md (B vs A, judge 1 / judge 2).",
+  "before": {
+    "prompt": "用sql把每个月销售额汇总出来 按地区分组 订单表在这",
+    "answer": "假设订单表名为 `orders`，包含字段：`order_date`（订单日期）、`region`（地区）、`amount`（销售额）。可按月份和地区汇总销售额：\n\n```sql\nSELECT\n    DATE_FORMAT(order_date, '%Y-%m') AS month,\n    region,\n    SUM(amount) AS total_sales\nFROM orders\nGROUP BY\n    DATE_FORMAT(order_date, '%Y-%m'),\n    region\nORDER BY\n    month,\n    region;\n```\n\n如果使用 PostgreSQL，将日期格式化函数改为：\n\n```sql\nTO_CHAR(order_date, 'YYYY-MM') AS month\n```\n\n如果使用 SQL Server，则改为：\n\n```sql\nFORMAT(order_date, 'yyyy-MM') AS month\n```",
+    "miss": [
+      "SUM(amount)"
+    ],
+    "more": "另附 PostgreSQL、SQL Server 两种改法，让你自己挑",
+    "notes": [
+      "没排除已取消的订单",
+      "金额用 amount，口径靠猜",
+      "不知道哪种数据库，给了 3 种写法"
+    ]
+  },
+  "after": {
+    "prompt": "用sql把每个月销售额汇总出来 按地区分组 订单表在这。订单表使用MySQL数据库。汇总时排除取消订单。销售额按下单月份，汇总实付金额。",
+    "answer": "假设订单表名为 `orders`，字段包括：订单日期 `order_date`、地区 `region`、实付金额 `paid_amount`、订单状态 `status`（取消订单状态值为 `'cancelled'`）。SQL 如下：\n\n```sql\nSELECT\n    DATE_FORMAT(order_date, '%Y-%m') AS order_month,\n    region,\n    SUM(paid_amount) AS total_sales\nFROM orders\nWHERE status <> 'cancelled'\nGROUP BY\n    DATE_FORMAT(order_date, '%Y-%m'),\n    region\nORDER BY\n    order_month,\n    region;\n```\n\n说明：按下单月份和地区汇总实付金额，并排除了已取消订单。如果实际表名、字段名或取消状态值不同，替换为实际值即可。",
+    "hit": [
+      "paid_amount",
+      "cancelled"
+    ],
+    "more": "",
+    "notes": [
+      "只写 MySQL 一种",
+      "排除已取消的订单",
+      "汇总的是实付金额"
+    ]
+  },
+  "labels": {
+    "before": "原话直接发",
+    "after": "补充后再发",
+    "stat": "留出集 30 题 · 两位 AI 裁判 · 补充后胜率 <strong>70%</strong> / <strong>63%</strong>"
+  }
+}

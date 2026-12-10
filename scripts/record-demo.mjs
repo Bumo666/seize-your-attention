@@ -29,6 +29,8 @@ const out = path.resolve(arg("out", path.join(root, "docs", "img", `demo.${lang}
 const recorded = JSON.parse(
   fs.readFileSync(path.join(root, "demo", lang === "en" ? "recorded-reply.en.json" : "recorded-reply.json"), "utf8"),
 );
+const answersFile = path.join(root, "demo", `recorded-answers.${lang}.json`);
+const outcome = fs.existsSync(answersFile) ? JSON.parse(fs.readFileSync(answersFile, "utf8")) : null;
 const stageHtml = fs.readFileSync(path.join(root, "demo", "stage.html"), "utf8");
 const iconSvg = fs.readFileSync(path.join(root, "extension", "icons", "icon.svg"), "utf8");
 
@@ -106,12 +108,19 @@ try {
     await cdp.send("Page.startScreencast", { format: "jpeg", quality: 92, everyNthFrame: 1 });
   }
 
+  // the pointer rests on the send button between loops (start and end of the animation)
+  const sendBox = await page.locator("#send").boundingBox();
+  const sendAt = [sendBox.x + sendBox.width / 2, sendBox.y + sendBox.height / 2];
+  await page.evaluate(([x, y]) => {
+    document.getElementById("pointer").style.transform = `translate(${x - 6}px, ${y - 4}px)`;
+  }, sendAt);
+
   // pointer helpers: a drawn cursor glides to each target, then a real (trusted) click lands there
   // The pointer travels like a hand: a gently curved path (quadratic Bezier, bend 10% of the distance,
   // always to the same side), minimum-jerk timing (smootherstep, as in the dinggao spec) with a 3% settle
   // overshoot, and a duration that grows with distance (380-820 ms). Driven by Web Animations, so the
   // slow-motion capture slows it too.
-  let at = [1180, 1300];
+  let at = [sendAt[0] - 6, sendAt[1] - 4];
   const glide = async (x, y) => {
     const [x0, y0] = at;
     const [x1, y1] = [x - 6, y - 4]; // the tip of the arrow sits at (6, 4) in its 26 px box
@@ -239,19 +248,99 @@ try {
   await pause(700);
   await shot("5-inserted");
   await ctrlEnter;
-  await pause(2400);
-  // 5. pointer returns to where it entered, text clears: a seamless loop
-  await glide(1186, 1304);
-  await page.evaluate(() => { document.getElementById("prompt").style.opacity = "0"; });
-  await pause(450);
+  await pause(1100);
+  // 5. send: the pointer clicks the send button, the capsule leaves
+  const sendNow = await centre(page.locator("#send"));
+  await glide(...sendNow);
+  await page.evaluate(([px, py]) => {
+    document.getElementById("pointer").classList.add("press");
+    document.getElementById("send").classList.add("down");
+    const r = document.getElementById("ripple");
+    r.style.left = `${px}px`;
+    r.style.top = `${py}px`;
+    r.animate(
+      [{ transform: "scale(0.35)", opacity: 0.9 }, { transform: "scale(1.25)", opacity: 0 }],
+      { duration: 520, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
+    );
+  }, sendNow);
+  await pause(160);
+  await page.evaluate(() => {
+    document.getElementById("pointer").classList.remove("press");
+    document.getElementById("send").classList.remove("down");
+    document.querySelector("#seize-your-attention-root")?.shadowRoot?.querySelector(".sya-toast")?.remove();
+  });
+  await pause(200);
+  if (outcome) {
+    // 6. the outcome: the same model's real answers to the prompt as typed and after asking
+    await page.evaluate(() => document.getElementById("dock").classList.add("sent"));
+    await page.evaluate((o) => {
+      const sql = (text) => (text.match(/```sql\n([\s\S]*?)```/) ?? [null, text])[1].replace(/\n$/, "");
+      const esc = (t) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+      for (const side of ["before", "after"]) {
+        const data = o[side];
+        const marks = side === "before" ? data.miss ?? [] : data.hit ?? [];
+        const cls = side === "before" ? "miss" : "hit";
+        document.querySelector(`[data-t="${side}"]`).textContent = o.labels[side];
+        document.querySelector(`[data-code="${side}"]`).innerHTML = sql(data.answer)
+          .split("\n")
+          .map((line) => `<span class="${marks.some((m) => line.includes(m)) ? cls : ""}">${esc(line) || " "}</span>`)
+          .join("");
+        const more = document.querySelector(`[data-more="${side}"]`);
+        more.textContent = data.more ?? "";
+        more.hidden = !data.more;
+        document.querySelector(`[data-notes="${side}"]`).innerHTML = data.notes
+          .map((n) => `<li><b>${side === "before" ? "✗" : "✓"}</b><span>${esc(n)}</span></li>`)
+          .join("");
+      }
+      document.querySelector("[data-stat]").innerHTML = o.labels.stat;
+      document.getElementById("result").hidden = false;
+    }, outcome);
+    const ease = "cubic-bezier(0.22, 1, 0.36, 1)";
+    await page.evaluate((e) => {
+      document.querySelectorAll(".card").forEach((card, i) =>
+        card.animate([{ opacity: 0, transform: "translateY(16px)" }, { opacity: 1, transform: "none" }],
+          { duration: 620, delay: i * 140, easing: e, fill: "forwards" }));
+    }, ease);
+    await pause(1300);
+    await page.evaluate(() => document.querySelectorAll(".card pre span.hit, .card pre span.miss").forEach((l) => l.classList.add("on")));
+    await pause(500);
+    await page.evaluate((e) => {
+      document.querySelectorAll(".card li").forEach((li, i) =>
+        li.animate([{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }],
+          { duration: 420, delay: (i % 3) * 160 + (li.closest(".after") ? 220 : 0), easing: e, fill: "forwards" }));
+    }, ease);
+    await pause(1300);
+    await page.evaluate((e) => {
+      document.querySelector("[data-stat]").animate([{ opacity: 0 }, { opacity: 1 }], { duration: 600, easing: e, fill: "forwards" });
+    }, ease);
+    await pause(700);
+    await shot("6-outcome");
+    await pause(4200);
+    // fade the outcome away
+    await page.evaluate(() => {
+      document.getElementById("result").animate([{ opacity: 1 }, { opacity: 0 }], { duration: 520, easing: "cubic-bezier(0.65, 0, 0.35, 1)", fill: "forwards" });
+    });
+    await pause(560);
+  } else {
+    await pause(1600);
+  }
+  // 7. back to the opening frame: empty capsule in the middle, pointer resting on its send button
   await page.evaluate(() => {
     const t = document.getElementById("prompt");
     t.value = "";
     t.style.opacity = "1";
-    document.getElementById("dock").classList.remove("low");
+    const dock = document.getElementById("dock");
+    dock.classList.remove("low", "sent");
   });
-  await page.evaluate(() => document.querySelector("#seize-your-attention-root")?.shadowRoot?.querySelector(".sya-toast")?.remove());
-  await pause(1100);
+  await pause(80);
+  await glide(...sendAt);
+  await page.evaluate(() => {
+    const r = document.getElementById("result");
+    r.hidden = true;
+    r.getAnimations().forEach((a) => a.cancel());
+    document.querySelectorAll(".card, .card li, [data-stat]").forEach((el) => el.getAnimations().forEach((a) => a.cancel()));
+  });
+  await pause(900);
   await shot("6-loop");
   if (cdp) await cdp.send("Page.stopScreencast");
 } finally {

@@ -21,7 +21,7 @@
 <p align="center">
   <img src="docs/img/demo.zh.webp" alt="Seize Your Attention 针对一句粗糙的 SQL 需求提出三个问题，并把回答接在原话后面" width="800" />
   <br />
-  <sub>画面里的问题是 Step-5 的真实回答：评测时录下一次，在演示舞台上回放（<a href="scripts/record-demo.mjs">scripts/record-demo.mjs</a>，<a href="demo/recorded-reply.json">录下的回答</a>）。原话一字不改，只在后面接上你的回答。</sub>
+  <sub>画面里的问题是 Step-5 的真实回答：评测时录下一次，在演示舞台上回放（<a href="scripts/record-demo.mjs">scripts/record-demo.mjs</a>，<a href="demo/recorded-reply.json">录下的问题</a>）。结尾的两段 SQL 是同一个模型分别对“原话”和“补充后”的真实回答（<a href="demo/recorded-answers.zh.json">录下的回答</a>）。原话一字不改，只在后面接上你的回答。</sub>
 </p>
 
 <details>
@@ -110,7 +110,12 @@ flowchart TD
 
 ## 快速开始
 
-无需配置 API 密钥，几步即可本地试用：
+有两种用法：
+
+- **模拟模式**：用本地卡片里预设的问题演示完整流程，**不需要任何密钥、不联网**，建议先从这里试。
+- **真实模式**：向真实模型提问，需要填**你自己的** API 密钥。插件里**没有内置任何密钥**，也不会使用别人的密钥。
+
+本地试用模拟模式：
 
 ```bash
 npm install
@@ -121,14 +126,14 @@ npm run demo             # 在 http://localhost:5178 启动演示页面
 1. 在 Chrome 或 Edge 地址栏打开 `chrome://extensions`，开启右上角的**开发者模式**。
 2. 点击**加载已解压的扩展程序**，选择项目中的 `extension/dist` 目录。
 3. 访问 `http://localhost:5178`，点进任意输入框后按 `Alt+Shift+S`。
-4. 在未配置密钥的情况下，点击 **Try mock mode**（模拟模式，界面有明确标识，不发起网络请求）。
+4. 在未配置密钥的情况下，点击**用模拟模式试试**，面板上会标出“模拟模式 · 未调用 AI”。
 
 更详细的图文步骤请参考 [`docs/demo-v0.1.md`](docs/demo-v0.1.md)。
 
 ## 配置说明
 
-- **自带接口密钥（BYOK）**：打开扩展设置，填入任意 OpenAI 兼容接口的 Base URL、API Key 和模型名称即可使用真实模型提问。密钥仅保存在浏览器本地存储中，你的提问也只会发往你填写的接口地址。使用命令行工具时，可通过环境变量 `SYA_BASE_URL`、`SYA_API_KEY`、`SYA_MODEL` 配置。
-- **模拟模式（Mock mode）**：无需密钥、完全离线，不会产生任何网络请求，面板上会清晰标出模拟状态，方便体验交互和快捷键流程。
+- **模拟模式（不需要密钥）**：使用本地卡片里预设的问题，不发起任何网络请求，面板上明确标出模拟状态，适合体验面板和快捷键流程。
+- **真实模式（填你自己的密钥）**：在扩展设置里填入你自己账号下任意 OpenAI 兼容接口的地址、API 密钥和模型名。密钥只保存在你自己的浏览器里（`chrome.storage.local`，不同步）；提问只发往你填的那个地址，不经过我们的任何服务器（我们没有服务器）。命令行工具用环境变量 `SYA_BASE_URL`、`SYA_API_KEY`、`SYA_MODEL` 配置。
 - **追问模式 vs. 改写模式**：默认启用**追问模式**（53 张追问卡片），最多提出 3 个高价值问题并将你的回答拼接在原话之后；如需传统整段改写，可在设置中切换为**改写模式**（48 张工作卡片）。
 
 ## 开发指南

@@ -51,9 +51,10 @@
     bottom: calc(48% - 34px);
     width: 680px;
     transform: translateX(-50%);
-    transition: bottom 480ms var(--smooth);
+    transition: bottom 480ms var(--smooth), opacity 420ms var(--smooth), transform 420ms var(--smooth);
   }
   .dock.low { bottom: 120px; }
+  .dock.sent { opacity: 0; transform: translate(-50%, 14px); }
   .composer {
     position: relative;
     display: flex;
@@ -106,6 +107,8 @@
     background: var(--ink);
     display: grid; place-items: center;
   }
+  .send { transition: transform 140ms var(--out); }
+  .send.down { transform: scale(0.9); }
   .send svg { width: 16px; height: 16px; fill: none; stroke: #ffffff; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 
   /* keycap hint and pointer, driven by the recorder */
@@ -157,6 +160,51 @@
     opacity: 0;
     z-index: 2147483646;
   }
+  /* outcome: the same model's real answers, before and after (demo/recorded-answers.*.json) */
+  .result {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    align-content: center;
+    justify-items: center;
+    gap: 22px;
+    padding: 0 28px;
+    pointer-events: none;
+  }
+  .result .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; width: 100%; max-width: 1064px; }
+  .card {
+    background: rgba(255, 252, 240, 0.82);
+    backdrop-filter: blur(22px) saturate(160%);
+    border-radius: 18px;
+    padding: 18px 18px 16px;
+    box-shadow: 0 0 0 1px rgba(11, 12, 16, 0.06), 0 22px 48px -18px rgba(11, 12, 16, 0.28);
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  .card h3 { margin: 0 0 12px; font: 600 15px/1.3 var(--sans); color: #6f6e69; display: flex; align-items: center; gap: 8px; }
+  .card.after h3 { color: var(--accent); }
+  .card h3 i { width: 8px; height: 8px; border-radius: 50%; background: currentColor; display: inline-block; }
+  .card pre {
+    margin: 0;
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: rgba(16, 15, 15, 0.05);
+    font: 400 13px/20px "Cascadia Mono", Consolas, ui-monospace, monospace;
+    color: #100f0f;
+    white-space: pre;
+    overflow: hidden;
+  }
+  .card pre span { display: block; margin: 0 -14px; padding: 0 14px; transition: background 500ms var(--smooth); }
+  .card pre span.hit.on { background: rgba(188, 82, 21, 0.14); }
+  .card pre span.miss.on { background: rgba(175, 48, 41, 0.10); }
+  .card .more { margin-top: 6px; font: 400 12.5px/1.4 var(--sans); color: #878580; }
+  .card ul { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 7px; }
+  .card li { font: 500 14.5px/1.35 var(--sans); color: #100f0f; display: flex; gap: 9px; align-items: baseline; opacity: 0; transform: translateY(6px); }
+  .card li b { font-weight: 700; width: 14px; flex: none; text-align: center; }
+  .card.before li b { color: #af3029; }
+  .card.after li b { color: #66800b; }
+  .result .stat { font: 500 15px/1.4 var(--sans); color: #403e3c; opacity: 0; letter-spacing: 0.01em; }
+  .result .stat strong { color: var(--accent); font-weight: 700; }
 </style>
 </head>
 <body>
@@ -164,9 +212,17 @@
     <div class="aura" id="aura"></div>
     <div class="composer">
       <textarea id="prompt" rows="1" placeholder="给 AI 发消息"></textarea>
-      <span class="send"><svg viewBox="0 0 16 16"><path d="M8 13V3M3.5 7.5 8 3l4.5 4.5"/></svg></span>
+      <span class="send" id="send"><svg viewBox="0 0 16 16"><path d="M8 13V3M3.5 7.5 8 3l4.5 4.5"/></svg></span>
     </div>
   </div>
+
+  <section class="result" id="result" hidden>
+    <div class="pair">
+      <article class="card before"><h3><i></i><span data-t="before"></span></h3><pre data-code="before"></pre><div class="more" data-more="before"></div><ul data-notes="before"></ul></article>
+      <article class="card after"><h3><i></i><span data-t="after"></span></h3><pre data-code="after"></pre><div class="more" data-more="after"></div><ul data-notes="after"></ul></article>
+    </div>
+    <div class="stat" data-stat></div>
+  </section>
 
   <div class="keys" id="keys"></div>
   <div class="ripple" id="ripple"></div>

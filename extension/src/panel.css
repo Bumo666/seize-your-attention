@@ -533,3 +533,97 @@
     }
   }
 }
+
+/* ------------------------------------------------------------------------------------------
+   Dark theme refinement (owner: "深色主题不好看", 2026-12-10). From Beauty4AI: Flexoki ink
+   ladder, Linear / Raycast dark systems (hairlines instead of boxes, one solid CTA, quiet
+   links) and 液态玻璃.md (top sheen, brighter inner layer, edge light).
+   - Question cards lose their border: depth comes from a slightly lighter layer and a top
+     highlight, so there is no box-inside-a-box.
+   - Chosen options are tinted, not solid: one solid accent per panel (Insert), so the primary
+     action stays the brightest thing.
+   - Source links are warm grey with a faint underline, accent on hover (no default blue).
+   ------------------------------------------------------------------------------------------ */
+@media (prefers-color-scheme: dark) {
+  :host {
+    --sya-text: #dad8ce;
+    --sya-muted: #9f9d96;
+    --sya-link: #b7b5ac;
+    --sya-line: rgba(255, 255, 255, 0.09);
+  }
+  .sya-question-text {
+    color: #e6e4d9;
+  }
+  .sya-question {
+    border-color: transparent;
+    background: rgba(255, 255, 255, 0.035);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.045);
+  }
+  .sya-source {
+    text-decoration-color: rgba(183, 181, 172, 0.35);
+  }
+  .sya-source:hover,
+  .sya-source:focus-visible {
+    color: var(--sya-accent);
+    text-decoration-color: currentColor;
+  }
+  .sya-chip {
+    border-color: rgba(255, 255, 255, 0.09);
+    background: rgba(255, 255, 255, 0.04);
+    color: #cecdc3;
+  }
+  .sya-chip:hover {
+    background: rgba(255, 255, 255, 0.09);
+  }
+  .sya-chip--on,
+  .sya-chip[aria-pressed="true"] {
+    border-color: rgba(218, 112, 44, 0.7);
+    background: rgba(218, 112, 44, 0.2);
+    color: #f9ae77;
+  }
+  .sya-btn {
+    border-color: rgba(255, 255, 255, 0.1);
+    background: rgba(255, 255, 255, 0.05);
+  }
+  .sya-btn:hover {
+    background: rgba(255, 255, 255, 0.1);
+  }
+  .sya-btn-primary {
+    border-color: #da702c;
+    background: #da702c;
+    color: #100f0f;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 6px 16px -8px rgba(218, 112, 44, 0.7);
+  }
+  .sya-btn-primary:hover {
+    background: #da702c;
+  }
+  .sya-input {
+    border-color: rgba(255, 255, 255, 0.07);
+    background: rgba(0, 0, 0, 0.22);
+  }
+  .sya-input:focus {
+    border-color: rgba(218, 112, 44, 0.6);
+    background: rgba(0, 0, 0, 0.28);
+  }
+  .sya-original,
+  .sya-preview {
+    background: rgba(0, 0, 0, 0.24);
+    box-shadow: inset 0 1px 0 rgba(0, 0, 0, 0.22);
+  }
+  .sya-footer {
+    border-top-color: rgba(255, 255, 255, 0.06);
+  }
+}
+
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  @media (prefers-reduced-transparency: no-preference) and (prefers-color-scheme: dark) {
+    :host {
+      --sya-glass:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0) 140px),
+        linear-gradient(160deg, rgba(36, 34, 32, 0.8), rgba(24, 23, 22, 0.84) 50%, rgba(30, 29, 27, 0.82));
+      --sya-glass-edge: rgba(255, 255, 255, 0.1);
+      --sya-glass-highlight: rgba(255, 255, 255, 0.16);
+      --sya-glass-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.6), 0 30px 70px -20px rgba(0, 0, 0, 0.8);
+    }
+  }
+}

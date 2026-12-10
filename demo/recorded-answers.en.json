@@ -1,0 +1,32 @@
+{
+  "_note": "Real answers from step-5 (the eval's worker model, same system prompt) on 2026-12-10: 'before' is the rough prompt sent as typed, 'after' is the prompt after Seize Your Attention appended the answers. Replayed by scripts/record-demo.mjs. 'notes', 'miss'/'hit' (lines to tint) and 'more' are Claude's reading of the two real answers; the stat line is the holdout result in eval/RESULTS.md (B vs A, judge 1 / judge 2).",
+  "before": {
+    "prompt": "write sql for monthly sales by region, the orders table is here",
+    "answer": "Assuming `orders` has `order_date`, `region`, and `amount` columns (adjust names as needed):\n\n```sql\nSELECT\n    DATE_TRUNC('month', order_date) AS sales_month,\n    region,\n    SUM(amount) AS total_sales\nFROM orders\nGROUP BY\n    DATE_TRUNC('month', order_date),\n    region\nORDER BY\n    sales_month,\n    region;\n```\n\nFor MySQL, replace `DATE_TRUNC('month', order_date)` with `DATE_FORMAT(order_date, '%Y-%m')`.",
+    "miss": [
+      "FROM orders"
+    ],
+    "more": "+ a MySQL variant, in case",
+    "notes": [
+      "Counts every order, whatever its status",
+      "Guesses the dialect"
+    ]
+  },
+  "after": {
+    "prompt": "write sql for monthly sales by region, the orders table is here. The query must run on PostgreSQL. The sales month is based on Order date. Monthly sales include Completed only.",
+    "answer": "Assuming `orders` has `order_date`, `region`, `status`, and `sales_amount` columns:\n\n```sql\nSELECT\n    DATE_TRUNC('month', order_date)::date AS sales_month,\n    region,\n    SUM(sales_amount) AS monthly_sales\nFROM orders\nWHERE status = 'Completed'\nGROUP BY DATE_TRUNC('month', order_date), region\nORDER BY sales_month, region;\n```",
+    "hit": [
+      "status = 'Completed'"
+    ],
+    "more": "",
+    "notes": [
+      "Runs on PostgreSQL",
+      "Only Completed orders count"
+    ]
+  },
+  "labels": {
+    "before": "Sent as typed",
+    "after": "Sent after asking",
+    "stat": "Holdout, 30 prompts · two AI judges · answers after asking win <strong>70%</strong> / <strong>63%</strong>"
+  }
+}
