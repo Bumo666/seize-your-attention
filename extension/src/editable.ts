@@ -115,9 +115,11 @@ export function replaceEditableText(element: HTMLElement, text: string): boolean
 /**
  * How an append landed: "native" went through the browser's editing pipeline (the editor saw
  * it as typing, and one native undo takes it back); "native-unformatted" also cleared the bold
- * or code it would have inherited (two native undo steps); "run" is the bare text node fallback.
+ * or code it would have inherited (two native undo steps). A returned node is a DOM append
+ * that needs to be removed directly because native undo does not track it.
  */
-export type AppendResult = "native" | "native-unformatted" | "run" | false;
+export type AppendedRun = Text | HTMLParagraphElement;
+export type AppendResult = "native" | "native-unformatted" | AppendedRun | false;
 
 /**
  * Append `text` at the end without touching what is already there (ask mode). The existing
@@ -137,14 +139,7 @@ export function insertEditableText(element: HTMLElement, text: string): AppendRe
 function replaceContentEditable(element: HTMLElement, text: string): boolean {
   const doc = element.ownerDocument;
   selectContents(element);
-  if (doc.execCommand("insertText", false, text)) return true;
-
-  // Fallback for editors that block execCommand: overwrite and announce an input event.
-  element.textContent = text;
-  element.dispatchEvent(
-    new InputEvent("input", { bubbles: true, inputType: "insertText", data: text }),
-  );
-  return true;
+  return doc.execCommand("insertText", false, text);
 }
 
 // Rich editors (ProseMirror, Quill, Lexical, Slate) keep their own model of the text. A text
@@ -156,6 +151,19 @@ function appendContentEditable(element: HTMLElement, text: string): AppendResult
   const doc = element.ownerDocument;
   const last = lastTextNode(element);
   if (last !== null) {
+    // A caret at the end of a list item, heading or similar block still types inside it.
+    // Add a sibling paragraph at the editor root so all existing markup stays intact.
+    for (let el = last.parentElement; el !== null && el !== element; el = el.parentElement) {
+      if (SEPARATE_APPEND.has(el.tagName) ||
+          (el.tagName === "CODE" && /^(block|flow-root|flex|grid|table|list-item)\b/.test(getComputedStyle(el).display))) {
+        const paragraph = doc.createElement("p");
+        const run = doc.createTextNode(text);
+        paragraph.append(run);
+        appendRun(element, paragraph, run);
+        return paragraph;
+      }
+    }
+
     const caret = doc.createRange();
     caret.setStart(last, last.length);
     caret.collapse(true);
@@ -169,8 +177,12 @@ function appendContentEditable(element: HTMLElement, text: string): AppendResult
       }
     }
   }
-  return appendRun(element, text) ? "run" : false;
+  const run = doc.createTextNode(text);
+  appendRun(element, run, run);
+  return run;
 }
+
+const SEPARATE_APPEND = new Set(["PRE", "LI", "H1", "H2", "H3", "H4", "H5", "H6", "BLOCKQUOTE", "TD"]);
 
 // Inline formatting a typed suffix would inherit from the end of the draft. Links are left out:
 // browsers already type outside a link's end.
@@ -210,20 +222,11 @@ function lastTextNode(element: HTMLElement): Text | null {
   return found;
 }
 
-function appendRun(element: HTMLElement, text: string): boolean {
+function appendRun(element: HTMLElement, appended: AppendedRun, run: Text): void {
   const doc = element.ownerDocument;
-  const run = doc.createTextNode(text);
   const range = doc.createRange();
-  range.setStart(element, element.childNodes.length);
-  range.collapse(true);
   const selection = doc.defaultView?.getSelection() ?? null;
-  if (selection !== null) {
-    selection.removeAllRanges();
-    selection.addRange(range);
-  }
-  // A new text run after the last block. Appending the node (rather than driving the caret
-  // with execCommand) is what guarantees the existing nodes stay byte-identical.
-  element.appendChild(run);
+  element.appendChild(appended);
   range.setStart(run, run.length);
   range.collapse(true);
   if (selection !== null) {
@@ -231,9 +234,8 @@ function appendRun(element: HTMLElement, text: string): boolean {
     selection.addRange(range);
   }
   element.dispatchEvent(
-    new InputEvent("input", { bubbles: true, inputType: "insertText", data: text }),
+    new InputEvent("input", { bubbles: true, inputType: "insertText", data: run.data }),
   );
-  return true;
 }
 
 /**
@@ -241,10 +243,9 @@ function appendRun(element: HTMLElement, text: string): boolean {
  * DOM mutations, and replacing the whole content would flatten the editor, so the run is
  * removed directly — only while it is still the last child and still holds our text.
  */
-export function removeAppendedRun(element: HTMLElement, text: string): boolean {
-  const last = element.lastChild;
-  if (last === null || last.nodeType !== Node.TEXT_NODE || last.textContent !== text) return false;
-  element.removeChild(last);
+export function removeAppendedRun(element: HTMLElement, run: AppendedRun, text: string): boolean {
+  if (element.lastChild !== run || run.textContent !== text) return false;
+  element.removeChild(run);
   element.dispatchEvent(
     new InputEvent("input", { bubbles: true, inputType: "deleteContentBackward" }),
   );

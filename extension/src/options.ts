@@ -30,6 +30,10 @@ interface OptionsText {
   mockMode: string;
   mockNote: string;
   maxCards: string;
+  maxCardsNote: string;
+  sectionConnection: string;
+  sectionUse: string;
+  advanced: string;
   reasoningEffort: string;
   effortAuto: string;
   effortLow: string;
@@ -56,7 +60,7 @@ interface OptionsText {
 const EN: OptionsText = {
   title: "Seize Your Attention — Settings",
   intro:
-    "Bring your own API key. It is saved with chrome.storage.local only — never synced, never sent anywhere except the Base URL below.",
+    "Uses your own API key. It stays in this browser on this computer, is never synced, and is sent only to the address below.",
   baseUrl: "Base URL",
   baseUrlNote: "Your prompt text is sent only to this host.",
   apiKey: "API key",
@@ -67,13 +71,17 @@ const EN: OptionsText = {
   modeNote: "Ask keeps your words untouched and only appends your own answers.",
   mockMode: "Mock mode (demo, no key, no AI call)",
   mockNote: "When on, the shortcut only shows local sample questions and additions — no network, no key needed.",
-  maxCards: "Max cards",
+  maxCards: "Max suggestions per rewrite",
+  maxCardsNote: "Only used in Rewrite mode.",
+  sectionConnection: "CONNECTION",
+  sectionUse: "HOW IT WORKS",
+  advanced: "Advanced settings",
   reasoningEffort: "Reasoning effort",
   effortAuto: "Auto — let the model decide",
   effortLow: "Low",
   effortMedium: "Medium",
   effortHigh: "High",
-  reasoningNote: "Low keeps rewrites fast; ignored by models that do not support it.",
+  reasoningNote: "Low answers fastest. Models that don't support it ignore it.",
   save: "Save",
   test: "Test connection",
   resetNote: "Removing the key takes it off this computer for good. You will need to paste it again.",
@@ -95,10 +103,10 @@ const EN: OptionsText = {
 const ZH: OptionsText = {
   title: "Seize Your Attention — 设置",
   intro:
-    "使用你自己的 API 密钥。密钥只保存在这台电脑的浏览器里（chrome.storage.local），不同步，只发往下方的接口地址。",
+    "使用你自己的接口密钥。它只保存在这台电脑的浏览器里，不会同步，只发往下方的接口地址。",
   baseUrl: "接口地址（Base URL）",
   baseUrlNote: "提示词只发送到这个主机。",
-  apiKey: "API 密钥",
+  apiKey: "接口密钥（API Key）",
   model: "模型",
   mode: "模式",
   modeAsk: "提问 — 只问只有你知道的信息（默认）",
@@ -106,13 +114,17 @@ const ZH: OptionsText = {
   modeNote: "提问模式不会改动你的原话，只在后面追加你自己的回答。",
   mockMode: "使用模拟模式（演示用，无需密钥，不调用 AI）",
   mockNote: "打开后，按快捷键只显示本地的示例问题和补充：不联网，也不需要密钥。",
-  maxCards: "最多使用的卡片数",
-  reasoningEffort: "推理强度（自动 / 低 / 中 / 高）",
+  maxCards: "每次改写最多补充几条",
+  maxCardsNote: "只在改写模式下生效。",
+  sectionConnection: "连接",
+  sectionUse: "使用方式",
+  advanced: "高级设置",
+  reasoningEffort: "推理强度",
   effortAuto: "自动 — 让模型决定",
   effortLow: "低",
   effortMedium: "中",
   effortHigh: "高",
-  reasoningNote: "低强度改写更快；不支持推理强度的模型会忽略此设置。",
+  reasoningNote: "选“低”响应更快；不支持的模型会自动忽略。",
   save: "保存",
   test: "测试连接",
   resetNote: "清除后，密钥将从此电脑永久移除。需要重新填写。",
@@ -123,11 +135,11 @@ const ZH: OptionsText = {
   permissionDenied: "访问此地址的权限被拒绝。",
   required: "接口地址和模型为必填项。",
   saved: "已保存。",
-  addApiKey: "请先填写 API 密钥。",
+  addApiKey: "请先填写接口密钥。",
   testing: "正在测试…",
   connectionWorks: "连接成功。回复：",
-  cleared: "已从此电脑清除 API 密钥和设置。",
-  clearWarning: "此操作将清除此电脑上保存的 API 密钥和所有设置。",
+  cleared: "已从此电脑清除接口密钥和设置。",
+  clearWarning: "此操作将清除此电脑上保存的接口密钥和所有设置。",
 };
 
 const lang: Lang = navigator.language.toLowerCase().startsWith("zh") ? "zh" : "en";
@@ -252,6 +264,7 @@ let clearArmedUntil = 0;
 function disarmClear(): void {
   clearArmedUntil = 0;
   applyText(button("clear"), "clear");
+  button("clear").classList.remove("armed");
 }
 
 async function clearEverything(): Promise<void> {
@@ -265,6 +278,7 @@ function onClearClick(): void {
   if (now > clearArmedUntil) {
     clearArmedUntil = now + CLEAR_CONFIRM_WINDOW_MS;
     applyText(button("clear"), "clearArmed");
+    button("clear").classList.add("armed");
     setStatus(text.clearWarning, false);
     return;
   }

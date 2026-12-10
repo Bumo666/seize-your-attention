@@ -11,6 +11,7 @@ import {
   removeAppendedRun,
   replaceEditableText,
 } from "./editable.ts";
+import type { AppendedRun } from "./editable.ts";
 import {
   elicitKeyAction,
   emptyAnswers,
@@ -20,6 +21,7 @@ import {
   toggleChoice,
 } from "./elicitPanel.ts";
 import type { Answers, ElicitPanelModel, ElicitQuestionView } from "./elicitPanel.ts";
+import { backgroundColor, pageTheme } from "./pageTheme.ts";
 import { errorPanelModel, loadingPanelModel } from "./panelModel.ts";
 import type { PanelModel } from "./panelModel.ts";
 import { additionTag, detectLang, labelsFor, localizedError, privacyLine } from "./panelText.ts";
@@ -62,15 +64,15 @@ interface PendingRead {
   requestId: string;
   target: HTMLElement;
   text: string;
-  lang: Lang;
 }
 
 interface UndoState {
   target: HTMLElement;
   original: string;
   rewritten: string;
-  /** The text run we appended in ask mode, so undo can remove exactly that run. */
-  appendPayload: string | null;
+  originalHtml: string | null;
+  rewrittenHtml: string | null;
+  appended: { node: AppendedRun; text: string } | null;
   /** Native undo steps that take our write back (2 when the append also cleared formatting). */
   undoSteps: number;
   expiresAt: number;
@@ -104,14 +106,12 @@ let pending: PendingRead | null = null;
 let current: ShowModel | null = null;
 let fallbackReason: FallbackReason | null = null;
 let composition: CompositionState = compositionEnded();
-let lang: Lang = "en";
+let lang: Lang = /^zh/i.test(navigator.language) ? "zh" : "en";
 let mode: Mode = "ask";
 let answers: Answers = {};
 let refs: ElicitRefs | null = null;
 let closeTimer: number | null = null;
-let reposition: (() => void) | null = null;
-// Re-place the panel when it or its text box changes size (a longer preview must not grow over the box).
-let resizeWatch: ResizeObserver | null = null;
+let stopTracking: (() => void) | null = null;
 let undo: UndoState | null = null;
 let toastTimer: number | null = null;
 let apiHost = "";
@@ -218,7 +218,7 @@ function handleRead(requestId: string): { ok: boolean; text?: string } {
   const active = deepActiveElement();
   if (isSensitiveTarget(active as Element | null)) {
     pending = null;
-    showPanel(null, errorPanelModel(labelsFor("en").noTextTarget));
+    showPanel(null, errorPanelModel(labelsFor("en").privateField));
     return { ok: false };
   }
 
@@ -249,8 +249,8 @@ function handleRead(requestId: string): { ok: boolean; text?: string } {
   lastEditable = target;
   lastEditableAt = Date.now();
   const text = readEditableText(target);
-  pending = { requestId, target, text, lang: detectLang(text) };
-  lang = pending.lang;
+  if (text.trim() !== "") lang = detectLang(text);
+  pending = { requestId, target, text };
   answers = {};
 
   if (text.trim() === "") {
@@ -285,6 +285,7 @@ function showPanel(target: HTMLElement | null, model: ShowModel, reason: Fallbac
   if (root.panel.hidden) panelSide = null; // a fresh panel picks its side again; an open one keeps it
   current = model;
   fallbackReason = reason;
+  root.host.dataset.theme = pageTheme(target);
   render(root, model, reason);
   root.panel.hidden = false;
   trackPosition(target);
@@ -311,6 +312,7 @@ function closePanel(): void {
   waitStartedAt = 0;
   stopPositionTracking();
   const wasLoading = current !== null && current.status === "loading";
+  const requestId = pending?.requestId;
   const returnTo = pending?.target ?? null;
   const hadFocus = ui !== null && ui.panel.contains(deepActiveElement());
   current = null;
@@ -322,12 +324,12 @@ function closePanel(): void {
     ui.panel.hidden = true;
     clear(ui.panel);
   }
-  if (wasLoading) cancelRequest();
+  if (wasLoading && requestId !== undefined) cancelRequest(requestId);
   if (hadFocus && returnTo !== null && returnTo.isConnected) returnTo.focus();
 }
 
-function cancelRequest(): void {
-  void chrome.runtime.sendMessage({ type: "sya:cancel" }).catch(() => undefined);
+function cancelRequest(requestId: string): void {
+  void chrome.runtime.sendMessage({ type: "sya:cancel", requestId }).catch(() => undefined);
 }
 
 function cancelCloseTimer(): void {
@@ -392,32 +394,32 @@ async function writeBack(write: WriteBack): Promise<void> {
     return;
   }
 
-  const richAppend = write.kind === "append" && kindOf(target) === "contenteditable";
+  const originalHtml = kindOf(target) === "contenteditable" ? target.innerHTML : null;
   const result =
     write.kind === "append"
       ? insertEditableText(target, write.payload)
       : replaceEditableText(target, write.payload);
   const ok = result !== false;
-  // Only the bare-node fallback needs removing by hand; a native append is on the undo stack.
-  const appendRun = result === "run";
+  const appended = result instanceof Node ? { node: result, text: write.payload } : null;
+  const undoSteps = !ok || appended !== null ? 0 : result === "native-unformatted" ? 2 : 1;
   const landed = await settle(target);
 
   // A rich editor's innerText puts a line break (or nothing) between the last existing block
-  // and a new text run, so accept those renderings of the same appended text.
-  const expected = richAppend
+  // and the append, so accept those renderings of the same appended text.
+  const expected = write.kind === "append" && originalHtml !== null
     ? [`${draft}${write.payload}`, `${draft}\n${write.payload}`]
     : [write.expected];
   if (!ok || !expected.some((text) => holdsRewrite(landed, text))) {
-    if (ok && hasDraftChanged(draft, landed) && !holdsExactly(landed, draft)) {
-      if (appendRun && removeAppendedRun(target, write.payload)) await settle(target);
-      else await restoreDraft(target, draft);
+    if (ok && !draftMatches(target, draft, originalHtml, landed)) {
+      if (appended !== null) removeAppendedRun(target, appended.node, appended.text);
+      else await restoreDraft(target, draft, originalHtml, undoSteps);
     }
     showPanel(target, write.model, "blocked");
     return;
   }
 
   closePanel();
-  startUndo(target, draft, landed, write.asked, appendRun ? write.payload : null, result === "native-unformatted" ? 2 : 1);
+  startUndo(target, draft, landed, write.asked, originalHtml, appended, undoSteps);
 }
 
 function settle(target: HTMLElement): Promise<string> {
@@ -432,13 +434,19 @@ function settle(target: HTMLElement): Promise<string> {
   });
 }
 
-// Put the box back exactly where it was before our failed write. Native undo restores the
-// bytes and the formatting; the explicit replace is only the fallback.
-async function restoreDraft(target: HTMLElement, draft: string): Promise<void> {
+function draftMatches(target: HTMLElement, draft: string, html: string | null, text = readEditableText(target)): boolean {
+  return holdsExactly(text, draft) && (html === null || target.innerHTML === html);
+}
+
+async function restoreDraft(target: HTMLElement, draft: string, html: string | null, steps: number): Promise<boolean> {
   target.focus();
-  target.ownerDocument.execCommand("undo");
-  await settle(target);
-  if (!holdsExactly(readEditableText(target), draft)) replaceEditableText(target, draft);
+  for (let step = 0; step < steps; step += 1) {
+    const undone = target.ownerDocument.execCommand("undo");
+    if (draftMatches(target, draft, html, await settle(target))) return true;
+    if (html !== null && !undone) break;
+  }
+  if (html === null) replaceEditableText(target, draft);
+  return draftMatches(target, draft, html);
 }
 
 function startUndo(
@@ -446,8 +454,9 @@ function startUndo(
   original: string,
   rewritten: string,
   asked: boolean,
-  appendPayload: string | null,
-  undoSteps = 1,
+  originalHtml: string | null,
+  appended: UndoState["appended"],
+  undoSteps: number,
 ): void {
   clearUndo();
   const timer = window.setTimeout(() => clearUndo(), UNDO_WINDOW_MS);
@@ -455,7 +464,9 @@ function startUndo(
     target,
     original,
     rewritten,
-    appendPayload,
+    originalHtml,
+    rewrittenHtml: originalHtml === null ? null : target.innerHTML,
+    appended,
     undoSteps,
     expiresAt: Date.now() + UNDO_WINDOW_MS,
     timer,
@@ -473,7 +484,7 @@ function clearUndo(): void {
   hideToast();
 }
 
-function performUndo(): void {
+async function performUndo(): Promise<void> {
   const active = undo;
   if (active === null) return;
   const labels = labelsFor(active.lang);
@@ -483,32 +494,26 @@ function performUndo(): void {
     return;
   }
 
-  if (!holdsExactly(readEditableText(active.target), active.rewritten)) {
-    clearUndo();
+  clearUndo();
+  if (!draftMatches(active.target, active.rewritten, active.rewrittenHtml)) {
     showToast(labels.keptEdits, false);
     return;
   }
 
-  // The toast's Undo button: our append is a plain DOM run the browser's undo does not track,
-  // so remove that run; everything else goes through native undo (formatting included).
   active.target.focus();
-  if (active.appendPayload === null || !removeAppendedRun(active.target, active.appendPayload)) {
-    nativeUndo(active);
+  const { target, original, originalHtml, appended, undoSteps } = active;
+  if (originalHtml === null) {
+    target.ownerDocument.execCommand("undo");
+    if (!draftMatches(target, original, null)) replaceEditableText(target, original);
+    showToast(draftMatches(target, original, null) ? labels.restored : labels.keptEdits, false);
+    return;
   }
-  if (!holdsExactly(readEditableText(active.target), active.original)) {
-    replaceEditableText(active.target, active.original);
-  }
-  clearUndo();
-  const restored = holdsExactly(readEditableText(active.target), active.original);
-  showToast(restored ? labels.restored : labels.keptEdits, false);
-}
 
-function nativeUndo(active: UndoState): void {
-  const doc = active.target.ownerDocument;
-  for (let step = 0; step < active.undoSteps; step += 1) {
-    doc.execCommand("undo");
-    if (holdsExactly(readEditableText(active.target), active.original)) return;
-  }
+  const restored = appended === null
+    ? await restoreDraft(target, original, originalHtml, undoSteps)
+    : removeAppendedRun(target, appended.node, appended.text) &&
+      draftMatches(target, original, originalHtml, await settle(target));
+  if (undo === null) showToast(restored ? labels.restored : labels.keptEdits, false);
 }
 
 function isUndoKey(event: KeyboardEvent): boolean {
@@ -526,22 +531,10 @@ function onKeyDown(event: KeyboardEvent): void {
 
   if (undo !== null && isUndoKey(event) && Date.now() <= undo.expiresAt && isInsideUndoTarget(event)) {
     const active = undo;
-    // While the box still holds exactly our text, revert it. A replace is already on the
-    // browser's undo stack, so Ctrl+Z is left to it (byte-exact, and a second press cannot
-    // redo the insert). Our ask-mode append is a plain DOM run native undo does not track,
-    // so that one is removed here instead.
-    const holds = active.target.isConnected && holdsExactly(readEditableText(active.target), active.rewritten);
-    if (holds && active.appendPayload !== null && removeAppendedRun(active.target, active.appendPayload)) {
+    const holds = active.target.isConnected && draftMatches(active.target, active.rewritten, active.rewrittenHtml);
+    if (holds && active.originalHtml !== null) {
       swallow(event);
-      clearUndo();
-      return;
-    }
-    // An append that also cleared inherited formatting is two native steps; one Ctrl+Z must
-    // still put the draft back, so take both here.
-    if (holds && active.undoSteps > 1) {
-      swallow(event);
-      nativeUndo(active);
-      clearUndo();
+      void performUndo();
       return;
     }
     if (holds) {
@@ -621,8 +614,14 @@ function isPanelActivatable(event: KeyboardEvent): boolean {
 }
 
 function onElicitKey(event: KeyboardEvent, model: ElicitPanelModel): void {
-  const action = elicitKeyAction(event, keyContext());
-  if (action === null) return;
+  const context = keyContext();
+  const action = elicitKeyAction(event, context);
+  if (action === null) {
+    if (model.status === "questions" && !(context.optionCount > 0 && /^[1-4]$/.test(event.key))) {
+      typeIntoQuestion(event);
+    }
+    return;
+  }
 
   event.preventDefault();
   event.stopPropagation();
@@ -648,6 +647,21 @@ function onElicitKey(event: KeyboardEvent, model: ElicitPanelModel): void {
     insertComposed();
   }
   // "hold": a plain Enter stays inside the panel and never inserts.
+}
+
+function typeIntoQuestion(event: KeyboardEvent): void {
+  if (event.ctrlKey || event.altKey || event.metaKey || !/^.$/u.test(event.key)) return;
+  const active = deepActiveElement();
+  if (!active?.matches(".sya-question") || !ui?.panel.contains(active)) return;
+  const input = active.querySelector<HTMLInputElement>(".sya-input");
+  if (input === null) return;
+
+  swallow(event);
+  input.focus();
+  if (!input.ownerDocument.execCommand("insertText", false, event.key)) {
+    input.setRangeText(event.key, input.selectionStart ?? 0, input.selectionEnd ?? 0, "end");
+    input.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText", data: event.key }));
+  }
 }
 
 function keyContext(): { inTextField: boolean; optionCount: number } {
@@ -778,7 +792,6 @@ function ensureUi(): Ui {
   host.style.top = "0";
   host.style.zIndex = "2147483647";
 
-  host.dataset.theme = pageTheme(null);
   const shadow = host.attachShadow({ mode: "open" });
 
   const link = document.createElement("link");
@@ -788,11 +801,15 @@ function ensureUi(): Ui {
 
   const panel = document.createElement("div");
   panel.className = "sya-panel";
+  panel.setAttribute("role", "dialog");
+  panel.setAttribute("aria-label", labelsFor(lang).productName);
   panel.hidden = true;
   shadow.appendChild(panel);
 
   const toast = document.createElement("div");
   toast.className = "sya-toast";
+  toast.setAttribute("role", "status");
+  toast.setAttribute("aria-live", "polite");
   toast.hidden = true;
   shadow.appendChild(toast);
 
@@ -803,94 +820,84 @@ function ensureUi(): Ui {
 
 function trackPosition(target: HTMLElement | null): void {
   stopPositionTracking();
-  const update = (): void => positionPanel(target);
-  reposition = update;
-  window.addEventListener("scroll", update, true);
-  window.addEventListener("resize", update);
-  if (typeof ResizeObserver !== "undefined" && ui !== null) {
-    resizeWatch = new ResizeObserver(() => update());
-    resizeWatch.observe(ui.panel);
-    if (target !== null) resizeWatch.observe(target);
-  }
+  const panel = ui?.panel;
+  if (panel === undefined) return;
+  let lastGeometry: Array<number | undefined> | null = null;
+  let frame: number | null = null;
+  const update = (): void => {
+    frame = null;
+    const rect = target?.isConnected ? target.getBoundingClientRect() : null;
+    const viewport = [window.innerWidth, window.innerHeight] as const;
+    const bounds = [...viewport, rect?.left, rect?.top, rect?.width, rect?.height];
+    const geometry = [...bounds, panel.offsetHeight, panel.scrollHeight];
+    if (lastGeometry !== null && geometry.every((value, index) => value === lastGeometry?.[index])) return;
+    positionPanel(panel, target !== null && rect !== null ? visualBox(target, rect) : null, ...viewport);
+    lastGeometry = [...bounds, panel.offsetHeight, panel.scrollHeight];
+  };
+  const schedule = (): void => {
+    if (frame === null) frame = window.requestAnimationFrame(update);
+  };
+  window.addEventListener("scroll", schedule, true);
+  window.addEventListener("resize", schedule);
+  const resizeWatch = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(schedule);
+  resizeWatch?.observe(panel);
+  if (target !== null) resizeWatch?.observe(target);
+  stopTracking = () => {
+    if (frame !== null) window.cancelAnimationFrame(frame);
+    resizeWatch?.disconnect();
+    window.removeEventListener("scroll", schedule, true);
+    window.removeEventListener("resize", schedule);
+  };
   update();
 }
 
 function stopPositionTracking(): void {
-  resizeWatch?.disconnect();
-  resizeWatch = null;
-  if (reposition === null) return;
-  window.removeEventListener("scroll", reposition, true);
-  window.removeEventListener("resize", reposition);
-  reposition = null;
+  stopTracking?.();
+  stopTracking = null;
 }
 
-function positionPanel(target: HTMLElement | null): void {
-  if (ui === null || ui.panel.hidden) return;
-  const width = panelWidthFor(window.innerWidth);
-  ui.panel.style.width = `${width}px`;
+function positionPanel(panel: HTMLElement, rect: DOMRect | null, viewportWidth: number, viewportHeight: number): void {
+  const width = panelWidthFor(viewportWidth);
+  panel.style.width = `${width}px`;
 
   // Measure the natural height (CSS caps only), not the height a previous placement squeezed it to.
-  ui.panel.style.maxHeight = "";
-  const height = ui.panel.offsetHeight;
-  if (target === null || !target.isConnected) {
-    ui.host.dataset.theme = pageTheme(null);
-    ui.panel.style.left = `${Math.max(PANEL_MARGIN, (window.innerWidth - width) / 2)}px`;
-    ui.panel.style.top = `${Math.max(PANEL_MARGIN, (window.innerHeight - height) / 3)}px`;
-    ui.panel.dataset.placement = "center";
+  panel.style.maxHeight = "";
+  const height = panel.offsetHeight;
+  if (rect === null) {
+    panel.style.left = `${Math.max(PANEL_MARGIN, (viewportWidth - width) / 2)}px`;
+    panel.style.top = `${Math.max(PANEL_MARGIN, (viewportHeight - height) / 3)}px`;
+    panel.dataset.placement = "center";
     return;
   }
-
-  ui.host.dataset.theme = pageTheme(target);
-  const rect = visualBox(target);
   const placement = placePanel({
     prefer: panelSide ?? undefined,
     target: { top: rect.top, bottom: rect.bottom, left: rect.left },
     panelWidth: width,
     panelHeight: height,
-    viewportWidth: window.innerWidth,
-    viewportHeight: window.innerHeight,
+    viewportWidth,
+    viewportHeight,
   });
-  ui.panel.style.left = `${placement.left}px`;
-  ui.panel.style.top = `${placement.top}px`;
-  if (placement.maxHeight !== undefined) ui.panel.style.maxHeight = `${placement.maxHeight}px`;
-  ui.panel.dataset.placement = placement.above ? "above" : "below";
+  panel.style.left = `${placement.left}px`;
+  panel.style.top = `${placement.top}px`;
+  if (placement.maxHeight !== undefined) panel.style.maxHeight = `${placement.maxHeight}px`;
+  panel.dataset.placement = placement.above ? "above" : "below";
   panelSide = placement.above ? "above" : "below";
 }
 
 // The box as the user sees it: chat sites wrap the text field in a padded, rounded composer, and the
 // panel must clear that, not just the bare field. Climb while the ancestor stays close to the field's
 // size, keeping the outermost one that draws a background or border.
-function visualBox(target: HTMLElement): DOMRect {
-  const own = target.getBoundingClientRect();
+function visualBox(target: HTMLElement, own: DOMRect): DOMRect {
   let best = own;
   let el = target.parentElement;
   for (let i = 0; i < 6 && el !== null && el !== document.body; i += 1, el = el.parentElement) {
     const r = el.getBoundingClientRect();
     if (r.height > own.height + 180 || r.width > own.width + 240) break;
     const css = getComputedStyle(el);
-    const bg = css.backgroundColor.match(/[\d.]+/g)?.map(Number) ?? [];
-    const painted = (bg.length >= 3 && (bg[3] ?? 1) > 0.05) || parseFloat(css.borderTopWidth) > 0 || css.boxShadow !== "none";
+    const painted = parseFloat(css.borderTopWidth) > 0 || css.boxShadow !== "none" || backgroundColor(css).alpha > 0.05;
     if (painted) best = r;
   }
   return best;
-}
-
-// The panel takes the page's own light or dark look, not the system's: a dark chat site on a light
-// desktop still gets the dark glass. Walk up from the box to the first solid background.
-function pageTheme(target: HTMLElement | null): "dark" | "light" {
-  const solid = (el: Element | null): number[] | null => {
-    if (el === null) return null;
-    const m = getComputedStyle(el).backgroundColor.match(/[\d.]+/g);
-    if (m === null || m.length < 3) return null;
-    const [r, g, b, a = 1] = m.map(Number);
-    return a >= 0.5 ? [r, g, b] : null;
-  };
-  // The page first (a light text box on a dark page is still a dark page), then up from the box.
-  let rgb: number[] | null = solid(document.body) ?? solid(document.documentElement);
-  for (let el: Element | null = target; el !== null && rgb === null; el = el.parentElement) rgb = solid(el);
-  if (rgb === null) return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-  const [r, g, b] = rgb.map((c) => c / 255);
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.45 ? "dark" : "light";
 }
 
 // The wait (models take 4-19 s): three soft dots, a line that moves on in stages instead of a stopwatch
@@ -1147,7 +1154,8 @@ function questionBlock(question: ElicitQuestionView, labels: Labels): HTMLElemen
       const chip = document.createElement("button");
       chip.type = "button";
       chip.className = "sya-chip";
-      chip.tabIndex = -1;
+      chip.tabIndex = 0;
+      chip.dataset.syaFocus = "1";
       chip.textContent = option;
       chip.setAttribute("aria-pressed", "false");
       chip.addEventListener("click", (event) => {

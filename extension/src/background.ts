@@ -32,23 +32,23 @@ let intakePromise: Promise<IntakeCard[]> | null = null;
 
 // One AbortController per tab: a new press (or an Esc) cancels the request still in flight,
 // so the person is never billed for a call they moved on from.
-const controllers = new Map<number, AbortController>();
+const controllers = new Map<number, { requestId: string; controller: AbortController }>();
 
-function beginRequest(tabId: number): AbortController {
-  controllers.get(tabId)?.abort();
+function beginRequest(tabId: number, requestId: string): AbortController {
+  controllers.get(tabId)?.controller.abort();
   const controller = new AbortController();
-  controllers.set(tabId, controller);
+  controllers.set(tabId, { requestId, controller });
   return controller;
 }
 
 function endRequest(tabId: number, controller: AbortController): void {
-  if (controllers.get(tabId) === controller) controllers.delete(tabId);
+  if (controllers.get(tabId)?.controller === controller) controllers.delete(tabId);
 }
 
-function cancelTab(tabId: number): void {
-  const controller = controllers.get(tabId);
-  if (controller === undefined) return;
-  controller.abort();
+function cancelTab(tabId: number, requestId: string): void {
+  const active = controllers.get(tabId);
+  if (active?.requestId !== requestId) return;
+  active.controller.abort();
   controllers.delete(tabId);
 }
 
@@ -132,12 +132,12 @@ async function runRewrite(): Promise<void> {
   if (tab.url !== undefined && BLOCKED_URL.test(tab.url)) return;
 
   const tabId = tab.id;
-  const controller = beginRequest(tabId);
+  const requestId = crypto.randomUUID();
+  const controller = beginRequest(tabId, requestId);
   try {
     const settings = await loadSettings();
     if (controller.signal.aborted) return;
 
-    const requestId = crypto.randomUUID();
     const response = await readFromTab(tabId, requestId, readPayloadFor(settings));
     if (controller.signal.aborted) return;
     if (response === null || !response.ok || response.text === undefined) return;
@@ -281,7 +281,8 @@ chrome.runtime.onMessage.addListener(
 
     if (type === "sya:cancel") {
       const tabId = sender.tab?.id;
-      if (tabId !== undefined) cancelTab(tabId);
+      const { requestId } = message as { requestId?: unknown };
+      if (tabId !== undefined && typeof requestId === "string") cancelTab(tabId, requestId);
       sendResponse({ ok: true });
       return;
     }

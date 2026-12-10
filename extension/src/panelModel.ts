@@ -3,6 +3,7 @@
 
 import type { Card } from "../../src/core/types.ts";
 import type { RewriteResult } from "../../src/core/rewrite.ts";
+import { labelsFor } from "./panelText.ts";
 
 export type PanelStatus = "loading" | "ready" | "unchanged" | "error";
 
@@ -104,6 +105,9 @@ export function friendlyError(raw: string | undefined): FriendlyError {
   const text = (raw ?? "").trim();
   if (text === "") {
     return { message: "Something went wrong. Try again.", showSettingsLink: false };
+  }
+  if (/^Model endpoint returned HTTP 400\b/.test(text)) {
+    return { message: labelsFor("en").badRequest, showSettingsLink: true };
   }
   if (/\b401\b/.test(text) || /unauthori[sz]ed/i.test(text)) {
     return { message: "The API key was rejected (HTTP 401). Check it in Settings.", showSettingsLink: true };

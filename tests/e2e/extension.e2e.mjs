@@ -37,6 +37,8 @@ const PAGE = `<!doctype html><meta charset="utf-8"><title>SYA test</title>
 <p>single-line input</p><input id="inp" type="text" style="width:100%">
 <p>rich editor</p>
 <div id="rich" contenteditable="true" style="border:1px solid #999;padding:8px"><p>Please <b>fix</b> the <a href="https://example.com/parser">parser</a> and keep <code>API</code> stable</p><ul><li>first item</li></ul></div>
+<div id="richpre" contenteditable="true" style="border:1px solid #999;padding:8px"><p>帮我重构这个 C++ 项目</p><pre><code>const x = 1;
+return x;</code></pre></div>
 <div id="richcode" contenteditable="true" style="border:1px solid #999;padding:8px"><p>重构 <b>parser</b> 里的 <code>parse()</code></p></div>
 </body>`;
 const server = http.createServer((req, res) => {
@@ -121,6 +123,7 @@ const profile = fs.mkdtempSync(path.join(os.tmpdir(), "sya-profile-"));
 const context = await chromium.launchPersistentContext(profile, {
   channel: "chromium",
   headless: true,
+  locale: "zh-CN",
   viewport: { width: 900, height: 700 },
   args: [`--disable-extensions-except=${extDir}`, `--load-extension=${extDir}`],
 });
@@ -160,6 +163,38 @@ try {
   const panelText = () =>
     page.evaluate(() => document.getElementById("seize-your-attention-root")?.shadowRoot?.textContent ?? "");
   const trigger = () => sw.evaluate(() => globalThis.__syaRunRewrite());
+  const inContentWorld = (...args) => sw.evaluate(async (args) => {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    const [injection] = await chrome.scripting.executeScript({
+      target: { tabId: tab.id },
+      func: (action, value) => {
+        if (action === "cancel") return chrome.runtime.sendMessage({ type: "sya:cancel", requestId: value });
+        if (action === "count-position") {
+          const target = document.querySelector("#bottom");
+          const rect = target.getBoundingClientRect.bind(target);
+          globalThis.positionReads = 0;
+          target.getBoundingClientRect = () => {
+            globalThis.positionReads++;
+            return rect();
+          };
+          return;
+        }
+        if (action === "position-reads") return globalThis.positionReads;
+        const exec = document.execCommand.bind(document);
+        document.execCommand = (command, ...args) => {
+          if (command === "undo") return false;
+          if (command === "insertText" && value === "blocked") return false;
+          if (command === "insertText" && value === "partial") {
+            document.querySelector("#richcode").insertAdjacentHTML("beforeend", "<strong>partial write</strong>");
+            return true;
+          }
+          return exec(command, ...args);
+        };
+      },
+      args,
+    });
+    return injection.result;
+  }, args);
   const waitFor = async (condition, timeout = 6000) => {
     const started = Date.now();
     while (Date.now() - started < timeout) {
@@ -523,7 +558,7 @@ try {
   const extensionId = new URL(sw.url()).host;
   const options = await context.newPage();
   await options.goto(`chrome-extension://${extensionId}/options.html`);
-  await options.waitForSelector("#reasoningEffort");
+  await options.waitForSelector("#reasoningEffort", { state: "attached" });
   check(
     "options page has reasoning effort and a clear button",
     (await options.locator("#reasoningEffort option").count()) === 4 &&
@@ -629,7 +664,7 @@ try {
   await page.waitForTimeout(600);
   check("H1 password field is not read (no model call)", modelCalls === pwCalls, `calls ${modelCalls - pwCalls}`);
   check("H1 password value untouched", (await page.inputValue("#pw")) === "hunter2");
-  check("H1 panel asks for a text box", /text box|文本框/.test(await panelText()), (await panelText()).slice(0, 120));
+  check("H1 panel explains the private field", /looks private|私密信息/.test(await panelText()), (await panelText()).slice(0, 120));
   await page.keyboard.press("Escape");
 
   await page.click("#cc");
@@ -640,8 +675,7 @@ try {
   check("H1 cc-number value untouched", (await page.inputValue("#cc")) === "4111 1111");
   await page.keyboard.press("Escape");
 
-  // H2: ask mode appends to a rich editor through the browser's own typing path (so editors
-  // that keep a model see it), and the existing formatting is kept.
+  // A trailing list stays intact, with the new paragraph after it.
   await setSettings("test-key", "ask");
   await page.goto(base);
   await page.bringToFront();
@@ -657,12 +691,11 @@ try {
   await page.keyboard.press("Control+Enter");
   await page.waitForTimeout(500);
   const richAfter = await page.evaluate(() => document.getElementById("rich").innerHTML);
-  const firstBlock = richBefore.slice(0, richBefore.indexOf("</p>") + 4);
-  check("H2 rich editor keeps the earlier blocks byte-identical", richAfter.startsWith(firstBlock), richAfter.slice(0, 160));
+  check("P10.1 the list draft is an exact markup prefix", richAfter.startsWith(richBefore), richAfter);
   check(
-    "H2 the sentence continues the last line (no new paragraph)",
-    (await page.evaluate(() => document.getElementById("rich").innerText)).trimEnd().split("\n").pop().startsWith("first item"),
-    await page.evaluate(() => document.getElementById("rich").innerText),
+    "P10.1 the answer starts in a paragraph after the list",
+    (await page.locator("#rich > ul + p").allTextContents()).some((text) => text.includes("数据库是 MySQL")),
+    richAfter,
   );
   check(
     "H2 bold, link and code survive",
@@ -673,6 +706,24 @@ try {
   );
   check("H2 the answered sentence is appended", richAfter.includes("数据库是 MySQL"), richAfter.slice(-80));
   await page.screenshot({ path: path.join(shotDir, "27-rich-append.png") });
+
+  await page.locator(".sya-toast-undo").click();
+  check("P10.1 Undo removes the appended paragraph and preserves the list", (await page.locator("#rich").innerHTML()) === richBefore);
+
+  const preBefore = await page.locator("#richpre").innerHTML();
+  await page.locator("#richpre").focus();
+  await trigger();
+  await waitPanel("用什么数据库？");
+  await page.keyboard.press("1");
+  await page.keyboard.press("Control+Enter");
+  await page.waitForTimeout(500);
+  const preAfter = await page.locator("#richpre").innerHTML();
+  check("P10.1 the pre/code draft is an exact markup prefix", preAfter.startsWith(preBefore), preAfter);
+  check(
+    "P10.1 the answer starts in a paragraph after pre/code",
+    (await page.locator("#richpre > pre + p").allTextContents()).some((text) => text.includes("数据库是 MySQL")),
+    preAfter,
+  );
 
   // H3: a draft ending in `code` must not turn the appended answer into code, and both Undo
   // (toast) and Ctrl+Z put the editor back byte-for-byte.
@@ -1025,6 +1076,175 @@ try {
   await hangingRun;
   await page.waitForTimeout(200);
   check("L5 the aborted request shows no error panel", await panelHidden());
+
+  // P10.2: deliver a previous read's cancel while the next request is in flight.
+  const previousRequestId = await sw.evaluate(() =>
+    globalThis.__syaMessages.findLast((message) => message.type === "sya:read").requestId);
+  const nextSeen = hangSeen;
+  const nextAborted = hangAborted;
+  hangNext = true;
+  let nextFinished = false;
+  const nextRun = trigger().finally(() => { nextFinished = true; });
+  check("P10.2 the next request reached the server", await waitFor(() => hangSeen > nextSeen));
+  await inContentWorld("cancel", previousRequestId);
+  check("P10.2 a stale cancel leaves the next request running", !(await waitFor(() => nextFinished, 500)));
+  await page.keyboard.press("Escape");
+  check("P10.2 Escape still cancels the matching request", await waitFor(() => hangAborted > nextAborted));
+  await nextRun;
+
+  await setSettings("test-key", "ask");
+  await page.goto(base);
+  await page.locator("#ta").fill(roughZh);
+  await trigger();
+  await waitPanel("用什么数据库？");
+  const questionCards = page.locator(".sya-question");
+  const firstInput = questionCards.first().locator(".sya-input");
+  await questionCards.first().focus();
+  await page.keyboard.press("1");
+  check("P10.3 digits still pick options", (await page.locator(".sya-chip").first().getAttribute("aria-pressed")) === "true");
+  await page.keyboard.press("Control+b");
+  check("P10.3 modified printable keys do not move focus", await questionCards.first().evaluate((card) => card.getRootNode().activeElement === card));
+  await page.keyboard.press("Shift+A");
+  await page.keyboard.press("b");
+  check("P10.3 the first printable key lands once in the focused card's input", (await firstInput.inputValue()) === "Ab");
+  check("P10.3 typing updates the preview", (await page.locator(".sya-preview").textContent()).includes("数据库是 Ab"));
+
+  const dialog = page.getByRole("dialog", { name: "Seize Your Attention" });
+  check("P10.7 the panel is a named dialog", (await dialog.count()) === 1);
+  await questionCards.first().focus();
+  const visitedChips = [];
+  for (let i = 0; i < 8; i++) {
+    await page.keyboard.press("Tab");
+    const chip = await page.evaluate(() => {
+      const active = document.activeElement?.shadowRoot?.activeElement;
+      return active?.matches(".sya-chip[tabindex='0'][aria-pressed]") ? active.textContent : null;
+    });
+    if (chip !== null) visitedChips.push(chip);
+  }
+  check("P10.7 Tab visits all four toggle buttons", visitedChips.join("|") === "MySQL|PostgreSQL|几万行|几百万行", visitedChips.join("|"));
+  await page.keyboard.press("Control+Enter");
+  await page.locator(".sya-toast").waitFor({ state: "visible" });
+  const toast = page.locator(".sya-toast");
+  check("P10.7 the toast is a polite status", (await toast.getAttribute("role")) === "status" && (await toast.getAttribute("aria-live")) === "polite");
+
+  for (const scenario of ["undo", "blocked", "partial"]) {
+    await setSettings("test-key", scenario === "undo" ? "ask" : "rewrite");
+    await page.goto(base);
+    const editor = page.locator("#richcode");
+    const original = await editor.innerHTML();
+    await editor.focus();
+    await trigger();
+    await inContentWorld("block-editing", scenario);
+    if (scenario === "undo") {
+      await waitPanel("用什么数据库？");
+      await page.keyboard.press("1");
+      await page.keyboard.press("Control+Enter");
+      await page.locator(".sya-toast-undo").waitFor({ state: "visible" });
+      const written = await editor.innerHTML();
+      await page.locator(".sya-toast-undo").click();
+      await page.waitForTimeout(100);
+      check("P10.4 a refused native Undo keeps the rich draft", written !== original && (await editor.innerHTML()) === written);
+      check("P10.4 a refused native Undo shows the kept-edits toast", (await toast.textContent()).includes("没有恢复"));
+    } else {
+      await waitPanel("可复现");
+      await page.keyboard.press("Enter");
+      await page.waitForTimeout(300);
+      const expected = original + (scenario === "partial" ? "<strong>partial write</strong>" : "");
+      check(`P10.4 a ${scenario} rewrite keeps the rich markup`, (await editor.innerHTML()) === expected, await editor.innerHTML());
+      check(`P10.4 a ${scenario} rewrite offers the copy fallback`, (await panelText()).includes("不允许自动写入"));
+    }
+  }
+
+  await page.goto(base);
+  const theme = () => page.locator("#seize-your-attention-root").getAttribute("data-theme");
+  for (const [color, scheme, expected] of [
+    ["oklch(98% 0 0)", "normal", "light"],
+    ["lab(8% 0 0)", "normal", "dark"],
+    ["color(display-p3 1 1 1)", "normal", "light"],
+    ["color(display-p3 1 1 1)", "dark", "dark"],
+    ["lab(8% 0 0)", "light", "light"],
+  ]) {
+    await page.evaluate(([color, scheme]) => {
+      document.body.style.backgroundColor = color;
+      document.documentElement.style.colorScheme = scheme;
+    }, [color, scheme]);
+    await page.locator("#ta").fill(roughZh);
+    await trigger();
+    await waitPanel("可复现");
+    check(`P10.6 ${color} with color-scheme ${scheme} is ${expected}`, (await theme()) === expected);
+    await page.keyboard.press("Escape");
+  }
+
+  await page.goto(base);
+  await page.evaluate(() => {
+    const target = document.querySelector("#bottom");
+    const wrapper = document.createElement("div");
+    wrapper.id = "composer";
+    wrapper.style.cssText = "position:fixed;left:20px;bottom:20px;padding:20px";
+    target.style.position = "static";
+    target.before(wrapper);
+    wrapper.append(target);
+  });
+  const panelTops = [];
+  for (const bg of ["color(display-p3 1 1 1 / 0)", "color(display-p3 0.4 0.2 0)"]) {
+    await page.locator("#composer").evaluate((wrapper, color) => { wrapper.style.backgroundColor = color; }, bg);
+    await page.locator("#bottom").fill(roughZh);
+    await trigger();
+    await waitPanel("可复现");
+    panelTops.push(await page.locator(".sya-panel").evaluate((panel) => parseFloat(panel.style.top)));
+    await page.keyboard.press("Escape");
+  }
+  check("P10.6 positioning clears a painted P3 wrapper and ignores a transparent one", panelTops[0] > panelTops[1] + 10, JSON.stringify(panelTops));
+
+  await page.goto(base);
+  await trigger();
+  check("P10.8 the first no-target error uses the browser language", (await panelText()).includes("请先点击文本框"));
+  await page.keyboard.press("Escape");
+  await page.locator("#ta").focus();
+  await trigger();
+  check("P10.8 an empty field retains the initial language", (await panelText()).includes("输入框是空的"));
+  await page.keyboard.press("Escape");
+  await page.locator("#pw").focus();
+  await trigger();
+  check("P10.8 the private-field error is distinct and localized", (await panelText()).includes("这个输入框看起来是私密信息，插件不会读取。请点击聊天输入框再试。"));
+  await page.keyboard.press("Escape");
+  await page.locator("#ta").fill("Please refactor this C++ project carefully");
+  await trigger();
+  await page.keyboard.press("Escape");
+  await page.locator("#cc").focus();
+  await trigger();
+  check("P10.8 a private field uses the last detected draft language", (await panelText()).includes("This field looks private, so it is never read. Click your chat box and try again."));
+  await page.keyboard.press("Escape");
+
+  await page.goto(base);
+  await page.locator("#bottom").fill(roughZh);
+  await trigger();
+  await waitPanel("可复现");
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  });
+  await inContentWorld("count-position");
+  const { writes, moved } = await page.evaluate(async () => {
+    const panel = document.getElementById("seize-your-attention-root").shadowRoot.querySelector(".sya-panel");
+    const waitFrames = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    let writes = 0;
+    const observer = new MutationObserver((records) => { writes += records.length; });
+    observer.observe(panel, { attributes: true, attributeFilter: ["style", "data-placement"] });
+    for (let i = 0; i < 10; i++) {
+      window.dispatchEvent(new Event("scroll"));
+      window.dispatchEvent(new Event("resize"));
+    }
+    await waitFrames();
+    observer.disconnect();
+    const oldTop = panel.style.top;
+    document.querySelector("#bottom").style.bottom = "70px";
+    window.dispatchEvent(new Event("scroll"));
+    await waitFrames();
+    return { writes, moved: panel.style.top !== oldTop };
+  });
+  const rectReads = await inContentWorld("position-reads");
+  check("P10.9 burst events coalesce, unchanged geometry skips writes, moved targets reposition", writes === 0 && rectReads === 2 && moved, JSON.stringify({ writes, rectReads, moved }));
 } catch (error) {
   check("no unexpected error", false, String(error));
 } finally {

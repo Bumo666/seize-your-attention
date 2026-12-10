@@ -29,7 +29,6 @@ export async function chat(
   signal?: AbortSignal,
 ): Promise<string> {
   const timeoutMs = config.timeoutMs ?? 30000;
-  const temperature = config.temperature ?? 0.3;
   const url = `${config.baseUrl.replace(/\/+$/, "")}/chat/completions`;
 
   const controller = new AbortController();
@@ -48,16 +47,16 @@ export async function chat(
   try {
     const body: Record<string, unknown> = {
       model: config.model,
-      temperature,
       messages: [
         { role: "system", content: system },
         { role: "user", content: user },
       ],
     };
     if (config.maxTokens !== undefined) body.max_tokens = config.maxTokens;
-    if (config.reasoningEffort !== undefined && config.reasoningEffort !== "") body.reasoning_effort = config.reasoningEffort;
+    if (config.reasoningEffort) body.reasoning_effort = config.reasoningEffort;
+    else body.temperature = config.temperature ?? 0.3;
 
-    const response = await fetch(url, {
+    const send = () => fetch(url, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -66,6 +65,18 @@ export async function chat(
       body: JSON.stringify(body),
       signal: controller.signal,
     });
+
+    let response = await send();
+    if (response.status === 400) {
+      const detail = await response.text();
+      const rejected = detail.toLowerCase().match(/\b(?:temperature|reasoning_effort|max_tokens)\b/g)
+        ?.find((field) => Object.hasOwn(body, field));
+      if (rejected !== undefined) {
+        delete body[rejected];
+        response = await send();
+      }
+      if (response.status === 400) throw new Error("Model endpoint returned HTTP 400");
+    }
 
     if (!response.ok) {
       const detail = (await response.text()).trim().slice(0, 300);

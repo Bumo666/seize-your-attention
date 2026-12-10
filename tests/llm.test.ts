@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { chat } from "../src/core/llm.ts";
 import type { ChatConfig } from "../src/core/llm.ts";
+import { friendlyError } from "../extension/src/panelModel.ts";
+import { localizedError } from "../extension/src/panelText.ts";
 
 const config: ChatConfig = {
   baseUrl: "http://api.test/v1/",
@@ -14,6 +16,55 @@ afterEach(() => {
 });
 
 describe("chat", () => {
+  const completion = () => Response.json({ choices: [{ message: { content: "hello" } }] });
+
+  it("omits temperature when a reasoning effort is set", async () => {
+    const fetchMock = vi.fn(async (_url: string, _init: RequestInit) => completion());
+    vi.stubGlobal("fetch", fetchMock);
+
+    await chat({ ...config, reasoningEffort: "low", temperature: 0.6 }, "s", "u");
+    const body = JSON.parse(String(fetchMock.mock.calls[0]?.[1].body));
+    expect(body.reasoning_effort).toBe("low");
+    expect(body).not.toHaveProperty("temperature");
+  });
+
+  it.each([
+    ["temperature", config, 0.3],
+    ["reasoning_effort", { ...config, reasoningEffort: "low" }, "low"],
+    ["max_tokens", { ...config, maxTokens: 800 }, 800],
+  ] as const)("retries a 400 without the rejected %s", async (field, settings, value) => {
+    const fetchMock = vi.fn(async (_url: string, _init: RequestInit) => completion());
+    fetchMock.mockResolvedValueOnce(Response.json({ error: { param: field } }, { status: 400 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(chat(settings, "s", "u")).resolves.toBe("hello");
+    const calls = fetchMock.mock.calls.map(([, init]) => JSON.parse(String(init.body)));
+    expect(calls).toHaveLength(2);
+    expect(calls[0]).toHaveProperty(field, value);
+    const { [field]: rejected, ...remaining } = calls[0];
+    expect(calls[1]).toEqual(remaining);
+    expect(fetchMock.mock.calls[1]?.[1].signal).toBe(fetchMock.mock.calls[0]?.[1].signal);
+  });
+
+  it.each([
+    ["unknown parameter", 1],
+    ["reasoning_effort", 1],
+    ["temperature", 2],
+  ] as const)("reports a remaining 400 for %s without the raw response", async (detail, count) => {
+    const fetchMock = vi.fn(async () => Response.json({ error: detail }, { status: 400 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const error = await chat({ ...config, maxTokens: 800 }, "s", "u").catch((caught: Error) => caught);
+    expect(error).toBeInstanceOf(Error);
+    if (!(error instanceof Error)) throw new Error("Expected a rejected request");
+    expect(error.message).toBe("Model endpoint returned HTTP 400");
+    expect(fetchMock).toHaveBeenCalledTimes(count);
+    const panel = friendlyError(error.message);
+    expect(panel.showSettingsLink).toBe(true);
+    expect(localizedError(error.message, "en")).toMatch(/Check the model.*Settings/);
+    expect(localizedError(panel.message, "zh")).toMatch(/检查.*模型/);
+  });
+
   it("posts to /chat/completions and returns the message content", async () => {
     const fetchMock = vi.fn(
       async (_url: string, _init?: RequestInit) =>

@@ -29,11 +29,13 @@ export interface Labels {
   productName: string;
   source: string;
   noTextTarget: string;
+  privateField: string;
   emptyBox: string;
   targetGone: string;
   noApiKey: string;
   cardsLoadFailed: string;
   requestFailed: string;
+  badRequest: string;
   apiKeyRejected: string;
   endpointForbidden: string;
   endpointNotFound: string;
@@ -98,11 +100,13 @@ const EN: Labels = {
   productName: "Seize Your Attention",
   source: "source",
   noTextTarget: "Click into a text box first, then press the shortcut again.",
+  privateField: "This field looks private, so it is never read. Click your chat box and try again.",
   emptyBox: "The box is empty — type your rough prompt first.",
   targetGone: "The text box is gone. Click into it and press the shortcut again.",
   noApiKey: "No API key yet. Add one in Settings, or try mock mode first.",
   cardsLoadFailed: "The card library could not be loaded. Reload the extension and try again.",
   requestFailed: "Something went wrong. Try again.",
+  badRequest: "The model rejected the request (HTTP 400). Check the model and reasoning settings in Settings.",
   apiKeyRejected: "The API key was rejected (HTTP 401). Check it in Settings.",
   endpointForbidden: "The endpoint refused the request (HTTP 403). Check the key and model in Settings.",
   endpointNotFound: "The endpoint was not found (HTTP 404). Check the Base URL in Settings.",
@@ -157,11 +161,13 @@ const ZH: Labels = {
   productName: "Seize Your Attention",
   source: "来源",
   noTextTarget: "请先点击文本框，再按快捷键。",
+  privateField: "这个输入框看起来是私密信息，插件不会读取。请点击聊天输入框再试。",
   emptyBox: "输入框是空的，请先写下粗略的提示词。",
   targetGone: "输入框已经不在页面上了，请重新点击输入框并按快捷键。",
   noApiKey: "还没配置接口密钥。去设置里填写，或先用模拟模式体验。",
   cardsLoadFailed: "卡片库加载失败，请重新加载扩展后重试。",
   requestFailed: "操作失败，请重试。",
+  badRequest: "模型拒绝了请求（状态码 400），请到设置里检查模型和推理配置。",
   apiKeyRejected: "接口密钥被拒绝了（状态码 401），请到设置里检查。",
   endpointForbidden: "接口拒绝了请求（状态码 403），请到设置里检查密钥和模型。",
   endpointNotFound: "找不到接口（状态码 404），请到设置里检查接口地址。",
@@ -213,11 +219,13 @@ export function privacyLine(host: string, lang: Lang = "en", mock = false): stri
 
 const ERROR_LABEL_KEYS = [
   "noTextTarget",
+  "privateField",
   "emptyBox",
   "targetGone",
   "noApiKey",
   "cardsLoadFailed",
   "requestFailed",
+  "badRequest",
   "apiKeyRejected",
   "endpointForbidden",
   "endpointNotFound",
@@ -229,6 +237,7 @@ const ERROR_LABEL_KEYS = [
 
 /** Translate the panel model's fixed errors, retaining any unknown technical detail. */
 export function localizedError(raw: string, lang: Lang): string {
+  if (/^Model endpoint returned HTTP 400\b/.test(raw)) return labelsFor(lang).badRequest;
   if (lang === "en") return raw;
   for (const key of ERROR_LABEL_KEYS) {
     if (EN[key] === raw) return ZH[key];
