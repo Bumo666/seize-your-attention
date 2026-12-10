@@ -73,14 +73,16 @@ try {
     console.log(`stills → ${path.resolve(stills)} (footage: ${available.join(", ") || "none"})`);
   } else {
     const total = await page.evaluate(() => window.totalDuration);
-    const n = Math.round(total * plan.fps);
+    // --from / --to (seconds) render just a slice, for quick checks
+    const from = Number(arg("from", "0")), to = Math.min(total, Number(arg("to", String(total))));
+    const n = Math.round((to - from) * plan.fps);
     for (let i = 0; i < n; i++) {
-      await page.evaluate((t) => window.renderAt(t), i / plan.fps);
+      await page.evaluate((t) => window.renderAt(t), from + i / plan.fps);
       await page.screenshot({ path: path.join(frameDir, `f${String(i).padStart(5, "0")}.jpg`), type: "jpeg", quality: 95 });
     }
     fs.mkdirSync(path.dirname(out), { recursive: true });
     const args = ["-y", "-loglevel", "error", "-framerate", String(plan.fps), "-i", path.join(frameDir, "f%05d.jpg")];
-    if (audio) args.push("-i", path.resolve(audio), "-shortest", "-c:a", "aac", "-b:a", "192k");
+    if (audio) args.push("-ss", String(from), "-i", path.resolve(audio), "-shortest", "-c:a", "aac", "-b:a", "192k");
     args.push("-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "17", "-preset", "slow", "-movflags", "+faststart", out);
     execFileSync("ffmpeg", args);
     console.log(`${n} frames → ${out} (${Math.round(fs.statSync(out).size / 1024)} KB; footage: ${available.join(", ") || "none, placeholders"})`);

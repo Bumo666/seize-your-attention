@@ -121,11 +121,11 @@
         "#7fa34a"
       ],
       "fit": {
-        "scale": 1,
-        "x": 0,
-        "y": 0,
+        "scale": 1.3,
+        "x": -31,
+        "y": 155,
         "rotate": 0,
-        "start": 1.0
+        "start": 0.6
       }
     },
     {
@@ -140,11 +140,11 @@
         "#e0b9a0"
       ],
       "fit": {
-        "scale": 1,
+        "scale": 1.15,
         "x": 0,
-        "y": 0,
+        "y": -40,
         "rotate": 0,
-        "start": 1.0
+        "start": 0.8
       }
     },
     {
@@ -210,5 +210,6 @@
       "zh": "同一个 AI，答得更准",
       "en": "Same AI. A sharper answer."
     }
-  ]
+  ],
+  "grade": "saturate(0.78) sepia(0.18) contrast(1.08) brightness(0.9)"
 }

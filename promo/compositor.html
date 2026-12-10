@@ -209,6 +209,7 @@
     const local = s ? (t - s.start) / (s.end - s.start) : 1;
     if (s && s.kind === "footage") {
       const f = s.fit, el = bg.firstElementChild;
+      if (clips[s.id]) el.style.filter = plan.grade ?? "";
       el.style.transform = `translate(${f.x}px, ${f.y}px) rotate(${f.rotate}deg) scale(${f.scale * (1 + 0.025 * local)})`;
       if (clips[s.id]) await seek(clips[s.id], f.start + (t - s.start));
     }
