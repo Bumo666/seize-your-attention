@@ -1,0 +1,433 @@
+{
+  "_note": "28 s fast cut (docs/promo/storyboard.zh-CN.md, '28 秒快剪版'). 120 BPM grid: N01-N03 1.0 s, N04-N13 0.5 s, hard cuts; clips promo/footage/fast/<id>.mp4 made from locked first frames (all subjects trace the same question mark), the fog window reuses promo/footage/S8.mp4. The recorded demo is re-timed by demo.remap ([marker, offset s, film s] anchors). 'mark.outline' = opacity of our faint question-mark outline over the first and last nature shot. 'words' = the phrase over the nature shots. 'music' drives scripts/mix-promo.mjs. 'light' marks bright shots: the phrase over them is set dark.",
+  "fps": 24,
+  "size": [
+    1920,
+    1080
+  ],
+  "footageDir": "fast",
+  "push": 0.03,
+  "grade": "saturate(0.96) contrast(1.10) brightness(0.94)",
+  "mark": {
+    "outline": [
+      0.35,
+      0.85
+    ]
+  },
+  "tagline": {
+    "zh": "先问一句，再让 AI 动手",
+    "en": "Ask first. Then let AI work."
+  },
+  "shots": [
+    {
+      "id": "N01",
+      "start": 0.0,
+      "end": 1.0,
+      "kind": "footage",
+      "label": "寒枝孤柿",
+      "tone": [
+        "#8d9196",
+        "#e6e7e6"
+      ],
+      "fit": {
+        "scale": 1.0,
+        "x": 0,
+        "y": 0,
+        "rotate": 0,
+        "start": 0.3
+      },
+      "light": true
+    },
+    {
+      "id": "N02",
+      "start": 1.0,
+      "end": 2.0,
+      "kind": "footage",
+      "label": "暮色防波堤+灯塔",
+      "tone": [
+        "#0c1230",
+        "#2c3c6a"
+      ],
+      "fit": {
+        "scale": 1.0,
+        "x": 0,
+        "y": 0,
+        "rotate": 0,
+        "start": 0.3
+      }
+    },
+    {
+      "id": "N03",
+      "start": 2.0,
+      "end": 3.0,
+      "kind": "footage",
+      "label": "熔融琥珀玻璃",
+      "tone": [
+        "#0b0806",
+        "#7a3b10"
+      ],
+      "fit": {
+        "scale": 1.0,
+        "x": 0,
+        "y": 0,
+        "rotate": 0,
+        "start": 0.3
+      }
+    },
+    {
+      "id": "N04",
+      "start": 3.0,
+      "end": 3.5,
+      "kind": "footage",
+      "label": "雪原冰河+橙色温泉",
+      "tone": [
+        "#a9c3d4",
+        "#f4f7f8"
+      ],
+      "fit": {
+        "scale": 1.0,
+        "x": 0,
+        "y": 0,
+        "rotate": 0,
+        "start": 0.3
+      },
+      "light": true
+    },
+    {
+      "id": "N05",
+      "start": 3.5,
+      "end": 4.0,
+      "kind": "footage",
+      "label": "大提琴琴头蜗旋",
+      "tone": [
+        "#1d120c",
+        "#6b3a22"
+      ],
+      "fit": {
+        "scale": 1.0,
+        "x": 0,
+        "y": 0,
+        "rotate": 0,
+        "start": 0.3
+      }
+    },
+    {
+      "id": "N06",
+      "start": 4.0,
+      "end": 4.5,
+      "kind": "footage",
+      "label": "磨砂玻璃铜饰",
+      "tone": [
+        "#b9c4c6",
+        "#eef2f1"
+      ],
+      "fit": {
+        "scale": 1.0,
+        "x": 0,
+        "y": 0,
+        "rotate": 0,
+        "start": 0.3
+      },
+      "light": true
+    },
+    {
+      "id": "N07",
+      "start": 4.5,
+      "end": 5.0,
+      "kind": "footage",
+      "label": "茶园弯径+橙红孤树",
+      "tone": [
+        "#0f2a17",
+        "#2f6b3a"
+      ],
+      "fit": {
+        "scale": 1.0,
+        "x": 0,
+        "y": 0,
+        "rotate": 0,
+        "start": 0.3
+      }
+    },
+    {
+      "id": "N08",
+      "start": 5.0,
+      "end": 5.5,
+      "kind": "footage",
+      "label": "逆光海马",
+      "tone": [
+        "#03101f",
+        "#123a5c"
+      ],
+      "fit": {
+        "scale": 1.0,
+        "x": 0,
+        "y": 0,
+        "rotate": 0,
+        "start": 0.3
+      }
+    },
+    {
+      "id": "N09",
+      "start": 5.5,
+      "end": 6.0,
+      "kind": "footage",
+      "label": "晴空麦穗",
+      "tone": [
+        "#2c6fb0",
+        "#9cc8ec"
+      ],
+      "fit": {
+        "scale": 1.0,
+        "x": 0,
+        "y": 0,
+        "rotate": 0,
+        "start": 0.3
+      }
+    },
+    {
+      "id": "N10",
+      "start": 6.0,
+      "end": 6.5,
+      "kind": "footage",
+      "label": "黑沙滩浪痕+琥珀冰块",
+      "tone": [
+        "#08090a",
+        "#3a3d40"
+      ],
+      "fit": {
+        "scale": 1.0,
+        "x": 0,
+        "y": 0,
+        "rotate": 0,
+        "start": 0.3
+      }
+    },
+    {
+      "id": "N11",
+      "start": 6.5,
+      "end": 7.0,
+      "kind": "footage",
+      "label": "白瓷盘蜂蜜",
+      "tone": [
+        "#d8d6d0",
+        "#fbfaf6"
+      ],
+      "fit": {
+        "scale": 1.0,
+        "x": 0,
+        "y": 0,
+        "rotate": 0,
+        "start": 0.3
+      },
+      "light": true
+    },
+    {
+      "id": "N12",
+      "start": 7.0,
+      "end": 7.5,
+      "kind": "footage",
+      "label": "暮色铁艺街灯",
+      "tone": [
+        "#0a1636",
+        "#25407a"
+      ],
+      "fit": {
+        "scale": 1.0,
+        "x": 0,
+        "y": 0,
+        "rotate": 0,
+        "start": 0.3
+      }
+    },
+    {
+      "id": "N13",
+      "start": 7.5,
+      "end": 8.0,
+      "kind": "footage",
+      "label": "线香青烟+火星",
+      "tone": [
+        "#020202",
+        "#161616"
+      ],
+      "fit": {
+        "scale": 1.0,
+        "x": 0,
+        "y": 0,
+        "rotate": 0,
+        "start": 0.3
+      }
+    },
+    {
+      "id": "S8",
+      "start": 8.0,
+      "end": 9.5,
+      "kind": "footage",
+      "label": "手指在起雾的窗上画问号",
+      "tone": [
+        "#1a2128",
+        "#9fb3c2"
+      ],
+      "fit": {
+        "scale": 1.0,
+        "x": 0,
+        "y": 0,
+        "rotate": 0,
+        "start": 1.0
+      },
+      "handoff": {
+        "out": [
+          0.0,
+          0.15
+        ],
+        "in": [
+          0.67,
+          0.8
+        ],
+        "x": -38,
+        "y": -78,
+        "scale": 1.95
+      },
+      "src": "S8"
+    }
+  ],
+  "words": [
+    {
+      "on": 3.0,
+      "off": 4.5,
+      "zh": "每个好答案",
+      "en": "Every great answer"
+    },
+    {
+      "on": 4.5,
+      "off": 6.0,
+      "zh": "都始于",
+      "en": "starts with"
+    },
+    {
+      "on": 6.0,
+      "off": 8.0,
+      "zh": "先问一句。",
+      "en": "one question."
+    }
+  ],
+  "demo": {
+    "start": 9.4,
+    "fadeIn": 0.35,
+    "fadeDelay": 0.1,
+    "lead": 0.3,
+    "camEase": 0.6,
+    "remap": [
+      [
+        "typed",
+        -1.2,
+        9.4
+      ],
+      [
+        "typed",
+        0,
+        10.3
+      ],
+      [
+        "hotkey",
+        0,
+        10.9
+      ],
+      [
+        "questions",
+        0,
+        11.25
+      ],
+      [
+        "pick1",
+        0,
+        12.25
+      ],
+      [
+        "pick2",
+        0,
+        13.0
+      ],
+      [
+        "pick3",
+        0,
+        13.7
+      ],
+      [
+        "insert",
+        0,
+        14.6
+      ],
+      [
+        "inserted",
+        0,
+        15.0
+      ],
+      [
+        "send",
+        0,
+        16.3
+      ],
+      [
+        "outcome",
+        0,
+        18.6
+      ],
+      [
+        "outcomeEnd",
+        0,
+        22.8
+      ]
+    ]
+  },
+  "captionNumbers": false,
+  "captionFade": 0.25,
+  "captions": [
+    {
+      "on": 9.7,
+      "off": 10.75,
+      "zh": "只说了一半",
+      "en": "Half a thought."
+    },
+    {
+      "on": 11.35,
+      "off": 14.35,
+      "zh": "先问清缺的",
+      "en": "It asks what’s missing."
+    },
+    {
+      "on": 14.75,
+      "off": 16.3,
+      "zh": "一键补回原话",
+      "en": "Your answers, in your words."
+    },
+    {
+      "on": 18.75,
+      "off": 22.7,
+      "top": true,
+      "zh": "同一个 AI，答得更准",
+      "en": "Same AI. A sharper answer."
+    }
+  ],
+  "end": {
+    "duration": 5.0,
+    "pace": 0.36
+  },
+  "music": {
+    "track": "promo/audio/candidates/bgm/fs713517.mp3",
+    "start": 0.952,
+    "stop": 23.0,
+    "dip": {
+      "from": 8.0,
+      "to": 10.5,
+      "lowpass": 700,
+      "db": -7
+    },
+    "duck": {
+      "from": 10.5,
+      "to": 18.5,
+      "db": -3.5
+    },
+    "vol": 0.8,
+    "ticks": false
+  }
+}

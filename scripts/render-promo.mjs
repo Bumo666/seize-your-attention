@@ -4,6 +4,7 @@
 //
 //   node scripts/render-promo.mjs [--lang zh|en] [--audio promo/audio/mix.<lang>.wav] [--out dist/promo/promo.<lang>.mp4]
 //   node scripts/render-promo.mjs --stills <dir>     # key frames (each nature shot, the bridge, each product step, the end)
+//   node scripts/render-promo.mjs --plan promo/shots.fast.json ...   # the 28 s fast cut (clips in promo/footage/fast/)
 // Needs the product clip first: node scripts/record-demo.mjs --lang <lang> --bg night --size 1600x900 --scale 1.6 --format mp4 --out promo/assets/demo.<lang>.mp4
 import { chromium } from "playwright";
 import { execFileSync } from "node:child_process";
@@ -27,9 +28,12 @@ const promo = path.join(root, "promo");
 // --plan <file>: an alternative shot plan (e.g. one re-cut to a song's beats by scripts/beat-sync.py)
 const plan = JSON.parse(fs.readFileSync(path.resolve(arg("plan", path.join(promo, "shots.json"))), "utf8"));
 const footageDir = path.join(promo, "footage");
+// every clip under promo/footage/, as "<sub-folder>/<name>" without .mp4 (the fast cut keeps its clips in fast/)
 const available = fs.existsSync(footageDir)
-  ? fs.readdirSync(footageDir).filter((f) => f.endsWith(".mp4")).map((f) => f.replace(/\.mp4$/, ""))
+  ? fs.readdirSync(footageDir, { recursive: true }).map((f) => f.split(path.sep).join("/")).filter((f) => f.endsWith(".mp4")).map((f) => f.replace(/\.mp4$/, ""))
   : [];
+const used = plan.shots.filter((s) => s.kind === "footage")
+  .map((s) => s.src ?? (plan.footageDir ? `${plan.footageDir}/${s.id}` : s.id)).filter((k) => available.includes(k));
 
 const types = { ".html": "text/html; charset=utf-8", ".png": "image/png", ".mp4": "video/mp4", ".json": "application/json", ".woff2": "font/woff2" };
 const server = http.createServer((req, res) => {
@@ -71,7 +75,7 @@ try {
       await page.evaluate((x) => window.renderAt(x), t);
       await page.screenshot({ path: path.join(path.resolve(stills), `${name}.png`) });
     }
-    console.log(`stills → ${path.resolve(stills)} (footage: ${available.join(", ") || "none"})`);
+    console.log(`stills → ${path.resolve(stills)} (footage: ${used.join(", ") || "none"})`);
   } else {
     const total = await page.evaluate(() => window.totalDuration);
     // --from / --to (seconds) render just a slice, for quick checks
@@ -86,7 +90,7 @@ try {
     if (audio) args.push("-ss", String(from), "-i", path.resolve(audio), "-shortest", "-c:a", "aac", "-b:a", "192k");
     args.push("-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "17", "-preset", "slow", "-movflags", "+faststart", out);
     execFileSync("ffmpeg", args);
-    console.log(`${n} frames → ${out} (${Math.round(fs.statSync(out).size / 1024)} KB; footage: ${available.join(", ") || "none, placeholders"})`);
+    console.log(`${n} frames → ${out} (${Math.round(fs.statSync(out).size / 1024)} KB; footage: ${used.join(", ") || "none, placeholders"})`);
   }
 } finally {
   await browser.close();
