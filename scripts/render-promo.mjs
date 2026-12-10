@@ -24,7 +24,8 @@ const stills = arg("stills", null);
 const audio = arg("audio", null);
 const out = path.resolve(arg("out", path.join(root, "dist", "promo", `promo.${lang}.mp4`)));
 const promo = path.join(root, "promo");
-const plan = JSON.parse(fs.readFileSync(path.join(promo, "shots.json"), "utf8"));
+// --plan <file>: an alternative shot plan (e.g. one re-cut to a song's beats by scripts/beat-sync.py)
+const plan = JSON.parse(fs.readFileSync(path.resolve(arg("plan", path.join(promo, "shots.json"))), "utf8"));
 const footageDir = path.join(promo, "footage");
 const available = fs.existsSync(footageDir)
   ? fs.readdirSync(footageDir).filter((f) => f.endsWith(".mp4")).map((f) => f.replace(/\.mp4$/, ""))

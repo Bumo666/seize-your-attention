@@ -4,7 +4,7 @@
 // a whoosh as the question mark drops into the chat box, a quiet click on each tap in the product, and the bed
 // thinning out under the end card.
 //
-//   node scripts/mix-promo.mjs [--lang zh|en] [--bed <music file>] [--bed-start <s>] [--bed-vol <0-1>] [--no-bed] [--out <wav>]
+//   node scripts/mix-promo.mjs [--lang zh|en] [--bed <music file>] [--bed-start <s>] [--bed-vol <0-1>] [--no-bed] [--no-ticks] [--plan <shots.json>] [--out <wav>]
 //   --no-bed keeps only the sound effects (for platforms where the music is picked inside the app)
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -16,7 +16,7 @@ const arg = (k, d) => { const j = process.argv.indexOf(`--${k}`); return j > 0 ?
 const lang = arg("lang", "zh");
 const noBed = process.argv.includes("--no-bed");
 const promo = path.join(root, "promo");
-const plan = JSON.parse(fs.readFileSync(path.join(promo, "shots.json"), "utf8"));
+const plan = JSON.parse(fs.readFileSync(path.resolve(arg("plan", path.join(promo, "shots.json"))), "utf8"));
 const rec = JSON.parse(fs.readFileSync(path.join(promo, "assets", `demo.${lang}.json`), "utf8"));
 const M = Object.fromEntries(rec.steps.map((s) => [s.name, s]));
 const D0 = M.type.t - plan.demo.lead;
@@ -33,7 +33,8 @@ const WHOOSH = clip("70ebf580"); // digital_whoosh_soft
 const CHIME = clip("fb4a3bc0"); // Soft Dreamy Beep
 
 const events = [
-  ...plan.shots.slice(1).map((s) => [TICK, s.start, 0.35]),
+  // a cut tick on every nature shot; --no-ticks when the music's own beat marks the cuts
+  ...(process.argv.includes("--no-ticks") ? [] : plan.shots.slice(1).map((s) => [TICK, s.start, 0.35])),
   [WHOOSH, filmOf(M.hotkey.t) - 0.35, 0.5],
   ...["pick1", "pick2", "pick3"].map((k) => [UI, filmOf(M[k].t) + 0.85, 0.45]),
   [UI, filmOf(M.insert.t), 0.4],
