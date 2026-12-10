@@ -37,3 +37,7 @@ Seize Your Attention reads the text in a focused text box when the user presses 
 - `activeTab`: Grants temporary access to the active tab only after the user presses the Alt+Shift+S hotkey so the extension can interact with the focused text box.
 - `scripting`: Injects the script needed to read text from and insert user-confirmed text into the focused text box only after the user presses the hotkey.
 - Optional host permission (user's configured endpoint): Requested when the user saves settings so the background service worker can send requests only to the single OpenAI-compatible endpoint the user configured.
+
+## Package to upload
+
+Run `npm run pack:ext`. It builds the extension and writes `dist/store/seize-your-attention-<version>.zip`, with `manifest.json` at the root; this is the file the store upload form expects. The zip is about 430 KB, most of it the bundled Inter font. Bump `version` in `extension/manifest.json` before each new upload, because the store rejects a version it has already seen.

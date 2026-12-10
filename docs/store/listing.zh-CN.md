@@ -37,3 +37,7 @@ Seize Your Attention 在用户按下 Alt+Shift+S 时读取当前焦点文本框�
 - `activeTab`：仅在用户按下 Alt+Shift+S 快捷键后授予对当前活动标签页的访问权限，以便扩展与当前焦点文本框交互。
 - `scripting`：仅在用户按下快捷键后注入所需脚本，用于读取当前焦点文本框的文字并将用户确认后的内容插入其中。
 - 可选主机权限（用户自定义接口地址）：仅在用户保存设置时请求，用于让后台 Service Worker 仅向用户配置的唯一 OpenAI 兼容接口发起请求。
+
+## 上传用的压缩包
+
+运行 `npm run pack:ext`：先构建插件，再生成 `dist/store/seize-your-attention-<版本号>.zip`（`manifest.json` 在压缩包根目录），这就是商店上传页面要的文件。包约 430 KB，大头是内置的 Inter 字体。每次重新上传前，先把 `extension/manifest.json` 里的 `version` 加一，商店不接受重复的版本号。
