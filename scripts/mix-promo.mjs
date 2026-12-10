@@ -4,11 +4,13 @@
 // a whoosh as the question mark drops into the chat box, a quiet click on each tap in the product, and the bed
 // thinning out under the end card.
 //
-//   node scripts/mix-promo.mjs [--lang zh|en] [--bed <music file>] [--bed-start <s>] [--bed-vol <0-1>] [--no-bed] [--no-ticks] [--plan <shots.json>] [--out <wav>]
+//   node scripts/mix-promo.mjs [--lang zh|en] [--bed <music file>] [--bed-start <s>] [--bed-vol <0-1>] [--score <wav>] [--no-bed] [--no-ticks] [--plan <shots.json>] [--out <wav>]
 //   --no-bed keeps only the sound effects (for platforms where the music is picked inside the app)
 //   A plan with a "music" block (promo/shots.fast.json) cuts that track to the film: it starts on a beat at film 0,
 //   dips (low-pass, quieter) before the drop, ducks under the product, stops at music.stop and rings out on an
 //   echoed slice of the next beat. Output then defaults to promo/audio/mix.fast.<lang>.wav.
+//   --score <wav> uses a piece written for the film (scripts/score-promo.py) as is: it already carries its own
+//   build, breath, stop and ring-out, so it is only placed at film 0, without dips, ducking or ticks.
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
@@ -35,7 +37,8 @@ if (plan.demo.remap) {
 }
 const endStart = filmOf(M.outcomeEnd.t) + 0.2;
 const pace = plan.end.pace ?? 1;
-const music = !arg("bed") && !process.argv.includes("--no-bed") ? plan.music : null;
+const music = arg("score") ? { full: true, track: arg("score"), vol: Number(arg("bed-vol", "0.9")), ticks: false }
+  : !arg("bed") && !process.argv.includes("--no-bed") ? plan.music : null;
 const total = endStart + plan.end.duration;
 
 const clip = (id) => path.join(promo, "audio", "candidates", `${id}.mp3`);
@@ -57,7 +60,10 @@ const events = [
   [CHIME, endStart + 1.5 * pace, 0.35],
 ];
 let inputs, filters;
-if (music) {
+if (music?.full) {
+  inputs = ["-i", path.resolve(root, music.track), "-f", "lavfi", "-t", "0.1", "-i", "anullsrc=r=48000:cl=stereo"];
+  filters = [`[0:a]atrim=0:${total.toFixed(3)},asetpts=PTS-STARTPTS,volume=${music.vol},apad,atrim=0:${total.toFixed(3)}[bed]`];
+} else if (music) {
   const mu = music, T = path.resolve(root, mu.track), stop = mu.stop, db = (x) => Math.pow(10, x / 20);
   const f = (x) => x.toFixed(3);
   // w = 1 inside the dip (short ramps), u = 1 inside the duck
@@ -96,6 +102,6 @@ filters.push(`${labels.join("")}amix=inputs=${labels.length}:normalize=0:duratio
 // loudnorm can return a few ms short; pad so the film's last frames (the fade to black) keep their sound bed
 // without music, loudness normalisation would blow the clicks up to full level: leave them as they are
 filters.push(`[mix]${noBed ? "anull" : "loudnorm=I=-16:TP=-1.5:LRA=11"},asetpts=N/SR/TB,apad[out]`);
-const out = path.resolve(arg("out", path.join(promo, "audio", `mix.${music ? "fast." : ""}${lang}${noBed ? ".sfx" : ""}.wav`)));
+const out = path.resolve(arg("out", path.join(promo, "audio", `mix.${music ? (music.full ? "score." : "fast.") : ""}${lang}${noBed ? ".sfx" : ""}.wav`)));
 execFileSync("ffmpeg", ["-y", "-loglevel", "error", ...inputs, "-filter_complex", filters.join(";"), "-map", "[out]", "-ar", "48000", "-t", total.toFixed(2), out]);
 console.log(`${events.length} cues, ${total.toFixed(1)} s → ${out}`);
