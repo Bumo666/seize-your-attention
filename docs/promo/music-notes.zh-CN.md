@@ -51,3 +51,59 @@ Don't Start Now（Dua Lipa）、(It Goes Like) Nanana（Peggy Gou）、Attention
 R&B All Night（KnowKnow）、This Girl（Kungs vs Cookin' on 3 Burners）。
 搜索词：“苹果发布会 卡点 律动”“复古放克 Nu-Disco 纯音乐”“法式电子 时髦 丝滑转场”；“Nu-Disco French Touch instrumental”“Chic Funk Pop modern tech”。
 这也说明母版配乐的方向要改：CC0 或 AI 生成时，按“干净弹性律动的 Nu-Disco / Funk”找，不再找毛毡钢琴。
+
+## 第三轮：用 Lyria 3.5 生成，在配乐2号（Perspire, fs713517）基础上提升（2026-12-10）
+作者最喜欢配乐2号。Gemini 的判断：保留约 120 BPM 的明快、开头的颗粒脉冲和 14 秒那一下；
+改掉公司宣传片味（延迟吉他 + 一直推的四拍底鼓），11–14 秒先收后放，14–28 秒退到后面，28.5 秒提亮，
+37 秒停鼓、38.5 秒落一个解决和弦，最后 4 秒自然衰减。三个提示词（Gemini 4 Neon 写）：
+
+### A 进阶版配乐2号
+
+```text
+Instrumental only, no vocals. Modern minimalist indie-electronic groove, 118 BPM, D major. Clean, smart, tactile, subtly cool. Tight dry punchy drums, elastic warm bass, muted plucks, wooden marimba accents, warm electric piano. Dry, uncluttered mix leaving clear midrange space for soft UI clicks and reading.
+
+0:00-0:01: Single warm pluck and soft pulse from silence.
+0:01-0:11: Crisp rhythmic pluck motif with light rimshots and tight hi-hats, steadily building momentum.
+0:11-0:14: Held breath; drums pull back to airy chords and a brief muted bass pickup.
+0:14-0:28: Crisp downbeat hit at 0:14, then settles into a calm, bouncy pocket of elastic bass and light dry percussion.
+0:28-0:37: Warm lift at 0:28.5 with brighter electric piano chords, crisp shaker, and a subtle melodic counter-pluck.
+0:37-0:42: Beat stops cleanly at 0:37; a clear resolved chord lands gently at 0:38.5.
+0:42-0:46: Natural ringing decay of warm chords into silence, no forced fade-out.
+
+Avoid: vocals, corporate echo guitar, relentless four-on-the-floor kick, muddy reverb, epic risers, abrupt cut.
+```
+
+### B 俏皮记忆点版
+
+```text
+Instrumental only, no vocals. Playful, smart, kinetic groove, 120 BPM, G major with a cool E Dorian edge. Bouncy and slightly cheeky, never cheesy. Catchy staccato lead blending dry pizzicato plucks and sleek analog synth, punchy dry kick, snappy rimshots, tight claps, springy bass. Ultra-dry, airy mix leaving midrange space for soft UI clicks and reading.
+
+0:00-0:01: Single crisp plucked note sparking from silence.
+0:01-0:11: Playful staccato motif with ticking hi-hats and dry rimshots, building kinetic bounce.
+0:11-0:14: Held breath; drums cut to a sparse plucked pulse and quick upward bass slide.
+0:14-0:28: Punchy dry drop at 0:14 landing the hook, then strips back to springy bass and light snaps for calm demo focus.
+0:28-0:37: Confident lift at 0:28.5 as the catchy staccato lead returns with crisp claps and bright stabs.
+0:37-0:42: Rhythm halts cleanly at 0:37; a crisp two-note plucked cadence lands at 0:38.5.
+0:42-0:46: Clean natural decay of the final chord into silence, no forced fade-out.
+
+Avoid: vocals, vocal chops, cheesy whistling, corporate delay guitar, heavy club kick, reverb wash, abrupt cut.
+```
+
+### C 松弛律动版
+
+```text
+Instrumental only, no vocals. Laid-back modern funk and R&B groove, 108 BPM, F major 7. Effortless, sleek, smart, subtly playful. Elastic fingerstyle bass with slick slides, dry muted funk guitar chanks, warm electric piano 9th chords, tight dry pocket drums and light shaker. Warm yet dry, clean mix leaving midrange space for soft UI clicks and reading.
+
+0:00-0:01: Soft warm electric piano chord blooming from silence.
+0:01-0:11: Dry muted funk guitar chops and tight hi-hats enter, building smooth momentum.
+0:11-0:14: Held breath; drums pause on a floating chord with a slick muted bass slide pickup.
+0:14-0:28: Crisp pocket drop at 0:14, settling into elastic bass, light rimshots, and sparse electric piano for calm demo space.
+0:28-0:37: Smooth lift at 0:28.5 with crisp funk guitar accents, brighter chords, and tight snare groove.
+0:37-0:42: Beat stops cleanly at 0:37; a warm bass note and lush major-9th chord land at 0:38.5.
+0:42-0:46: Natural ringing decay of the electric piano chord into silence, no forced fade-out.
+
+Avoid: vocals, vinyl crackle, corporate echo guitar, four-on-the-floor EDM kick, muddy reverb, cheesy lounge jazz, abrupt cut.
+```
+
+生成的音频放 `promo/audio/lyria/`（不进仓库）。Lyria 输出带 SynthID 水印；使用条款由作者在生成页面确认。
+
