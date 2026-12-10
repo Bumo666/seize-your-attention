@@ -3,7 +3,7 @@
 Samples: VSCO 2 Community Edition (CC0, real recorded instruments), downloaded to promo/audio/samples/vsco/.
 No synthesis: every note is a recorded sample, only moved in pitch by at most a few semitones.
 
-  python -I scripts/score-promo.py [--variant A|B|all]
+  python -I scripts/score-promo.py [--variant A|B|C|all]   (C = groove version, after the first listening notes)
 
 Writes promo/audio/score/score-<variant>.wav (48 kHz stereo, 28 s) and promo/music/cut_points.json.
 
@@ -34,7 +34,7 @@ def midi(name):  # "A#1" -> 34
 
 
 # ---------- instruments: folder, how to read pitch and loudness from the file name ----------
-DYN = {"pp": 0.25, "p": 0.35, "mf": 0.6, "f": 0.9, "v1": 0.3, "v2": 0.6, "v3": 0.9, "v4": 1.0}
+DYN = {"ppp": 0.15, "pp": 0.25, "p": 0.35, "mp": 0.45, "mf": 0.6, "f": 0.8, "ff": 0.95, "fff": 1.0, "v1": 0.3, "v2": 0.6, "v3": 0.9, "v4": 1.0}
 INSTR = {
     "piano": ("Keys/Upright Nr1", 0.0),
     "vln_pizz": ("Strings/Solo Violin/Pizz", 0.0),
@@ -43,6 +43,8 @@ INSTR = {
     "cello_spic": ("Strings/Cello Section/spic", 0.0),
     "bass_pizz": ("Strings/Solo Contrabass/Pizz", 0.0),
     "shaker": ("VSCO 1 Percussion/varWood/Camo's Shaker", None),
+    "snare": ("VSCO 1 Percussion/drums/snare/drum1", None),
+    "kick": ("VSCO 1 Percussion/drums/bass", None),  # muted concert bass drum, used as a soft kick
 }
 _cache = {}
 
@@ -88,8 +90,9 @@ def sample(inst, pitch, vel):
     if inst not in IDX:
         IDX[inst] = index(inst)
     cands = IDX[inst]
-    if pitch is None or cands[0][0] is None:  # unpitched (shaker)
-        p = rng.choice(cands)
+    if pitch is None or cands[0][0] is None:  # unpitched (shaker, drums): nearest loudness layer
+        dyn = min({c[1] for c in cands}, key=lambda d: abs(d - vel))
+        p = rng.choice([c for c in cands if c[1] == dyn])
         sr, x = load(p[2])
         return resample(x, int(len(x) * SR / sr)) if sr != SR else x
     best = min(abs(c[0] - pitch) for c in cands)
@@ -103,6 +106,8 @@ def sample(inst, pitch, vel):
 
 # ---------- the score: (instrument, start beat, midi pitch, length in beats, velocity 0-1) ----------
 def score(variant):
+    if variant == "C":
+        return score_groove()
     lead = "piano" if variant == "A" else "vln_pizz"
     dense = "piano" if variant == "A" else "vln_spic"
     N = []
@@ -184,10 +189,115 @@ def score(variant):
     return N
 
 
+def score_groove():
+    """Variant C, after Gemini's listening notes on A/B ("clean but too polite, 4/10"): a staccato hook with rests,
+    a backbeat (snare + short piano stabs on 2 and 4), an octave-jumping bass, swung 16th shaker, and syncopated
+    tutti pushes instead of classical 16th runs. Piano leads throughout."""
+    N = []
+
+    def add(inst, beat, name, length, vel):
+        N.append((inst, beat, None if name is None else midi(name), length, vel))
+
+    hook = {"Am": ["A4", "C5", "G5"], "F": ["A4", "C5", "G5"], "C": ["G4", "C5", "E5"], "G": ["G4", "B4", "D5"]}
+    stab = {"Am": ["C4", "E4", "G4", "A4"], "F": ["C4", "E4", "F4", "A4"], "C": ["C4", "E4", "G4"], "G": ["D4", "G4", "B4"]}
+    root = {"Am": "A1", "F": "F1", "C": "C2", "G": "G1"}
+    nxt = {"Am": "F", "F": "C", "C": "G", "G": "Am"}
+    HK = [0, 1.5, 2.5]  # hit on 1, the and of 2, the and of 3; beat 4 rests
+    tr = lambda n, k: [f"{x[:-1]}{int(x[-1]) + k}" for x in n]
+
+    def semis(name, k):  # move a note by k semitones
+        m = midi(name) + k
+        names = [n for n in NOTE if NOTE[n] == m % 12]
+        return f"{names[0]}{m // 12 - 1}"
+
+    def hook_bar(b0, ch, vel, octave=0, notes=None, pickup=None):
+        for k, nm in enumerate(tr(notes or hook[ch], octave)):
+            add("piano", b0 + HK[k], nm, 0.45 if k < 2 else 0.9, vel + 0.05 * k)
+        if pickup:  # a 16th on the and-a of 4 leading into the next bar
+            add("piano", b0 + 3.75, pickup, 0.3, vel)
+
+    def groove_bar(b0, ch, full=False):
+        for b in (0, 2):
+            add("kick", b0 + b, None, 1, 0.55 if full else 0.45)
+        for b in (1, 3):  # backbeat: snare (4 a little harder than 2) + a short piano stab
+            add("snare", b0 + b, None, 0.5, (0.5 if full else 0.4) + (0.08 if b == 3 else 0))
+            for nm in stab[ch]:
+                add("piano", b0 + b, nm, 0.15, 0.5 if full else 0.42)
+        r = root[ch]
+        for off, nm, ln in ((0, r, 0.6), (1.5, tr([r], 1)[0], 0.4), (2.5, semis(r, -2), 0.4), (3.5, root[nxt[ch]], 0.25)):
+            add("bass_pizz", b0 + off, nm, ln, 0.75)
+        acc = [0.42, 0.12, 0.28, 0.18]
+        for k in range(16):  # 16th shaker, swung (every second 16th late), louder on the backbeat
+            t = k * 0.25 + (0.015 if k % 2 else 0)  # light swing, about 53 %
+            v = acc[k % 4] + (0.15 if k in (4, 12) else 0)
+            add("shaker", b0 + t, None, 0.25, v)
+
+    def push_bar(b0, ch, peak):  # syncopated tutti climbing into a single accent
+        pos = [0, 0.75, 1.5, 2.25, 3.0]
+        for i, off in enumerate(pos):
+            v = 0.35 + 0.1 * i
+            for nm in tr(stab[ch], 1 if i >= 3 else 0):
+                add("piano", b0 + off, nm, 0.3, v)
+            add("bass_pizz", b0 + off, root[ch], 0.4, v + 0.1)
+            add("cello_spic", b0 + off, tr([root[ch]], 1)[0], 0.4, v)
+            add("snare", b0 + off, None, 0.3, v - 0.05)
+        add("kick", b0 + peak, None, 1, 0.8)
+
+    # 0-4 s: the hook alone, staccato
+    hook_bar(0, "Am", 0.72)
+    hook_bar(4, "F", 0.72)
+    # 4-6 s: hook plus two answering notes, bass eighths
+    hook_bar(8, "C", 0.78)
+    add("piano", 8 + 3.0, "C5", 0.4, 0.6)
+    add("piano", 8 + 3.5, "E5", 0.4, 0.65)
+    for k in range(8):
+        add("bass_pizz", 8 + k * 0.5, "C2", 0.4, 0.55 + 0.02 * k)
+    # 6-8 s: syncopated push, last accent at 7.5 s, then nothing until the breath
+    push_bar(12, "G", 3.0)
+    # 8-10.5 s: hold the breath; two soft snare taps lead into the landing
+    for nm in ["E3", "A3", "B3", "E4"]:
+        add("piano", 16, nm, 5, 0.28)
+    add("cello_sus", 16, "E3", 5, 0.3)
+    for k in range(6):  # the shaker breathes back in under the held chord (9.0-10.5 s)
+        add("shaker", 18 + k * 0.5, None, 0.25, 0.1 + 0.04 * k)
+    add("snare", 20, None, 0.5, 0.3)
+    add("snare", 20.5, None, 0.5, 0.38)
+    # 10.5-18.5 s: four bars of groove under the product, hook on top
+    for i, ch in enumerate(["Am", "F", "C", "G"]):
+        b0 = 21 + 4 * i
+        groove_bar(b0, ch)
+        if i == 2:  # question ...
+            hook_bar(b0, ch, 0.6, notes=["A4", "C5", "A5"])
+        elif i == 3:  # ... and answer, with a pickup into the lift
+            hook_bar(b0, ch, 0.62, notes=["G4", "B4", "E5"], pickup="G5")
+        else:
+            hook_bar(b0, ch, 0.58)
+    # 18.5-20.5 s: lift, hook an octave up, cello eighths
+    groove_bar(37, "Am", full=True)
+    hook_bar(37, "Am", 0.7, octave=1)
+    for e in range(8):
+        add("cello_spic", 37 + e * 0.5, "A2", 0.4, 0.42 if e % 2 == 0 else 0.32)
+    # 20.5-22.5 s: push again
+    push_bar(41, "G", 3.0)
+    # 22.5 s: one short tutti hit on A; only the room rings after it
+    for nm in ["A1", "A2", "A3", "C4", "E4", "A4"]:
+        add("piano", 45, nm, 0.4, 0.62)
+    add("bass_pizz", 45, "A1", 0.5, 0.85)
+    add("cello_spic", 45, "A2", 0.4, 0.7)
+    add("kick", 45, None, 1, 0.75)
+    add("snare", 45, None, 0.4, 0.6)
+    # 24.0 s: a light plucked root and the hook once more, no held strings
+    add("bass_pizz", 48, "A1", 1.5, 0.45)
+    add("piano", 48, "A2", 3, 0.3)
+    for k, nm in enumerate(hook["Am"]):
+        add("piano", 48 + HK[k], nm, 0.45 if k < 2 else 4, 0.42)
+    return N
+
+
 # ---------- render ----------
-GAIN = {"piano": 0.9, "vln_pizz": 1.8, "vln_spic": 0.8, "cello_sus": 0.7, "cello_spic": 0.55, "bass_pizz": 1.2, "shaker": 0.35}
-PAN = {"piano": 0.0, "vln_pizz": 0.15, "vln_spic": 0.15, "cello_sus": -0.25, "cello_spic": -0.25, "bass_pizz": -0.05, "shaker": 0.3}
-SEND = {"piano": 0.22, "vln_pizz": 0.3, "vln_spic": 0.3, "cello_sus": 0.35, "cello_spic": 0.25, "bass_pizz": 0.12, "shaker": 0.15}
+GAIN = {"piano": 0.9, "vln_pizz": 1.8, "vln_spic": 0.8, "cello_sus": 0.7, "cello_spic": 0.55, "bass_pizz": 1.2, "shaker": 0.35, "snare": 0.45, "kick": 0.9}
+PAN = {"piano": 0.0, "vln_pizz": 0.15, "vln_spic": 0.15, "cello_sus": -0.25, "cello_spic": -0.25, "bass_pizz": -0.05, "shaker": 0.3, "snare": 0.05, "kick": 0.0}
+SEND = {"piano": 0.22, "vln_pizz": 0.3, "vln_spic": 0.3, "cello_sus": 0.35, "cello_spic": 0.25, "bass_pizz": 0.12, "shaker": 0.22, "snare": 0.32, "kick": 0.05}
 
 
 def room_ir(seconds=2.2, rt60=1.7):
@@ -228,9 +338,10 @@ def render(variant):
     for inst, beat, pitch, length, vel in notes:
         t0 = beat * BEAT
         x = sample(inst, pitch, vel)
-        keep = int((length * BEAT + 0.25) * SR)
+        rs = 0.05 if length * BEAT < 0.3 else 0.25  # staccato notes are damped quickly
+        keep = int((length * BEAT + rs) * SR)
         x = x[:keep].copy()
-        rel = min(len(x), int(0.25 * SR))  # damper / bow release
+        rel = min(len(x), int(rs * SR))  # damper / bow release
         if len(x) >= keep:
             x[-rel:] *= np.linspace(1, 0, rel)[:, None]
         g = GAIN[inst] * (0.35 + 0.65 * vel)
@@ -276,7 +387,7 @@ def cut_points():
 
 if __name__ == "__main__":
     v = sys.argv[sys.argv.index("--variant") + 1] if "--variant" in sys.argv else "all"
-    for var in (["A", "B"] if v == "all" else [v]):
+    for var in (["A", "B", "C"] if v == "all" else [v]):
         path, notes = render(var)
         print(var, len(notes), "notes ->", os.path.relpath(path, ROOT))
     cp = os.path.join(ROOT, "promo", "music", "cut_points.json")
