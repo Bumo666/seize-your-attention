@@ -74,7 +74,7 @@ def foreground(im, w=480):
     blur = np.asarray(Image.fromarray(g.astype(np.uint8)).filter(ImageFilter.GaussianBlur(10)), float)
     local = np.sqrt(((g - blur) ** 2).sum(2))
     f = dist / (np.percentile(dist, 99) + 1e-6) + 0.5 * local / (np.percentile(local, 99) + 1e-6)
-    return np.clip(f, 0, 1.5), w, h
+    return np.clip(f, 0, 1.5), w, h, g
 
 
 def fftcorr(a, k):
@@ -84,10 +84,9 @@ def fftcorr(a, k):
     return np.fft.irfft2(F * np.conj(K), a.shape)
 
 
-def find(im, tier):
-    f, w, h = foreground(im)
+def search(f, w, h, tier, scales):
     best = None
-    for s in np.arange(0.78, 1.30, 0.02):
+    for s in scales:
         m = np.asarray(stroke(w, h, WIDTH[tier], s), float) / 255
         ring = np.asarray(stroke(w, h, WIDTH[tier] + 70, s), float) / 255 - m
         # the kernels sit where the guide is, so a shift t means "the curve is t away from the guide"
@@ -95,10 +94,30 @@ def find(im, tier):
         lim_x, lim_y = int(w * 0.15), int(h * 0.15)
         sc = np.roll(np.roll(score, lim_y, 0), lim_x, 1)[: 2 * lim_y + 1, : 2 * lim_x + 1]
         iy, ix = np.unravel_index(np.argmax(sc), sc.shape)
-        v = sc[iy, ix]
-        if best is None or v > best[0]:
-            best = (v, s, (ix - lim_x) * OUT_W / w, (iy - lim_y) * OUT_W / w)
+        if best is None or sc[iy, ix] > best[0]:
+            best = (sc[iy, ix], s, ix - lim_x, iy - lim_y)
     return best
+
+
+def find(im, tier):
+    """Two passes: first by contrast with the background, then by the subject's own colour, sampled along the
+    curve found in the first pass (a pink neck, a turquoise wave, red-hot iron), which ignores busy backgrounds."""
+    f, w, h, g = foreground(im)
+    scales = np.arange(0.78, 1.30, 0.02)
+    v, s, ix, iy = search(f, w, h, tier, scales)
+    for _ in range(2):
+        m = np.asarray(stroke(w, h, max(WIDTH[tier] * 0.5, 8), s, ix, iy), float) > 128
+        if m.sum() < 20:
+            break
+        col = np.median(g[m], 0)
+        d = np.sqrt(((g - col) ** 2).sum(2))
+        sig = max(18.0, 1.5 * np.median(d[m]))
+        f2 = np.exp(-((d / sig) ** 2))
+        v2, s2, ix2, iy2 = search(f2, w, h, tier, scales)
+        if (s2, ix2, iy2) == (s, ix, iy):
+            break
+        v, s, ix, iy = v2, s2, ix2, iy2
+    return v, s, ix * OUT_W / w, iy * OUT_W / w
 
 
 def align(path, out_dir, tier, nudge=(0, 0, 1)):
