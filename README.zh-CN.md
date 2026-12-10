@@ -19,16 +19,16 @@
 </div>
 
 <p align="center">
-  <img src="docs/img/demo.gif" alt="Seize Your Attention 针对一句粗糙的 SQL 需求提出三个问题，并把回答接在原话后面" width="720" />
+  <img src="docs/img/demo.zh.webp" alt="Seize Your Attention 针对一句粗糙的 SQL 需求提出三个问题，并把回答接在原话后面" width="800" />
   <br />
-  <sub>回放的是评测时录下的 Step-5 真实回答，在本地演示页上播放（<a href="scripts/record-demo.mjs">scripts/record-demo.mjs</a>）。原话一字不改，只在后面接上你的回答。</sub>
+  <sub>画面里的问题是 Step-5 的真实回答：评测时录下一次，在演示舞台上回放（<a href="scripts/record-demo.mjs">scripts/record-demo.mjs</a>，<a href="demo/recorded-reply.json">录下的回答</a>）。原话一字不改，只在后面接上你的回答。</sub>
 </p>
 
 <details>
 <summary>深色主题预览</summary>
 <br />
 <p align="center">
-  <img src="docs/img/ask-panel-dark.png" alt="Seize Your Attention 深色主题面板（带一键选项与来源链接）" width="760" />
+  <img src="docs/img/ask-panel-dark.zh.webp" alt="Seize Your Attention 深色主题面板（带一键选项与来源链接）" width="520" />
   <br />
   <sub>深色主题面板：提供一键选项、自由输入、专家清单来源链接与实时预览。</sub>
 </p>

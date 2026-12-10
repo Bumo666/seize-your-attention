@@ -1,0 +1,45 @@
+{
+  "_note": "Recorded elicit reply: Step-5 via `npm run sya -- --json` on 2026-12-10 (English prompt written for the demo). Replayed by scripts/record-demo.mjs --lang en.",
+  "prompt": "write sql for monthly sales by region, the orders table is here",
+  "picks": [
+    "PostgreSQL",
+    "Order date",
+    "Completed only"
+  ],
+  "questions": [
+    {
+      "id": "q1",
+      "card_id": "intake.coding.runtime-compatibility",
+      "question": "Which SQL dialect and version?",
+      "options": [
+        "PostgreSQL",
+        "MySQL",
+        "SQL Server",
+        "BigQuery"
+      ],
+      "sentence": "The query must run on {answer}."
+    },
+    {
+      "id": "q2",
+      "card_id": "intake.data.output-definition",
+      "question": "Which date defines the sales month?",
+      "options": [
+        "Order date",
+        "Ship date",
+        "Invoice date"
+      ],
+      "sentence": "The sales month is based on {answer}."
+    },
+    {
+      "id": "q3",
+      "card_id": "intake.data.row-membership",
+      "question": "Which order statuses count as sales?",
+      "options": [
+        "Completed only",
+        "Completed and shipped",
+        "All orders"
+      ],
+      "sentence": "Monthly sales include {answer}."
+    }
+  ]
+}

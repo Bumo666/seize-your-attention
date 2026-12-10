@@ -5,7 +5,7 @@
 //
 // Stage and pacing follow Beauty4AI/动效/dinggao-规范.md (one object, whitespace, aura, holds > moves).
 //
-//   node scripts/record-demo.mjs [--bg coral|white] [--out docs/img/demo.webp] [--keyframes <dir>]
+//   node scripts/record-demo.mjs [--lang zh|en] [--bg coral|white] [--out docs/img/demo.<lang>.webp] [--keyframes <dir>]
 //
 // --keyframes writes six PNG key frames into <dir> instead of the animation (check before rendering).
 import { chromium } from "playwright";
@@ -21,11 +21,14 @@ const arg = (name, fallback) => {
   const i = process.argv.indexOf(`--${name}`);
   return i > 0 ? process.argv[i + 1] : fallback;
 };
+const lang = arg("lang", "zh");
 const bg = arg("bg", "coral");
 const still = arg("keyframes", null);
 if (still) fs.mkdirSync(path.resolve(still), { recursive: true });
-const out = path.resolve(arg("out", path.join(root, "docs", "img", "demo.webp")));
-const recorded = JSON.parse(fs.readFileSync(path.join(root, "demo", "recorded-reply.json"), "utf8"));
+const out = path.resolve(arg("out", path.join(root, "docs", "img", `demo.${lang}.webp`)));
+const recorded = JSON.parse(
+  fs.readFileSync(path.join(root, "demo", lang === "en" ? "recorded-reply.en.json" : "recorded-reply.json"), "utf8"),
+);
 const stageHtml = fs.readFileSync(path.join(root, "demo", "stage.html"), "utf8");
 const iconSvg = fs.readFileSync(path.join(root, "extension", "icons", "icon.svg"), "utf8");
 
@@ -68,7 +71,7 @@ const context = await chromium.launchPersistentContext(fs.mkdtempSync(path.join(
   headless: true,
   viewport: size,
   deviceScaleFactor: 2,
-  colorScheme: "light",
+  colorScheme: bg === "night" ? "dark" : "light",
   args: [`--disable-extensions-except=${extDir}`, `--load-extension=${extDir}`],
 });
 // Slow-motion capture: page animations run at 1/SLOW speed (CDP Animation.setPlaybackRate) and every script
@@ -86,7 +89,7 @@ try {
     `${base}/v1`,
   );
   const page = context.pages()[0] ?? (await context.newPage());
-  await page.goto(`${base}/?bg=${bg}`);
+  await page.goto(`${base}/?bg=${bg}&lang=${lang}`);
   await page.evaluate(() => document.fonts.ready);
 
   let cdp = null;
@@ -211,11 +214,22 @@ try {
   }
   // 3. answer, one chip at a time; the hold after each is longer than the move
   const chip = (q, label) => page.locator(".sya-question").nth(q).locator(".sya-chip", { hasText: label }).first();
-  for (const [q, label] of [[0, "MySQL"], [1, "排除取消订单"], [2, "按下单月份，汇总实付金额"]]) {
+  for (const [q, label] of recorded.picks.map((label, i) => [i, label])) {
     await clickAt(...(await centre(chip(q, label))));
     await pause(900);
   }
   await shot("4-answered");
+  if (still) {
+    // a panel-only shot for the README (pointer hidden, 28 px of stage around the panel)
+    await page.evaluate(() => { for (const id of ["pointer", "dock"]) document.getElementById(id).style.visibility = "hidden"; });
+    const box = await page.locator(".sya-panel").boundingBox();
+    const pad = 28;
+    await page.screenshot({
+      path: path.join(path.resolve(still), "panel.png"),
+      clip: { x: box.x - pad, y: box.y - pad, width: box.width + pad * 2, height: box.height + pad * 2 },
+    });
+    await page.evaluate(() => { for (const id of ["pointer", "dock"]) document.getElementById(id).style.visibility = ""; });
+  }
   // 4. insert
   await glide(...home);
   const ctrlEnter = showKeys(["Ctrl", "Enter"], 1200);

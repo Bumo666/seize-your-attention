@@ -19,16 +19,16 @@
 </div>
 
 <p align="center">
-  <img src="docs/img/demo.gif" alt="Seize Your Attention asking three questions about a rough SQL prompt and appending the answers" width="720" />
+  <img src="docs/img/demo.en.webp" alt="Seize Your Attention asking three questions about a rough SQL prompt and appending the answers" width="800" />
   <br />
-  <sub>A real Step-5 reply recorded during evaluation, replayed on the local demo page (<a href="scripts/record-demo.mjs">scripts/record-demo.mjs</a>). Your text stays as typed; only your answers are appended.</sub>
+  <sub>The questions are a real Step-5 reply, recorded once and replayed on a demo stage (<a href="scripts/record-demo.mjs">scripts/record-demo.mjs</a>, <a href="demo/recorded-reply.en.json">recorded reply</a>). Your text stays as typed; only your answers are appended.</sub>
 </p>
 
 <details>
 <summary>Dark theme preview</summary>
 <br />
 <p align="center">
-  <img src="docs/img/ask-panel-dark.png" alt="Seize Your Attention dark theme panel with one-click options and source links" width="760" />
+  <img src="docs/img/ask-panel-dark.en.webp" alt="Seize Your Attention dark theme panel with one-click options and source links" width="520" />
   <br />
   <sub>Dark theme panel showing one-click options, free-text inputs, source links, and live prompt preview.</sub>
 </p>
