@@ -16,6 +16,7 @@
   Our own motif only: the looped "?" stroke and orange dot from extension/icons/icon.svg.
 -->
 <style>
+  @font-face { font-family: "Promo Quotes"; src: local("Georgia"); unicode-range: U+2018-201F; }
   @font-face { font-family: "Promo Inter"; src: url("/InterVariable.woff2") format("woff2"); font-weight: 100 900; }
   html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: #000; }
   #stage { position: absolute; inset: 0; overflow: hidden; background: #000; }
@@ -46,6 +47,8 @@
     font-kerning: normal; font-feature-settings: "kern", "liga"; text-rendering: geometricPrecision; }
   #line { top: 788px; font: 400 20px/1.4 "Noto Serif SC", serif; letter-spacing: 0.3em; color: rgba(246,241,228,.56); padding-left: .3em; }
   body.en #line { letter-spacing: 0.12em; font-size: 22px; padding-left: .12em; }
+  /* the CJK serif draws ’ “ ” full-width: take just those glyphs from Georgia (a Windows system font) */
+  body.en #cap .txt, body.en #line { font-family: "Promo Quotes", "Noto Serif SC", serif; }
   #line .latin { letter-spacing: .04em; margin: 0 .3em 0 .1em; }
   #line .gap { display: inline-block; width: .9em; }
   #rule { position: absolute; left: 50%; top: 764px; width: 28px; height: 1px; margin-left: -14px; background: #DA702C; opacity: 0; }
@@ -99,6 +102,8 @@
     if (Math.abs(v.currentTime - time) < 1e-4) return;
     v.currentTime = time;
     await new Promise((r) => { v.onseeked = r; setTimeout(r, 1500); });
+    // wait until the new frame is actually presented (a long jump can resolve 'seeked' before the paint)
+    if (v.requestVideoFrameCallback) await new Promise((r) => { v.requestVideoFrameCallback(() => r()); setTimeout(r, 250); });
     await new Promise((r) => requestAnimationFrame(() => r()));
   }
 
