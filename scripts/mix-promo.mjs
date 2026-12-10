@@ -39,7 +39,7 @@ const endStart = filmOf(M.outcomeEnd.t) + 0.2;
 const pace = plan.end.pace ?? 1;
 const music = arg("score") ? { full: true, track: arg("score"), vol: Number(arg("bed-vol", "0.9")), ticks: false }
   : !arg("bed") && !process.argv.includes("--no-bed") ? plan.music : null;
-const total = endStart + plan.end.duration;
+const total = plan.length ?? endStart + plan.end.duration; // a plan with 'scenes' gives its length
 
 const clip = (id) => path.join(promo, "audio", "candidates", `${id}.mp3`);
 const BED = arg("bed") ? path.resolve(arg("bed")) : clip("04211b58"); // default: Long Ambient Pad, 48 s
@@ -49,7 +49,9 @@ const UI = clip("aa763a9d"); // Soft UI Button Click
 const WHOOSH = clip("70ebf580"); // digital_whoosh_soft
 const CHIME = clip("fb4a3bc0"); // Soft Dreamy Beep
 
-const events = [
+const named = { ui: UI, tick: TICK, whoosh: WHOOSH, chime: CHIME };
+// a plan may list its own sound cues: [[name, film s, volume], ...]
+const events = plan.sfx ? plan.sfx.map(([k, t, v]) => [named[k], t, v]) : [
   // a cut tick on every nature shot; --no-ticks when the music's own beat marks the cuts
   ...(process.argv.includes("--no-ticks") || plan.music?.ticks === false ? [] : plan.shots.slice(1).map((s) => [TICK, s.start, 0.35])),
   [WHOOSH, filmOf(M.hotkey.t) - 0.35, 0.5],

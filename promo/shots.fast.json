@@ -1,5 +1,5 @@
 {
-  "_note": "28 s fast cut, cut to the score's note onsets (scripts/score-promo.py, variant B), hard cuts only. 0-4 s: one shot per motif note (0.5-0.75 s); 4-6 s: 0.5 s; 6-8 s: the sixteenth-note run, one shot per note (0.125 s = 3 frames), cycling all 13; the last one freezes (shot.freeze) and cuts to the name over black (title) as the music holds its breath; the demo then cuts in. Lanes: N01/N08 Blender (scripts/blender_shots.py), N04 code animation (scripts/draw_n04.py), the rest AI video from calibrated first frames. 'words' sit above the arc's top and step up one size on every cut (wordSize). 'mark.base' places the faint guide outline exactly on the calibration guide. push 0: the camera never moves.",
+  "_note": "28 s film. 0-8 s: montage cut to the score's note onsets (0.5-0.75 s, then 0.5 s, then one shot per sixteenth, 3 frames), words above the arc growing one size per cut. 8-10.5 s: the fog window (a hand draws '?' on the glass) in the held breath. From 10.5 s 'scenes' (Gemini review rounds 1-2, docs/promo/gemini-back-half-r*.zh-CN.md): the glass '?' cut to the same '?' on dark slate, then the real interface in big crops on slate (one beat per question), then the real answer on warm drafting paper (the film's one dark-to-light cut, on the octave lift at 18.5 s), the lone orange dot on the last downbeat and the stop, and the icon redrawn on paper. Hard cuts only, locked camera, one film grain over everything.",
   "fps": 24,
   "size": [
     1920,
@@ -492,7 +492,7 @@
     {
       "id": "N13",
       "start": 7.875,
-      "end": 8.25,
+      "end": 8.0,
       "kind": "footage",
       "label": "香炉轻烟",
       "tone": [
@@ -505,8 +505,27 @@
         "y": 0,
         "rotate": 0,
         "start": 1.0
+      }
+    },
+    {
+      "id": "S8",
+      "src": "S8",
+      "start": 8.0,
+      "end": 10.5,
+      "kind": "footage",
+      "label": "雾窗手指画问号",
+      "tone": [
+        "#3a3028",
+        "#c8a878"
+      ],
+      "fit": {
+        "scale": 1.0,
+        "x": 0,
+        "y": 0,
+        "rotate": 0,
+        "start": 0.3
       },
-      "freeze": 0.125
+      "mark": false
     }
   ],
   "words": [
@@ -524,13 +543,13 @@
     },
     {
       "on": 6.0,
-      "off": 8.25,
+      "off": 8.0,
       "zh": "先问一句。",
       "en": "one question."
     }
   ],
   "demo": {
-    "start": 9.4,
+    "start": 99,
     "fadeIn": 0.042,
     "fadeDelay": 0,
     "lead": 0.3,
@@ -600,33 +619,7 @@
   },
   "captionNumbers": false,
   "captionFade": 0.25,
-  "captions": [
-    {
-      "on": 9.7,
-      "off": 10.75,
-      "zh": "只说了一半",
-      "en": "Half a thought."
-    },
-    {
-      "on": 11.35,
-      "off": 14.35,
-      "zh": "先问清缺的",
-      "en": "It asks what’s missing."
-    },
-    {
-      "on": 14.75,
-      "off": 16.3,
-      "zh": "一键补回原话",
-      "en": "Your answers, in your words."
-    },
-    {
-      "on": 18.75,
-      "off": 22.7,
-      "top": true,
-      "zh": "同一个 AI，答得更准",
-      "en": "Same AI. A sharper answer."
-    }
-  ],
+  "captions": [],
   "end": {
     "duration": 5.0,
     "pace": 0.36
@@ -645,10 +638,227 @@
     "step": 1.045,
     "bottom": 150
   },
-  "title": {
-    "on": 8.25,
-    "off": 9.4,
-    "scale": 0.5,
-    "y": -60
-  }
+  "grain": [
+    0.05,
+    0.035
+  ],
+  "length": 28.0,
+  "scenes": [
+    {
+      "type": "match",
+      "from": 10.5,
+      "to": 11.0,
+      "path": "guide",
+      "mark": {
+        "x": -39.4,
+        "y": -34.3,
+        "scale": 2.1168
+      },
+      "width": 0.7,
+      "dotR": 1.5,
+      "note": "the guide fitted over the glass '?' at 2.75 s of S8: scale 1.08, offset (-50,-50) px about the calibration anchor"
+    },
+    {
+      "type": "clip",
+      "from": 11.0,
+      "to": 12.5,
+      "src": "/assets/demo-hi.zh.mp4",
+      "t0": 2.65,
+      "crop": [
+        1080,
+        1020,
+        1680,
+        210
+      ],
+      "w": 1268,
+      "cy": 580,
+      "head": {
+        "zh": "只说了一半。",
+        "en": "Half a thought."
+      }
+    },
+    {
+      "type": "clip",
+      "from": 12.5,
+      "to": 13.5,
+      "src": "/assets/demo-hi.zh.mp4",
+      "t0": 8.64,
+      "crop": [
+        1166,
+        280,
+        1248,
+        345
+      ],
+      "w": 1240,
+      "cy": 590
+    },
+    {
+      "type": "clip",
+      "from": 13.5,
+      "to": 14.5,
+      "src": "/assets/demo-hi.zh.mp4",
+      "t0": 10.52,
+      "crop": [
+        1166,
+        620,
+        1248,
+        415
+      ],
+      "w": 1240,
+      "cy": 560
+    },
+    {
+      "type": "clip",
+      "from": 14.5,
+      "to": 15.5,
+      "src": "/assets/demo-hi.zh.mp4",
+      "t0": 12.1,
+      "crop": [
+        1166,
+        1028,
+        1248,
+        415
+      ],
+      "w": 1240,
+      "cy": 560
+    },
+    {
+      "type": "clip",
+      "from": 15.5,
+      "to": 16.5,
+      "src": "/assets/demo-hi.zh.mp4",
+      "t0": 13.86,
+      "crop": [
+        1166,
+        1440,
+        1248,
+        260
+      ],
+      "w": 1240,
+      "cy": 560
+    },
+    {
+      "type": "clip",
+      "from": 16.5,
+      "to": 18.5,
+      "src": "/assets/demo-hi.zh.mp4",
+      "t0": 15.26,
+      "crop": [
+        1080,
+        1580,
+        1680,
+        310
+      ],
+      "w": 1344,
+      "cy": 580,
+      "head": {
+        "zh": "补回原话。",
+        "en": "Your answers, in your words."
+      }
+    },
+    {
+      "type": "sql",
+      "from": 18.5,
+      "to": 22.5,
+      "bg": "paper",
+      "head": {
+        "zh": "同一个 AI，答得更准。",
+        "en": "Same AI. A sharper answer."
+      },
+      "label": "<b>●</b> 补充后再发 · 同一个 AI 的真实回答",
+      "lines": [
+        "SELECT",
+        "    DATE_FORMAT(order_date, '%Y-%m') AS order_month,",
+        "    region,",
+        "    SUM(paid_amount) AS total_sales",
+        "FROM orders",
+        "WHERE status <> 'cancelled'",
+        "GROUP BY",
+        "    DATE_FORMAT(order_date, '%Y-%m'),",
+        "    region",
+        "ORDER BY",
+        "    order_month,",
+        "    region;"
+      ],
+      "hits": [
+        {
+          "match": "DATE_FORMAT",
+          "at": 19.0
+        },
+        {
+          "match": "cancelled",
+          "at": 19.5
+        },
+        {
+          "match": "paid_amount",
+          "at": 20.0
+        }
+      ],
+      "checks": [
+        {
+          "text": "只写 MySQL 一种",
+          "at": 19.0
+        },
+        {
+          "text": "排除已取消的订单",
+          "at": 19.5
+        },
+        {
+          "text": "汇总的是实付金额",
+          "at": 20.0
+        }
+      ],
+      "stat": "留出集 30 题 · 两位 AI 裁判 · 补充后胜率 <strong>70%</strong> / <strong>63%</strong>"
+    },
+    {
+      "type": "axis",
+      "from": 22.5,
+      "to": 23.0,
+      "bg": "paper",
+      "x": 955
+    },
+    {
+      "type": "dot",
+      "from": 23.0,
+      "to": 24.0,
+      "bg": "paper"
+    },
+    {
+      "type": "end",
+      "from": 24.0,
+      "to": 28.0,
+      "bg": "paper",
+      "disclaimer": {
+        "zh": "画面中的第三方网站与本项目无关联",
+        "en": "Not affiliated with any website shown"
+      }
+    }
+  ],
+  "sfx": [
+    [
+      "ui",
+      13.05,
+      0.45
+    ],
+    [
+      "ui",
+      14.05,
+      0.45
+    ],
+    [
+      "ui",
+      15.05,
+      0.45
+    ],
+    [
+      "ui",
+      16.0,
+      0.4
+    ],
+    [
+      "chime",
+      25.0,
+      0.35
+    ]
+  ]
 }

@@ -60,6 +60,35 @@
   #rule { position: absolute; left: 50%; top: 764px; width: 28px; height: 1px; margin-left: -14px; background: #DA702C; opacity: 0; }
   #oss { bottom: 64px; font: 500 15px/1 "Promo Inter", sans-serif; letter-spacing: .26em; color: rgba(246,241,228,.5); text-transform: uppercase; }
   #fade { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; }
+  /* scenes after the montage (plan.scenes): two real materials, dark slate and warm drafting paper (Gemini review, 2026-12-10) */
+  #scene { display: none; }
+  #slate { position: absolute; inset: 0; background: radial-gradient(110% 85% at 28% 18%, #1d1b19 0%, #121110 48%, #0a0909 100%); }
+  #slate::before { content: ""; position: absolute; inset: 0; background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='1920' height='1080'><filter id='s'><feTurbulence type='fractalNoise' baseFrequency='0.006 0.011' numOctaves='5' seed='7'/><feColorMatrix type='saturate' values='0'/></filter><rect width='100%' height='100%' filter='url(%23s)'/></svg>"); mix-blend-mode: overlay; opacity: .32; }
+  #slate::after { content: ""; position: absolute; inset: 0; background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='300' height='300'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"); mix-blend-mode: overlay; opacity: .18; }
+  #paper { position: absolute; inset: 0; background:
+      linear-gradient(rgba(16,15,15,.045) 1px, transparent 1px) 0 0 / 32px 32px,
+      linear-gradient(90deg, rgba(16,15,15,.045) 1px, transparent 1px) 0 0 / 32px 32px,
+      radial-gradient(120% 100% at 50% 45%, #F7F3E8 0%, #F2EFE5 55%, #DDD7C5 100%); }
+  #paper::after { content: ""; position: absolute; inset: 0; background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='300' height='300'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"); mix-blend-mode: multiply; opacity: .07; }
+  #clip { position: absolute; overflow: hidden; border-radius: 18px; display: none;
+    box-shadow: 0 4px 12px rgba(0,0,0,.55), 0 32px 80px rgba(0,0,0,.65), inset 0 1px 0 rgba(255,252,240,.12); }
+  #clip video { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+  #head { position: absolute; left: 0; right: 0; top: 74px; text-align: center; font: 500 52px/1.25 "Noto Serif SC", serif; letter-spacing: .06em; opacity: 0; }
+  #sql { position: absolute; left: 50%; top: 196px; width: 1040px; margin-left: -520px; display: none; box-sizing: border-box;
+    background: #FFFCF0; border: 1.5px solid rgba(218,112,44,.45); border-radius: 14px; padding: 22px 0 24px;
+    box-shadow: 0 2px 6px rgba(16,15,15,.08), 0 24px 60px rgba(16,15,15,.12); }
+  #sql .lab { padding: 0 36px 12px; font: 500 17px/1.4 "Promo Inter", "Noto Sans SC", sans-serif; color: #6F6E69; letter-spacing: .04em; }
+  #sql .lab b { color: #DA702C; font-weight: 600; }
+  #sql .ln { font: 500 23px/1.5 "Cascadia Mono", Consolas, monospace; color: #100F0F; white-space: pre; padding: 0 36px 0 33px; border-left: 3px solid transparent; }
+  #sql .ln.on { background: rgba(218,112,44,.14); border-left-color: #DA702C; }
+  #checks { position: absolute; left: 0; right: 0; top: 820px; text-align: center; font: 500 26px/1.4 "Noto Serif SC", serif; color: #100F0F; display: none; }
+  #checks span { margin: 0 26px; opacity: 0; }
+  #checks span i { font-style: normal; color: #DA702C; margin-right: 10px; }
+  #stat { position: absolute; left: 0; right: 0; top: 896px; text-align: center; font: 400 19px/1.4 "Promo Inter", "Noto Sans SC", sans-serif; color: #575653; letter-spacing: .04em; display: none; }
+  #stat strong { color: #DA702C; font-weight: 600; }
+  #axis { position: absolute; top: 96px; bottom: 96px; width: 1px; background: rgba(16,15,15,.55); display: none; }
+  #disc { bottom: 104px; font: 400 14px/1 "Noto Sans SC", sans-serif; letter-spacing: .12em; color: rgba(16,15,15,.42); }
+  #grain { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: overlay; opacity: 0; }
 </style>
 </head>
 <body>
@@ -67,6 +96,8 @@
   <div class="layer" id="bg"></div>
   <div class="vignette" id="vig"></div>
   <div class="layer" id="demo"></div>
+  <div class="layer" id="scene"><div id="slate"></div><div id="paper"></div><div id="clip"></div>
+    <div id="sql"></div><div id="checks"></div><div id="stat"></div><div id="axis"></div><div id="head"></div></div>
   <svg id="mark" viewBox="0 0 128 128">
     <defs>
       <filter id="soft" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="0.6" stdDeviation="0.9" flood-color="#000" flood-opacity=".45"/></filter>
@@ -88,7 +119,9 @@
   <div class="end" id="name">Seize Your Attention</div>
   <div class="end" id="line"></div>
   <div id="rule"></div>
+  <div class="end" id="disc"></div>
   <div class="end" id="oss">Open source · MIT</div>
+  <div id="grain"></div>
   <div id="fade"></div>
 </div>
 <script>
@@ -107,6 +140,7 @@
   const PX = 1920 / 1600; // stage px → film px at zoom 1
   const MARK_C = [960, 530]; // centre of #mark on screen
   let plan, M, D0, filmOf, demoOf, endStart, keys, caps, clips = {}, current = null, video;
+  let sceneClips = {}, grainTiles = [];
 
   async function seek(v, time) {
     if (Math.abs(v.currentTime - time) < 1e-4) return;
@@ -188,6 +222,34 @@
       ["P3-inserted", filmOf(M.inserted.t) + 0.6], ["P4-outcome", filmOf(M.outcome.t) + 0.5],
       ["E1-end", Math.min(endStart + 5.0, window.totalDuration - 0.8)],
     ];
+    if (plan.scenes) {
+      for (const k of plan.scenes) if (k.type === "clip" && !sceneClips[k.src]) {
+        const v = document.createElement("video");
+        v.src = k.src; v.muted = true; v.preload = "auto";
+        await new Promise((r) => { v.onloadeddata = r; v.onerror = r; });
+        sceneClips[k.src] = v;
+      }
+      const q = plan.scenes.find((k) => k.type === "sql");
+      if (q) {
+        $("sql").innerHTML = `<div class="lab">${q.label ?? ""}</div>` + q.lines.map((l) => `<div class="ln">${l.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</div>`).join("");
+        $("checks").innerHTML = (q.checks ?? []).map((c) => `<span><i>✓</i>${c.text}</span>`).join("");
+        $("stat").innerHTML = q.stat ?? "";
+      }
+      const e = plan.scenes.find((k) => k.type === "end");
+      if (e?.disclaimer) $("disc").textContent = e.disclaimer[lang] ?? e.disclaimer;
+      window.totalDuration = plan.length ?? 28;
+      window.stillTimes = [...plan.shots.map((s) => [s.id, s.start + (s.end - s.start) * 0.7]),
+        ...plan.scenes.map((k, i) => [`X${String(i + 1).padStart(2, "0")}-${k.type}`, k.type === "end" ? k.to - 0.5 : k.from + (k.to - k.from) * 0.7])];
+    }
+    if (plan.grain) {
+      // film grain: a few noise tiles, a different one and offset every frame
+      for (let i = 0; i < 6; i++) {
+        const c = document.createElement("canvas"); c.width = c.height = 256;
+        const g = c.getContext("2d"), im = g.createImageData(256, 256);
+        for (let j = 0; j < im.data.length; j += 4) { const v = 128 + (Math.random() - 0.5) * 255; im.data[j] = im.data[j + 1] = im.data[j + 2] = v; im.data[j + 3] = 255; }
+        g.putImageData(im, 0, 0); grainTiles.push(c.toDataURL());
+      }
+    }
     window.hookLen = $("hook").getTotalLength();
     $("hook").style.strokeDasharray = `${hookLen} ${hookLen}`;
     await document.fonts.ready;
@@ -219,8 +281,97 @@
     for (const id of ["thick", "serif"]) $(id).setAttribute("opacity", String(clamp((m - 0.6) / 0.4)));
   }
 
+  function grain(t, light) {
+    if (!plan.grain || !grainTiles.length) return;
+    const f = Math.round(t * 24);
+    $("grain").style.backgroundImage = `url(${grainTiles[f % grainTiles.length]})`;
+    $("grain").style.backgroundPosition = `${(f * 97) % 256}px ${(f * 53) % 256}px`;
+    $("grain").style.opacity = String(light ? plan.grain[1] : plan.grain[0]);
+  }
+
+  // scenes after the montage: hard cuts only; each scene is one picture
+  async function renderScene(t, k) {
+    const hook = $("hook"), dot = $("dot"), mark = $("mark"), guide = $("guide");
+    $("scene").style.display = "block";
+    $("bg").innerHTML = ""; current = null;
+    for (const id of ["vig", "demo", "cap", "word", "fade"]) $(id).style.opacity = "0";
+    const paper = k.bg === "paper", ink = paper ? "#100F0F" : "#FFFCF0";
+    $("slate").style.display = paper ? "none" : "block";
+    $("paper").style.display = paper ? "block" : "none";
+    const head = $("head");
+    head.textContent = k.head?.[lang] ?? ""; head.style.color = ink; head.style.opacity = k.head ? "1" : "0";
+    // a real screen recording, cropped to one part of the interface and set big in the middle
+    const box = $("clip");
+    if (k.type === "clip") {
+      const v = sceneClips[k.src];
+      if (box.firstChild !== v) { box.innerHTML = ""; box.append(v); }
+      const [x, y, w, h] = k.crop, z = k.w / w;
+      Object.assign(box.style, { display: "block", width: `${w * z}px`, height: `${h * z}px`, left: `${960 - (w * z) / 2}px`, top: `${(k.cy ?? 560) - (h * z) / 2}px` });
+      v.style.transform = `translate(${-x * z}px, ${-y * z}px) scale(${z})`;
+      v.style.filter = k.grade ?? "sepia(0.05) contrast(1.03)";
+      await seek(v, k.t0 + (t - k.from));
+    } else box.style.display = "none";
+    // the answer on paper, its key lines marked one by one
+    const isSql = k.type === "sql";
+    for (const id of ["sql", "checks", "stat"]) $(id).style.display = isSql ? "block" : "none";
+    if (isSql) {
+      const lines = [...$("sql").querySelectorAll(".ln")];
+      lines.forEach((el, i) => el.classList.toggle("on", (k.hits ?? []).some((h) => t >= h.at && lines[i].textContent.includes(h.match))));
+      [...$("checks").children].forEach((el, i) => { el.style.opacity = t >= (k.checks[i]?.at ?? 0) ? "1" : "0"; });
+    }
+    $("axis").style.display = k.type === "axis" ? "block" : "none";
+    $("axis").style.left = `${k.x ?? 955}px`;
+    // the mark: the glass "?" matched (match), the lone dot (axis, dot), redrawn into the icon (end)
+    let drawn = 0, hookOp = 0, guideOp = 0, dotOp = 0, scale = 1, dx = 0, dy = 0, m = 0;
+    if (k.type === "match") {
+      ({ x: dx, y: dy, scale } = k.mark); drawn = 1;
+      if (k.path === "guide") guideOp = 1; else hookOp = 1;
+      dotOp = 1;
+    } else if (k.type === "axis" || k.type === "dot") dotOp = 1;
+    else if (k.type === "end") {
+      const e = t - k.from;
+      drawn = ease(clamp(e / 0.65)); hookOp = 1; dotOp = 1;
+      m = ease(clamp((e - 0.6) / 0.4));
+      const settle = ease(clamp((e - 0.6) / 0.45));
+      scale = lerp(1, 0.5, settle); dy = lerp(0, -60, settle);
+    }
+    hook.style.strokeDashoffset = String(hookLen * (1 - drawn));
+    hook.setAttribute("opacity", String(hookOp));
+    hook.setAttribute("stroke", k.type === "end" ? "#100F0F" : "#FFFCF0");
+    hook.setAttribute("stroke-width", String(lerp(k.width ?? 1.2 * Math.pow(1 / scale, 0.55), 7, m)));
+    guide.setAttribute("opacity", String(guideOp));
+    guide.setAttribute("stroke-width", String(k.width ?? 1.2 * Math.pow(1 / scale, 0.55)));
+    dot.setAttribute("opacity", String(dotOp)); dot.setAttribute("r", String(lerp(k.dotR ?? 3.2, 8.5, m)));
+    dot.setAttribute("fill", "#DA702C");
+    $("tile").setAttribute("opacity", String(m));
+    $("tile").setAttribute("transform", `scale(${lerp(0.92, 1, m)})`);
+    $("tile").querySelector("rect").setAttribute("stroke", k.type === "end" ? "rgba(16,15,15,.35)" : "#CECDC3");
+    for (const id of ["thick", "serif"]) $(id).setAttribute("opacity", String(clamp((m - 0.6) / 0.4)));
+    mark.style.transform = `translate(${dx.toFixed(2)}px, ${dy.toFixed(2)}px) scale(${scale.toFixed(4)})`;
+    mark.style.opacity = "1";
+    // end words, on paper
+    const e = k.type === "end" ? t - k.from : -1;
+    const tin = ease(clamp((e - 1.0) / 0.25)), lin = ease(clamp((e - 1.25) / 0.25)), oin = ease(clamp((e - 1.5) / 0.25));
+    $("name").style.color = "#100F0F"; $("name").style.opacity = String(tin);
+    $("name").style.filter = "none"; $("name").style.transform = `translateY(${lerp(8, 0, tin).toFixed(2)}px)`;
+    $("name").style.setProperty("--track", "-0.005em");
+    $("line").style.color = "rgba(16,15,15,.62)"; $("line").style.opacity = String(lin); $("line").style.filter = "none";
+    $("rule").style.opacity = String(lin); $("rule").style.transform = `scaleX(${lin.toFixed(3)})`;
+    $("oss").style.color = "rgba(16,15,15,.5)"; $("oss").style.opacity = String(oin);
+    $("disc").style.opacity = String(oin);
+    grain(t, paper);
+  }
+
   window.renderAt = async (t) => {
     const hook = $("hook"), dot = $("dot"), mark = $("mark"), bg = $("bg");
+    if (plan.scenes) {
+      const k = plan.scenes.find((q) => t >= q.from - 1e-6 && t < q.to - 1e-6) ?? (t >= plan.scenes.at(-1).to ? plan.scenes.at(-1) : null);
+      if (k) { await renderScene(t, k); return; }
+      $("scene").style.display = "none";
+      for (const id of ["name", "line", "rule", "oss", "disc"]) $(id).style.opacity = "0";
+      $("guide").setAttribute("opacity", "0");
+      grain(t, !!shotAt(t)?.light);
+    }
     const demoStart = plan.demo.start;
     // 1. nature shots (still under the cross-fade until S8 ends)
     const s = shotAt(t);
@@ -300,7 +451,7 @@
       const reveal = ease(clamp(local / 0.55));
       drawn = s.kind === "black" ? 0 : lerp(prevDraw(s), s.draw, reveal);
       dotOp = s.kind === "black" ? ease(clamp((t - 0.4) / 0.7)) : 1;
-      if (plan.mark?.outline && !s.handoff) {
+      if (plan.mark?.outline && !s.handoff && s.mark !== false) {
         // fast cut: the subjects form the question mark; ours is a faint complete outline that firms up shot by shot
         const ns = plan.shots.filter((k) => !k.handoff), i = ns.indexOf(s);
         drawn = 1; dotOp = 1;
@@ -311,6 +462,7 @@
           ({ x: dx, y: dy, scale } = plan.mark.base);
         }
       }
+      if (s.mark === false) { hookOp = 0; dotOp = 0; drawn = 0; }
       if (s.handoff && clips[s.id]) {
         // a real hand draws the "?" on the glass: ours steps aside, then lifts off the drawing at its size
         const h = s.handoff;
