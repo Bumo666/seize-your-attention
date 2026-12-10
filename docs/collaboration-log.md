@@ -55,3 +55,4 @@
 | 2026-12-07 | Step-5（dsh） | P2a 评测题 | 交付 `eval/prompts.jsonl` 70 条，格式与数量全对；Claude 修 2 条英文题里的中文 must_keep。首次调用因 dsh 默认模型被改报 NO_ADAPTER，加 `step5-default.patch.yml` 解决 | 无 |
 | 2026-12-07 | Claude（+ web-fetch 子代理） | P-000 立项调研 | 确认 pstack 为 MIT；Anthropic 文档只能提炼+链接；调研到 4–6 个同类插件，差异化定为“有出处 + 意图守恒 + 量化评测” | 外壳形态、技术栈待作者选 |
 | 2026-12-10 | Claude + 作者 | 宣传片 Flow 镜头 | 纯黑统一版不如第 1 版美观，改为“自然场景 + 剪辑统一”（fit 对位、统一调色、S8 手画问号交接）；作者逐个生成 S1–S8，Claude 逐个对位并出小样，八个镜头全部到位，出中英完整成片 v3（45.7 s / 48.0 s）。仓库经公开前检查后改为公开。 | 作者看 v3 成片；配乐、标语、发布渠道待定 |
+| 2026-12-10 | Claude + Gemini 4 Neon（agy） | 宣传片配乐 | Gemini 点评旧配乐（无节奏长音、14 s 转场无变化），定配乐规格；Openverse 出人机验证未绕过，改用 Freesound 找 15 首 CC0 候选，Gemini 试听打分（最高 fs858479 7 分）；混音脚本加 --bed/--bed-start/--bed-vol/--no-bed；Gemini 推荐抖音/TikTok 曲库可选的中英日韩法葡西泰意歌曲。见 docs/promo/music-notes.zh-CN.md | 作者听三版配乐 + 选定方向（CC0 / AI 生成 / 平台选歌） |
