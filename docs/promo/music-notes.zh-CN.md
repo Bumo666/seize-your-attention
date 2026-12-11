@@ -176,7 +176,7 @@ Instrumental only, no vocals. Sleek, upbeat nu-disco and modern funk-pop at 122 
 
 ## 第五轮：自己写谱 + 真乐器采样（弃用 Lyria）
 
-- **做法**：按画面时间轴写乐谱（`scripts/score-promo.py`），每个音都用真实录音的乐器采样发声，不用合成器。采样来自 [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE)（CC0，可商用、无需署名），只下用到的乐器（立式钢琴、独奏小提琴拨弦/跳弓、大提琴组、低音提琴拨弦、沙锤，约 500 MB，放在不入库的 `promo/audio/samples/vsco/`）。
+- **做法**：按画面时间轴写乐谱（`scripts/score-promo.py`），每个音都用真实录音的乐器采样发声，不用合成器。采样来自 [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE)（CC0，可商用、无需署名），只下用到的乐器（立式钢琴、独奏小提琴拨弦/跳弓、大提琴组、低音提琴拨弦、沙锤，约 500 MB，放在不入库的 `promo/audio/samples/vsco/`，或用环境变量 `SYA_VSCO_DIR` 指向别处的采样文件夹）。
 - **乐谱**：120 BPM，A 小调 Am–F–C–G，一拍 0.5 秒，画面切点全部落在拍上（`promo/music/cut_points.json` 记了拍点、小节线、段落和切点）。三音动机用 3+3+2 八分音符的节奏，开头独奏、低音贝斯也走同一个节奏型。
   - 0–4 秒动机独奏 → 4–8 秒同一乐器八分再十六分爬升、低音进 → 8–10.5 秒 Esus 长和弦屏息 → 10.5 秒落 A，轻律动 → 18.5 秒提八度、加左手和大提琴 → 22.5 秒最后一个重拍 → 23.0 秒骤停只留房间尾音 → 24 秒低音加动机再现，28 秒前消散，可循环。
   - A 版钢琴领奏；B 版小提琴拨弦领奏、钢琴应答一次。

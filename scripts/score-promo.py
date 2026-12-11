@@ -1,6 +1,6 @@
 """Write the 28 s promo score on the film's timeline and play it with recorded instrument samples.
 
-Samples: VSCO 2 Community Edition (CC0, real recorded instruments), downloaded to promo/audio/samples/vsco/.
+Samples: VSCO 2 Community Edition (CC0, real recorded instruments), downloaded to promo/audio/samples/vsco/ or the folder named by SYA_VSCO_DIR.
 No synthesis: every note is a recorded sample, only moved in pitch by at most a few semitones.
 
   python -I scripts/score-promo.py [--variant A|B|C|all]   (C = groove version, after the first listening notes)
@@ -22,7 +22,11 @@ from scipy.io import wavfile
 from scipy.signal import resample, fftconvolve, butter, sosfilt
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SAMP = os.path.join(ROOT, "promo", "audio", "samples", "vsco")
+# The samples are large and not in the repository: set SYA_VSCO_DIR to wherever VSCO 2 CE lives on this machine
+# (default promo/audio/samples/vsco/).
+SAMP = os.environ.get("SYA_VSCO_DIR") or os.path.join(ROOT, "promo", "audio", "samples", "vsco")
+if not os.path.isdir(SAMP):
+    raise SystemExit(f"VSCO 2 CE samples not found at {SAMP}: download them or set SYA_VSCO_DIR")
 SR, TOTAL, BEAT = 48000, 28.0, 0.5
 STOP, REPRISE = 23.0, 24.0
 NOTE = {"C": 0, "C#": 1, "D": 2, "D#": 3, "E": 4, "F": 5, "F#": 6, "G": 7, "G#": 8, "A": 9, "A#": 10, "B": 11}
